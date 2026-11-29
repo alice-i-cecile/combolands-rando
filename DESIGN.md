@@ -468,17 +468,24 @@ Utility.Reroll / .Remove / .Dismiss   +1 each
 | `pack_kind` | pack allowed to roll | pack roll filter (`PackManager`) |
 | `utility` | base reroll/remove/dismiss +1 | `ScoreController` base counts |
 
-**The `item_bias` option forces a fork here — decided: `tag_batch`.** `GuildUnlockConfig.GetUnlocksForLevel`
-returns buildings *and* heirlooms together per guild level, so granting tag sets independently is what
-makes `item_bias` mean anything. **This requires extracting the config** (§18).
+**The `item_bias` option forces a fork here — decided: `tag_batch`, resolved at runtime.**
+
+`GuildUnlockConfig.GetUnlocksForLevel` returns buildings *and* heirlooms together per guild level. The
+original plan was to extract that table and ship it in `slot_data`. **It doesn't need to be shipped:**
+the item is `(guild, tier)` and the **game resolves the tag list itself at runtime**. That is strictly
+better than a bundled table — no drift across patches, no build-hash fragility, no extraction.
+
+Buildings and heirlooms are separable because their `GameTag` values occupy distinct ranges (buildings
+~101–270, heirlooms ~500+, confirmed against a real save's `UnlockedBuildings` / `UnlockedHeirlooms`).
+So the client classifies a level's tag list by range when it needs the split.
+
+> This supersedes the earlier framing where extraction was a blocker. Extraction is now **optional
+> polish** — nice item names and tooltips, nothing structural.
 
 Bundling: each guild's unlock levels are partitioned into **four contiguous bundles**
 (`Buildings.<G>.T1..T4`, roughly levels 1–2 / 3–4 / 5–7 / 8–10), with heirlooms bundled separately.
 Canonical ordering is (guild alphabetical, tier ascending) and the world takes the first *N* bundles for
 the chosen bias — deterministic, and no per-seed invention of IDs.
-
-Fallback if extraction proves harder than expected: guild-tier bundles (one item per level, granting
-both categories), at the cost of `item_bias` collapsing to "guild tiers vs systemic".
 
 ### 11.4 Exactly one source of unlocks
 
@@ -595,7 +602,7 @@ skill gates (orthogonal ladders).
 | 11 | Caches | **10 shop caches**; ruins deferred to v2 |
 | 12 | Boons/curses | **Deferred to v2** |
 | 13 | Arcane/Rogues | **Folded into `Faction.<G>`** (win with them) rather than free auto-completing unlock checks |
-| 14 | Grant granularity | **`tag_batch`** — enables real `item_bias`; requires config extraction |
+| 14 | Grant granularity | **`tag_batch`**, resolved by the game at runtime — no shipped tag table |
 | 15 | Cache timing | **Normal shop roll, missable**; cache locations `EXCLUDED` from progression (§8) |
 | 16 | Faction checks | **Kept** as freebies; they mirror the game's own guild achievements |
 
@@ -721,10 +728,11 @@ Explicitly not being built. Listing these to protect the schedule:
 
 Named honestly so nobody mistakes a plan for a fact:
 
-1. **`GuildUnlockConfig` contents are unextracted — and now load-bearing.** The 10 objects are located
-   (`resources.assets`, script `GuildUnlockConfig`, e.g. path_id 3190) but they are MonoBehaviours with
-   no typetree, so the level→tags mapping is not yet read. `tag_batch` granularity (§11.3) **depends on
-   this**; it is the single remaining blocker before code.
+1. **`GuildUnlockConfig` contents are unextracted — and no longer load-bearing.** The 10 objects are
+   located (`resources.assets`, ids 3190–3201, named `AgricultureUnlocks`, `ArcaneUnlocks`, …,
+   `NeutralUnlocks`, `RoguesUnlocks`) and their `m_Script` is confirmed, but `GuildUnlockConfig` inherits
+   extra serialized fields, so a byte-offset parse needs the full inheritance chain. **Worked around
+   rather than solved:** tag resolution moved to runtime (§11.3), so this only affects item naming.
 2. **Shop cache injection is unproven.** `ShopManager.Populate` + `PackManager` are the intended seams;
    no test has shown an AP cache displaying and purchasing cleanly alongside normal packs.
 3. **Vanilla slot / shop-slot / pack-count base values** are data-driven and not yet read.
