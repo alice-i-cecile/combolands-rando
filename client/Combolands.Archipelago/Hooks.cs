@@ -409,6 +409,14 @@ namespace Combolands.Archipelago
                 try
                 {
                     RunContext.CaptureMilestone(__instance);
+                    // Diagnostics: proves the prefix ran and shows exactly what it read. Milestone
+                    // checks were silently never firing; this is the probe that distinguishes a wrong
+                    // capture from a patch that never attached.
+                    var live = GameApi.Member(__instance, Symbols.CurrentMilestoneIndex);
+                    int index;
+                    Log.Info("milestone prefix: instance=" + GameApi.IdentityOf(__instance) +
+                             " index=" + (GameApi.TryInt(live, out index) ? index.ToString() : "?") +
+                             " captured=" + RunContext.CapturedCitySize + "('" + RunContext.CapturedCitySizeName + "')");
                 }
                 catch (Exception e)
                 {
@@ -422,6 +430,8 @@ namespace Combolands.Archipelago
             {
                 try
                 {
+                    Log.Info("milestone postfix: captured=" + RunContext.CapturedCitySize + "('" +
+                             RunContext.CapturedCitySizeName + "') authoritative=" + ApRuntime.Authoritative);
                     OnMilestoneCompleted();
                 }
                 catch (Exception e)

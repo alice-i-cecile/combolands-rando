@@ -241,32 +241,43 @@ cannot be written without a decompile, or that a stronger equivalent exists.
 
 ---
 
-## Open bug: milestone checks never fire (found in the first live run)
+## Open issue: milestone checks attach, but cannot be triggered on demand
 
-**Symptom.** Call `MilestoneManager.CompleteCurrentMilestone()` and the game visibly advances the city
-size ("New Milestone Reached — Isolated Dwelling"), but the client emits no check:
+**First live run said "no check". Second pass says why, and it is not what I first wrote.**
 
-- `Diagnostics: completing the current milestone on request.` appears in the log, so the debug path runs.
-- No `check: Milestone.*` line, and `Checked` stays empty in `ap_state.json`.
-- **No** `could not read the completed milestone` warning, and **no** exception.
+Probing the prefix and postfix directly (logging the manager instance, its `CurrentMilestoneIndex`,
+the captured city size, and `Authoritative`) gives:
 
-That last pair is the interesting part: `OnMilestoneCompleted()` only stays silent when it read a
-non-empty city-size *name*, and only skips when `citySize < 2`. So either
+```
+milestone prefix:  instance=39782:MilestoneManager index=0 captured=1('Start')
+milestone postfix: captured=1('Start') authoritative=True
+```
 
-1. the captured size really is `Start` (1) on every call — meaning the prefix reads `CurrentMilestone`
-   before the manager advances, and each press lands while the previous completion is still animating; or
-2. neither the prefix nor the postfix is running at all, and the silence is simply absence of logging.
+repeated identically for every attempt. So:
 
-**Falsifiable next step**, one rebuild and one launch: log `_capturedCitySize`, `_capturedCitySizeName`
-and `ApRuntime.Authoritative` at the top of `OnMilestoneCompleted()`, and log the manager's
-`GetInstanceID()` plus its `CurrentMilestoneIndex` inside the debug call. If the index is already
-advanced when the prefix runs, the answer is (1) and the fix is to capture from the *milestone index*
-minus one, or from `CompleteCurrentMilestoneRoutine` instead. If nothing logs at all, the answer is (2)
-and the patch target is wrong.
+- **The Harmony patch attaches and both halves run.** The earlier suspicion that the target was wrong
+  is dead. `authoritative=True`, so the gate is not the problem either.
+- **`MilestoneManager.CompleteCurrentMilestone()` is a no-op when called directly**, even after
+  `ScoreController.ChangeScore(100000)`. `_currentMilestoneIndex` never leaves 0, so the capture
+  correctly reads `Start` (CitySize 1) and `OnMilestoneCompleted()` correctly declines to emit —
+  `Start` is deliberately not a location.
 
-**Workaround for now:** milestone and milestone-at-rank locations (18 of 83) do not fire. Everything
-else is unaffected.
+Consequence: the milestone → check path is **unproven, not broken.** It has never been given a real
+completion to react to. The debug key is a bad trigger, not evidence of a bad hook.
 
+**What would settle it.** One of:
+
+1. Play to an actual milestone (score the target and let the week end). This is the real path and the
+   only one that proves it.
+2. Find how the game itself invokes completion — `CompleteCurrentMilestoneRoutine` is a coroutine and
+   `ScorePanel`/`BribeButton` drive it through UI paths — and trigger that instead.
+3. Hook `RunStartOfMilestoneSequence`/`ContinueStartOfMilestoneSequence` instead, which fire on the
+   *new* milestone and therefore carry the size after the advance, sidestepping the whole question.
+
+Option 3 is probably the right fix regardless: reading the milestone *after* the sequence starts is
+more robust than capturing the outgoing one in a prefix.
+
+Until then, milestone and milestone-at-rank locations (18 of 83) are unverified.
 **Reaching the debug path.** Set `DebugCompleteMilestoneKey` in `[diagnostics]` (default `None`) to a key
 that is not `F7` (the game reserves it), `F8` or `F9` (the client's own). Note the run starts on
 `Start`, which is deliberately not a location, so the first press is expected to do nothing.

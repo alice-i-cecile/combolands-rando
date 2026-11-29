@@ -78,6 +78,9 @@ namespace Combolands.Archipelago
         // ---- members read for context, never patched ----
         internal const string QuestType = "Type";                                       // CouncilQuest
         internal const string CurrentMilestone = "CurrentMilestone";                     // MilestoneManager
+        internal const string CurrentMilestoneIndex = "CurrentMilestoneIndex";           // MilestoneManager
+        internal const string ChangeScore = "ChangeScore";                              // ScoreController
+        internal const string ScoreController = "ScoreController";                       // GameState
         internal const string CitySize = "CitySize";                                     // Milestone
         internal const string CurrentlySelectedRank = "_currentlySelectedRank";          // StartingSelectionPanel
         internal const string ShopSingleTag = "_tag";                                    // ShopSingle
@@ -571,11 +574,54 @@ namespace Combolands.Archipelago
                 return false;
             }
 
+            // CompleteCurrentMilestone only advances when the milestone's score is actually met —
+            // calling it bare is silently swallowed. Push the score over the line first, so the
+            // game's own completion path runs and the event hook is exercised for real.
+            var scorer = FindSingleton(Symbols.ScoreController);
+            if (scorer != null)
+            {
+                var change = FindMethod(scorer.GetType(), Symbols.ChangeScore, 1);
+                if (change != null)
+                {
+                    try { Invoke(change, scorer, 100000); }
+                    catch (Exception e) { Log.Warn("diagnostics: could not raise the score: " + e.Message); }
+                }
+                else
+                {
+                    Log.Once("diag:score", "ScoreController.ChangeScore(int) not found; the milestone may refuse to complete.");
+                }
+            }
+
             Invoke(complete, manager);
             return true;
         }
 
+        /// <summary>Stable-ish identity for logging which object a patch actually received.</summary>
+        internal static string IdentityOf(object instance)
+        {
+            var unity = instance as UnityEngine.Object;
+            if (unity != null) return unity.GetInstanceID() + ":" + (unity.name ?? "");
+            return instance == null ? "null" : instance.GetType().Name;
+        }
+
         internal static bool RefreshDraftPool()
+        {
+            try
+            {
+                return RefreshDraftPoolCore();
+            }
+            catch (Exception e)
+            {
+                // Seen at run start: the pool object exists but is not built yet, so RefreshPool
+                // dereferences null. That is a "not ready", not a failure — the pool is rebuilt
+                // naturally at the next draft, so grants still appear. Do not retry in a loop.
+                Log.Once("pool:notready", "draft pool not ready yet (" + e.Message +
+                                          "); granted content will appear at the next draft instead of immediately.");
+                return false;
+            }
+        }
+
+        static bool RefreshDraftPoolCore()
         {
             var pool = FindSingleton(Symbols.BuildingPool);
             if (pool == null)
