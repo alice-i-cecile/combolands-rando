@@ -100,7 +100,7 @@ IDs, or the client and the world will drift apart.
 | You said | Game says | Where |
 |---|---|---|
 | relic / relic slots | **heirloom** / `HeirloomSlotCount` | `IsHeirloomUnlocked`, `SerializedGameState` |
-| faction | **guild** (`Agricultural, Frontier, Martial, Commercial, Marine, Industrial, Civic` + `Arcane`, `Rogues`) | `Guild` |
+| faction | **guild** — really a `GamePieceCategory`: `Agricultural, Frontier, Martial, Commercial, Marine, Industrial, Civic` + `Arcane`, `Rogues` | `GamePieceCategory` (no `Guild` type exists) |
 | potion | **spell** / potion (wiki says potions, enum says `Potions`, data says `SpellsUnlockData`) | `GameMechanicUnlock.Potions` |
 | difficulty | **rank** (`ProgressionRank`), 1–10 | `HighestAccessibleRank` |
 | deletions / bans | **removes** / **dismisses** | `RemoveCount`, `DismissCount` |
@@ -742,3 +742,121 @@ Named honestly so nobody mistakes a plan for a fact:
 6. **Suppressing vanilla progression** (§11.4) assumes no other code path grants unlocks. The call-site
    scan found `AddXp`, `AddUnlockValue`, `AddAccumulatedUnlockProgress`, `AddToUnlockTargetValue` and
    `AddToUnlockedMidRun`; that list is believed complete but is not proven.
+
+---
+
+## 19. Verified game API
+
+Read out of `Assembly-CSharp.dll` metadata (Unity 6000.0.66f2) rather than inferred from call sites.
+Everything here is a fact about the shipped build; the client should bind to these signatures and
+**not** to remembered approximations.
+
+### 19.1 Unlock gates — namespace `Progression`, on `UnlockStateController`
+
+```csharp
+bool IsBuildingUnlocked(GameTag)                 bool IsHeirloomUnlocked(GameTag)
+bool IsCharacterUnlocked(CouncilCharacter)       bool IsMechanicUnlocked(GameMechanicUnlock)
+bool IsGuildUnlocked(GamePieceCategory)          bool IsGameTagUnlocked(GameTag)
+bool IsGuildBanned(GamePieceCategory)
+GuildUnlockState GetUnlockStateForGuild(GamePieceCategory)
+GuildUnlockConfig GetUnlockConfigForGuild(GamePieceCategory)
+```
+
+Suppression targets (all on the same type): `AddXp(GamePieceCategory, int) -> AddXpResult`,
+`AddUnlockValue(GamePieceCategory, int)`, `AddAccumulatedUnlockProgress(GamePieceCategory)`,
+`ManuallyUnlockTag(GameTag)`, `ManuallyUnlockMechanic(GameMechanicUnlock)`,
+`ManuallyUnlockCharacter(CouncilCharacter)`.
+
+### 19.2 Victories — `Progression.VictoriesState`
+
+```csharp
+void AddVictory(GamePieceCategory guildA, GamePieceCategory guildB, ProgressionRank rank)
+ProgressionRank get_HighestAccessibleRank()     // enum, NOT int
+ProgressionRank get_HighestRankAchieved()
+bool AnyVictoryWith(GamePieceCategory)          bool AnyVictoryAt(ProgressionRank)
+bool HasWonAllCombos()                          bool HasWonAllCombosRank10()
+int GetVictoriesCountForPairing(GamePieceCategory, GamePieceCategory)
+```
+
+There is **no type named `Victories`** — reach it via `UnlockStateController.get_Victories()`.
+`AddVictory`'s arguments are in *play* order, not sorted.
+
+### 19.3 Milestones — `GameState.MilestoneManager`
+
+```csharp
+void CompleteCurrentMilestone()                 // parameterless
+Milestone get_CurrentMilestone()                int get_CurrentMilestoneIndex()
+List<Milestone> get_Milestones()                bool get_IsEndlessMode()
+```
+
+`Milestone` exposes `CitySize get_CitySize()` and `string get_MilestoneName()`.
+
+### 19.4 Quests — `Quests.CouncilQuest`
+
+```csharp
+void CompleteQuest()                            // parameterless, instance
+CouncilQuestType get_Type()                     CouncilQuestData get_Data()
+```
+
+### 19.5 Guild unlock config — `Progression.GuildUnlockConfig`
+
+```csharp
+List<GuildUnlock> GetUnlocksForLevel(int level)
+int get_MaxLevel()                              GamePieceCategory get_Guild()
+List<GameTag> get_StartingBuildings()           List<GameTag> get_StartingHeirlooms()
+GuildUnlock { List<GameTag> TagUnlocks; List<CouncilCharacter> CharacterUnlocks;
+              List<GameMechanicUnlock> MechanicUnlocks; }
+```
+
+`TagUnlocks` is a plain `List<GameTag>` — there is no nested wrapper to unwrap.
+
+### 19.6 Pools, shop and achievements
+
+```csharp
+// GameState.BuildingPool — note InitializePool is NOT parameterless
+void InitializePool(bool, GamePieceCategory[])
+GameTag[] GetRoll(int, bool, bool, GameTag[])
+GameTag   GetSingleRoll(bool, bool, GameTag[])
+void      RefreshPool()                         void DismissTag(GameTag)
+
+// UI.Shop.ShopSingle
+void Purchase()      void TryPurchase()         bool CanPurchase()
+void Init(GameItemType, GameTag, int)
+
+// External.AchievementsHandler (scene singleton)
+void EvaluateAchievements()                     void Achieve(Achievement)
+```
+
+### 19.7 Traps this lookup exposed
+
+1. **There is no `Guild` type.** Guild identity is `GamePieceCategory`, whose ids are sparse
+   (`Agricultural=3, Industrial=4, Martial=5, Commercial=6, Civic=7, Arcane=9, Marine=12,
+   Frontier=13, Rogues=14, Neutral=18`). Match on `ToString()`, never on the integer.
+2. **`HighestAccessibleRank` returns `ProgressionRank`**, not `int`. A patch returning `int` will
+   silently fail to apply.
+3. **`BuildingPool.InitializePool(bool, GamePieceCategory[])`** takes two arguments.
+4. **Read `CurrentMilestone` in a prefix**, not a postfix — by postfix time the index may already have
+   advanced and the check would be attributed to the wrong city size.
+5. **`IncreaseBuildingMult`**, not `IncreaseCategoryMult`. The exact 12 `CouncilQuestType` members:
+   `EarnPointsOfCategory, RerollTimes, RemoveBuildings, DismissBuildings, IncreaseBuildingMult,
+   EarnGold, FinishEarly, BuildBlueprints, UseBuildingSupplies, UseSpells, CreateBuildings,
+   TransformBuildings` (0 = `None`, excluded).
+6. **Tag id ranges** (measured: 139 buildings, 130 heirlooms, zero overlap):
+   buildings/crops `1..268`, heirlooms `500..639`. Split on `id < 500`. Buildings start at **1**, not
+   101 — the low ids are nature/crop tags.
+7. **`GetUnlocksForLevel`'s level base is unproven** (0- vs 1-based) and cannot be settled from
+   metadata. Bound it defensively; a missing tag list must degrade to a coarser grant, never to
+   nothing.
+
+### 19.8 Exact enum spellings
+
+```
+CitySize          None=0 Start=1 Dwelling=2 Hamlet=3 Village=4 SmallTown=5 LargeTown=6
+                  SmallCity=7 BigCity=8 CapitalCity=9 Metropolis=10
+ProgressionRank   None=-1 Explorer=0 Villager=1 Yeoman=2 Citizen=3 Envoy=4 Consul=5
+                  Ambassador=6 Governor=7 Chancellor=8 Viceroy=9 Regent=10
+GameMechanicUnlock Shop=1 Heirlooms=2 Consumables=3 BuildingSupplies=4 Potions=5
+                  Blueprints=6 Council=7 Dismisses=9 Endless=10 RainbowPaint=11
+                  GhostPaint=12 Skip=13 Gold=14 GoldPerWeekEarly=15
+                  ChooseWhenToEndMilestone=16 Ranks=17
+```
