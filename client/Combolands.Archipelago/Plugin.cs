@@ -31,6 +31,9 @@ namespace Combolands.Archipelago
         static ConfigEntry<string> _server;
         static ConfigEntry<string> _slot;
         static ConfigEntry<string> _password;
+        // Development aid, off by default: completes the current milestone so the
+        // event -> check -> server -> item round trip can be tested without a full run.
+        static ConfigEntry<KeyCode> _debugMilestoneKey;
         static Harmony _harmony;
         static bool _poolRefreshPending;
 
@@ -61,6 +64,9 @@ namespace Combolands.Archipelago
                     "Your player name in the Archipelago room. Leave empty to keep the game fully vanilla.");
                 _password = Config.Bind("connection", "password", "",
                     "Room password, if the room has one.");
+
+                _debugMilestoneKey = Config.Bind("diagnostics", "DebugCompleteMilestoneKey", KeyCode.None,
+                    "Dev only: press to complete the current milestone, to test the check pipeline.");
 
                 var configuredSlot = _slot.Value == null ? "" : _slot.Value.Trim();
 
@@ -118,6 +124,20 @@ namespace Combolands.Archipelago
                 {
                     Log.Once("pool:refresh", "draft pool refresh failed: " + e.Message);
                 }
+            }
+
+            try
+            {
+                var key = _debugMilestoneKey == null ? KeyCode.None : _debugMilestoneKey.Value;
+                if (key != KeyCode.None && Input.GetKeyDown(key) && ApRuntime.Authoritative)
+                {
+                    Log.Info("diagnostics: completing the current milestone on request.");
+                    GameApi.CompleteCurrentMilestone();
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Once("debug:milestone", "debug milestone key failed: " + e.Message);
             }
 
             try

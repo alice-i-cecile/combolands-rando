@@ -180,7 +180,7 @@ has not. **Anything in the "unverified" column is a candidate for the first in-g
 | 4 | `HighestAccessibleRank` means "highest selectable rank **index**" | `UnlockGate.OnHighestAccessibleRank` | If the meaning is different the rank ladder gates wrong; the patch is a single line. |
 | 5 | `BuildingPool.RefreshPool()` is safe to call outside a pool build | `GameApi.RefreshDraftPool` | Worst case a grant appears at the next natural pool build instead of instantly. |
 | 6 | Neutering achievements by no-oping `EvaluateAchievements`/`Achieve` (see Deviations) | `Achievements.cs` | `UnlockState._achievedBuildings` may stay empty; nothing in the unlock path reads it. |
-| 7 | `MilestoneManager.CompleteCurrentMilestone` advances its index inside the original | `Hooks.Patch_CompleteCurrentMilestone` | The milestone is captured in a **prefix** so the wrong city size cannot be credited either way. |
+| 7 | **CONFIRMED BROKEN** — milestone checks never fire (see below) | `Hooks.Patch_CompleteCurrentMilestone` | Milestone locations are unreachable until fixed. |
 | 8 | Shop-cache identity is carried in `ShopSingle._tag`'s name and contains `[AP Cache]` | `Hooks.OnShopPurchased`, `ShopCache` | No cache check is ever sent (the safe direction). See Deviations. |
 
 ---
@@ -238,3 +238,35 @@ cannot be written without a decompile, or that a stronger equivalent exists.
   version clash in `LogOutput.log` first.
 - **Proton.** BepInEx 5 under Proton is well-trodden but untested from this checkout; `wss://` needs
   the TLS 1.2 nudge the client sets at startup.
+
+---
+
+## Open bug: milestone checks never fire (found in the first live run)
+
+**Symptom.** Call `MilestoneManager.CompleteCurrentMilestone()` and the game visibly advances the city
+size ("New Milestone Reached — Isolated Dwelling"), but the client emits no check:
+
+- `Diagnostics: completing the current milestone on request.` appears in the log, so the debug path runs.
+- No `check: Milestone.*` line, and `Checked` stays empty in `ap_state.json`.
+- **No** `could not read the completed milestone` warning, and **no** exception.
+
+That last pair is the interesting part: `OnMilestoneCompleted()` only stays silent when it read a
+non-empty city-size *name*, and only skips when `citySize < 2`. So either
+
+1. the captured size really is `Start` (1) on every call — meaning the prefix reads `CurrentMilestone`
+   before the manager advances, and each press lands while the previous completion is still animating; or
+2. neither the prefix nor the postfix is running at all, and the silence is simply absence of logging.
+
+**Falsifiable next step**, one rebuild and one launch: log `_capturedCitySize`, `_capturedCitySizeName`
+and `ApRuntime.Authoritative` at the top of `OnMilestoneCompleted()`, and log the manager's
+`GetInstanceID()` plus its `CurrentMilestoneIndex` inside the debug call. If the index is already
+advanced when the prefix runs, the answer is (1) and the fix is to capture from the *milestone index*
+minus one, or from `CompleteCurrentMilestoneRoutine` instead. If nothing logs at all, the answer is (2)
+and the patch target is wrong.
+
+**Workaround for now:** milestone and milestone-at-rank locations (18 of 83) do not fire. Everything
+else is unaffected.
+
+**Reaching the debug path.** Set `DebugCompleteMilestoneKey` in `[diagnostics]` (default `None`) to a key
+that is not `F7` (the game reserves it), `F8` or `F9` (the client's own). Note the run starts on
+`Start`, which is deliberately not a location, so the first press is expected to do nothing.

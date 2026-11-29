@@ -190,8 +190,16 @@ Verified 2026-11-28 on Unity 6000.0.66f2, BepInEx 5.4.23.3, Proton Experimental 
 | Run-start hook fires | ✅ `run started at rank 0` |
 | Vanilla profile untouched | ✅ `Unlocks.save` byte-identical (sha256) before and after |
 
-**Still unverified:** an actual location check reaching the server (needs a milestone or a win), item
-grants arriving from the server, and shop-cache purchases.
+**Still unverified, and one of them is broken:** no location check has yet reached the server. A
+guarded diagnostic key was added to make this testable — `DebugCompleteMilestoneKey` in `[diagnostics]`
+— and it exposed a real bug: the game advances the city size, but the client emits no check. See
+[the open bug](../client/Combolands.Archipelago/README.md#open-bug-milestone-checks-never-fire-found-in-the-first-live-run).
+Item grants arriving from the server and shop-cache purchases are also untested.
+
+**Install round trip verified.** Strip → reinstall → play was exercised once in each direction. After
+stripping, the game folder contains exactly `Combolands_Data`, `Combolands.exe`, `D3D12`,
+`MonoBleedingEdge`, `UnityCrashHandler64.exe`, `UnityPlayer.dll` and nothing else, and `Unlocks.save`
+still hashes `7c525dc5…`.
 
 ---
 
@@ -201,7 +209,8 @@ Harmless unless stated otherwise.
 
 | Symptom | Meaning |
 |---|---|
-| `connection rejected (400 Bad Request)` followed by `connection open` | The first handshake attempt fails and the client retries successfully. Cosmetic; the session works. |
+| `connection rejected (400 Bad Request)` followed by `connection open` | The first handshake attempt fails, the client retries successfully and carries on with the room state. Cosmetic. |
+| `Notice: your client does not support compressed websocket connections` (server side) | `Archipelago.MultiClient.Net` 6.7.1 does not negotiate `permessage-deflate`. Harmless today; the server warns it may matter later. |
 | `no live instance of BuildingPool found yet` | Expected at the main menu. A pool only exists during a run. |
 | `BuildingPool.RefreshPool threw: Object reference not set to an instance of an object` | Seen at run start, before a pool exists. The refresh is skipped and the pool builds normally at the next draft, so grants still apply. |
 | `GuildUnlockConfig for 'Arcane'/'Rogues' has no readable MaxLevel` | Expected: those two guilds have **zero** upgrade levels — they unlock wholesale. |
@@ -213,7 +222,8 @@ Harmless unless stated otherwise.
 
 BepInEx is purely additive; nothing in the game install is modified.
 
-1. Delete `winhttp.dll`, `doorstop_config.ini`, `.doorstop_version` and the `BepInEx/` folder.
+1. Delete `winhttp.dll`, `doorstop_config.ini`, `.doorstop_version`, `changelog.txt` and the `BepInEx/`
+   folder. `changelog.txt` is BepInEx's, not the game's — the vanilla install has no such file.
 2. Delete `ap_state.json` from
    `%USERPROFILE%\AppData\LocalLow\Crux Games\Combolands\` (or the Proton equivalent) to forget the
    campaign.

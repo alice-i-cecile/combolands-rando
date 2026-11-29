@@ -554,6 +554,27 @@ namespace Combolands.Archipelago
         /// which is the parameterless refresh; InitializePool(bool, GamePieceCategory[]) needs run
         /// arguments and is not something a grant should call.
         /// </summary>
+        /// <summary>Dev diagnostic: finish the current milestone so a check can be produced on demand.</summary>
+        internal static bool CompleteCurrentMilestone()
+        {
+            var manager = FindSingleton(Symbols.MilestoneManager);
+            if (manager == null)
+            {
+                Log.Once("diag:milestone", "no live MilestoneManager; start a run first.");
+                return false;
+            }
+
+            var complete = FindMethod(manager.GetType(), Symbols.CompleteCurrentMilestone, 0);
+            if (complete == null)
+            {
+                Log.Once("diag:milestone:missing", "MilestoneManager.CompleteCurrentMilestone() not found.");
+                return false;
+            }
+
+            Invoke(complete, manager);
+            return true;
+        }
+
         internal static bool RefreshDraftPool()
         {
             var pool = FindSingleton(Symbols.BuildingPool);
