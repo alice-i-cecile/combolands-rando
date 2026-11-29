@@ -1,0 +1,276 @@
+# Running it: full setup
+
+End-to-end instructions for playing Combolands with Archipelago, written from an actual live run on
+Linux/Proton. Every claim here has been executed at least once. Where something is untested, it says so.
+
+If you only want the fast path, jump to [Quick start](#quick-start).
+
+---
+
+## 1. What you need
+
+| | |
+|---|---|
+| The game | Combolands: Roguelike Citybuilder (Steam appid **4075620**). Windows-only build; on Linux it runs under Proton. |
+| BepInEx | **5.4.23.3 x64 (Mono)** — not 6.x, which is for IL2CPP. |
+| .NET SDK | 8.0 or later, to build the plugin. |
+| Archipelago | 0.6.x, to generate a seed and host a room. |
+| Python | 3.10+ for the world and the standalone validator. |
+
+You do **not** need a decompiler or the game's source. Every game symbol the client uses is resolved
+by name at runtime.
+
+---
+
+## 2. Install BepInEx into the game
+
+### Windows
+
+1. Download `BepInEx_win_x64_5.4.23.3.zip` from the BepInEx releases page.
+2. Extract it **directly into the game folder**, so that `winhttp.dll`, `doorstop_config.ini` and the
+   `BepInEx/` folder sit next to `Combolands.exe`.
+3. Run the game once and quit. BepInEx will create `BepInEx/core`, `BepInEx/plugins` and
+   `BepInEx/config`, and write `BepInEx/LogOutput.log`.
+
+> The mistake everyone makes is extracting one folder too deep. If the game launches and nothing
+> appears in the log, that is what happened.
+
+### Linux / Proton
+
+Same extraction, into:
+```
+~/.steam/steam/steamapps/common/Combolands/
+```
+
+**Doorstop does not inject under Proton unless you override `winhttp`.** Add to the game's Steam
+launch options:
+
+```
+WINEDLLOVERRIDES="winhttp=n,b" %command%
+```
+
+If you would rather not touch Steam's launch options, use the included script instead — it launches
+through **Steam Linux Runtime 4** (see below for why that matters):
+
+```bash
+./client/Combolands.Archipelago/scripts/launch-linux.sh
+```
+
+### Two Proton traps, both learned the hard way
+
+1. **`WINEDLLOVERRIDES="winhttp=n,b"` is mandatory.** Without it BepInEx silently does not load: the
+   game starts fine and `BepInEx/LogOutput.log` is never created.
+2. **You cannot run `Proton - Experimental` directly on an older host.** It requires GLIBC 2.38; Ubuntu
+   22.04 ships 2.35, and invoking proton by hand fails with
+   `wine: could not load ntdll.so: ... version 'GLIBC_2.38' not found`. Steam hides this by wrapping
+   everything in *Steam Linux Runtime 4 (sniper)*, which supplies the newer glibc. Any manual launch
+   must go through that runtime's entry point — which is exactly what
+   `scripts/launch-linux.sh` does.
+
+---
+
+## 3. Build the plugin
+
+```bash
+export COMBOLANDS_MANAGED="$HOME/.steam/steam/steamapps/common/Combolands/Combolands_Data/Managed"
+
+cd client/Combolands.Archipelago
+dotnet build -c Release -p:BepInExPlugins="$(dirname "$COMBOLANDS_MANAGED")/../../BepInEx/plugins/Combolands.Archipelago"
+```
+
+On Windows, set `COMBOLANDS_MANAGED` to `...\Combolands_Data\Managed` and use the same command.
+
+`COMBOLANDS_MANAGED` must contain `Assembly-CSharp.dll`, the `UnityEngine*.dll` modules, and copies of
+`BepInEx.dll` and `0Harmony.dll` (BepInEx keeps those in `BepInEx/core`, not in `Managed`). The build
+fails early with an actionable message if any are missing.
+
+The `BepInExPlugins` argument deploys the three output DLLs. Omit it and copy them yourself from
+`bin/Release/` into `BepInEx/plugins/Combolands.Archipelago/`.
+
+---
+
+## 4. Set up the Archipelago side
+
+```bash
+git clone --depth 1 https://github.com/ArchipelagoMW/Archipelago
+cp -r worlds/combolands Archipelago/worlds/
+cd Archipelago && python -m pip install -r requirements.txt
+```
+
+Write a player yaml — `Archipelago/Players/yourname.yaml`:
+
+```yaml
+name: YourName
+game: Combolands
+Combolands:
+  goal: pairs          # rank10 | pairs
+  pairs_required: "10" # 5 | 10 | 21
+  item_bias: balanced  # content | balanced | systemic
+```
+
+Generate and host:
+
+```bash
+python Generate.py --player_files_path Players --outputpath out
+python MultiServer.py --host 0.0.0.0 out/AP_<seed>.zip
+```
+
+The server listens on **38281** by default.
+
+> **Running outside an installed Archipelago:** if you are scripting this rather than using the
+> launcher, `Generate.py` and `MultiServer.py` both call `ModuleUpdate.update()` at import time, which
+> prompts interactively (and dies on a non-tty) if the full dependency set — including `kivy`, which
+> is launcher-only — is not installed. Patch it out:
+>
+> ```python
+> import sys, runpy, ModuleUpdate
+> ModuleUpdate.update = lambda *a, **k: None
+> sys.argv = ["Generate.py", "--player_files_path", "Players", "--outputpath", "out"]
+> runpy.run_path("Generate.py", run_name="__main__")
+> ```
+
+---
+
+## 5. Point the client at the room
+
+`BepInEx/config/ambrose.combolands.archipelago.cfg`:
+
+```ini
+[connection]
+server = 127.0.0.1:38281
+slot = YourName
+password =
+```
+
+- `slot` **empty disables AP entirely** — the game is then byte-for-byte vanilla, with no patches doing
+  anything. That is the safe default.
+- `server` accepts `host`, `host:port`, or `ws://host:port`. `wss://` works; TLS 1.2 is force-enabled
+  for Unity's Mono.
+- Changes take effect on the next launch. There is no hot reload.
+
+---
+
+## 6. Launch and verify
+
+Start the game. Then read `BepInEx/LogOutput.log`. A healthy first launch looks like this:
+
+```
+[Info   :Combolands Archipelago] AP state: 0 item(s), 0 check(s) from ...\ap_state.json
+[Info   :Combolands Archipelago] patched: gate: buildings
+[Info   :Combolands Archipelago] patched: gate: heirlooms
+...                                   (21 patch groups in total)
+[Info   :Combolands Archipelago] patched: achievements: Achieve neutered
+[Info   :Combolands Archipelago] connected to 127.0.0.1:38281 as 'Ambrose' (team 0, slot 1).
+[Info   :Combolands Archipelago] goal: pairs, 10 required pair(s), 9 Rank Up(s).
+```
+
+Press **F8** for the client window; it shows server, slot, status, goal, item/check counts, resolved
+content, and the sidecar path. **F9** reconnects.
+
+### The five-minute smoke test
+
+1. **F8** — status should say `connected as <slot>`.
+2. Start a run. On the guild screen **exactly three guilds should be selectable** (the ones your seed
+   sent), not the vanilla seven.
+3. Pick two and continue. **The draft must offer buildings.** If the hand is empty, the seed cannot
+   open — see [Troubleshooting](#troubleshooting).
+
+### What "working" looked like on the first live run
+
+Verified 2026-11-28 on Unity 6000.0.66f2, BepInEx 5.4.23.3, Proton Experimental + Steam Linux Runtime 4:
+
+| Check | Result |
+|---|---|
+| BepInEx loads under Proton | ✅ with the `winhttp` override |
+| All 21 Harmony patch groups apply | ✅ |
+| Connects and authenticates | ✅ |
+| `slot_data` received | ✅ seeded guilds `Commercial, Frontier, Marine` written to `ap_state.json` |
+| Unlock gating visible in the guild picker | ✅ exactly 3 selectable, 4 locked |
+| Draft pool non-empty with **zero** items | ✅ 33 baseline building tags, three real cards offered |
+| Run-start hook fires | ✅ `run started at rank 0` |
+| Vanilla profile untouched | ✅ `Unlocks.save` byte-identical (sha256) before and after |
+
+**Still unverified:** an actual location check reaching the server (needs a milestone or a win), item
+grants arriving from the server, and shop-cache purchases.
+
+---
+
+## 7. Known issues from the first live run
+
+Harmless unless stated otherwise.
+
+| Symptom | Meaning |
+|---|---|
+| `connection rejected (400 Bad Request)` followed by `connection open` | The first handshake attempt fails and the client retries successfully. Cosmetic; the session works. |
+| `no live instance of BuildingPool found yet` | Expected at the main menu. A pool only exists during a run. |
+| `BuildingPool.RefreshPool threw: Object reference not set to an instance of an object` | Seen at run start, before a pool exists. The refresh is skipped and the pool builds normally at the next draft, so grants still apply. |
+| `GuildUnlockConfig for 'Arcane'/'Rogues' has no readable MaxLevel` | Expected: those two guilds have **zero** upgrade levels — they unlock wholesale. |
+| Locked guilds still show vanilla text like "Reach Big City to unlock" | The reason string is vanilla's. Under AP the real reason is "you have not been sent that guild". Cosmetic only. |
+
+---
+
+## 8. Uninstalling / restoring vanilla
+
+BepInEx is purely additive; nothing in the game install is modified.
+
+1. Delete `winhttp.dll`, `doorstop_config.ini`, `.doorstop_version` and the `BepInEx/` folder.
+2. Delete `ap_state.json` from
+   `%USERPROFILE%\AppData\LocalLow\Crux Games\Combolands\` (or the Proton equivalent) to forget the
+   campaign.
+3. `Unlocks.save` and `GameState.save` are never touched by the client, so there is nothing to restore.
+   Steam's "verify integrity of game files" stays green either way.
+
+Proton path for the save folder:
+
+```
+~/.steam/steam/steamapps/compatdata/4075620/pfx/drive_c/users/steamuser/AppData/LocalLow/Crux Games/Combolands/
+```
+
+---
+
+## 9. Troubleshooting
+
+**Nothing in `BepInEx/LogOutput.log` at all.** Doorstop did not inject. On Linux this is almost always
+the missing `WINEDLLOVERRIDES="winhttp=n,b"`. On Windows it is the one-folder-too-deep extraction.
+
+**`wine: could not load ntdll.so ... GLIBC_2.38`.** You invoked Proton directly on a host with older
+glibc. Use `scripts/launch-linux.sh`, which goes through Steam Linux Runtime 4.
+
+**Connected, but the guild screen offers all seven guilds.** The patches are inert, which means
+`Authoritative` is off: either the slot is empty in the config, or the login did not succeed. Check the
+config file first, then F8.
+
+**Draft hand is empty.** The baseline content did not resolve. Look for
+`cannot resolve the '<guild>' unlock track` in the log — the client could not reach
+`UnlockStateController`, usually because it started before a scene had one. Restarting the game with a
+sidecar already containing items makes it authoritative from the first frame.
+
+**Everything is unlocked.** `ap_state.json` is being read from a different slot, or the sidecar was
+written by a different campaign. The client moves a mismatched file aside to `ap_state.<slot>.json`
+rather than inheriting it; if you see stale unlocks, delete `ap_state.json` and reconnect.
+
+---
+
+## 10. Developing
+
+```bash
+# quick invariant check, no Archipelago needed
+python tools/validate_world.py
+
+# build + deploy + relaunch; there is no hot reload
+dotnet build -c Release -p:BepInExPlugins=".../BepInEx/plugins/Combolands.Archipelago"
+```
+
+To see debug-level client logging (scene loads, check sends), raise `Logging.LogLevels` in
+`BepInEx/config/BepInEx.cfg`.
+
+Screenshots on a headless-ish Linux desktop, if you are scripting a test like I was:
+
+```bash
+# find the game window and its geometry
+xwininfo -root -tree | grep Combolands
+# grab one frame of the game area (1920x1080 at +0+478 in my case)
+ffmpeg -f x11grab -video_size 1920x1080 -i :1+0,478 -frames:v 1 -y shot.png
+# click in window-relative coordinates
+xdotool mousemove <x> <y+window_y> click 1
+```

@@ -98,6 +98,10 @@ namespace Combolands.Archipelago
 
         internal static List<string> RequiredPairList()
         {
+            // A rank10 seed legitimately sends an empty list: no pairs are required. Falling back to
+            // "all 21" there was a real bug — the window read "pairs 0/21" on a rank10 goal, and
+            // IsComplete() would have demanded all 21 pairs before reporting the goal.
+            if (string.Equals(Kind, "rank10", StringComparison.Ordinal)) return new List<string>();
             return RequiredPairs.Count > 0 ? RequiredPairs : Ids.AllPairs();
         }
 

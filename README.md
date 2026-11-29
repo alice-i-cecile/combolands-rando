@@ -10,6 +10,8 @@ An [Archipelago](https://archipelago.gg) multiworld randomizer for
   and the traps the existing modding scene already paid for.
 - [`worlds/combolands/`](worlds/combolands/) — the Python Archipelago world (generation side).
 - [`client/Combolands.Archipelago/`](client/Combolands.Archipelago/) — the BepInEx 5 plugin (game side).
+- [`docs/RUNNING.md`](docs/RUNNING.md) — **how to actually set up and play it**, including the two
+  Proton traps that stop BepInEx loading at all.
 
 ## What it is, briefly
 
@@ -35,11 +37,16 @@ What has actually been checked, and what has not:
 | World: 83 locations, 83 items, all invariants | ✅ `tools/validate_world.py` |
 | World: real Archipelago generation | ✅ 18 option combinations in one multiworld, 1494 items |
 | Client: compiles against the real game assemblies | ✅ net472, `-warnaserror`, 0 warnings |
-| Client: runs in game, patches apply | ❌ **not tested — needs the game** |
+| Client: loads in game under Proton, all 21 patch groups apply | ✅ live run, 2026-11-28 |
+| Client: connects, receives `slot_data`, gates the guild picker | ✅ 3 of 7 guilds selectable |
+| Client: draft pool non-empty with zero items | ✅ 33 baseline tags, real cards offered |
+| Client: vanilla profile untouched | ✅ `Unlocks.save` byte-identical after a run |
+| Client: a check reaching the server, item grants | ❌ **not yet observed** |
 | Shop cache injection | ❌ **not implemented** (detection only) |
 
-The two green ticks that matter are compile and generation. Everything behavioural is still a claim,
-not a fact.
+Setup is in [`docs/RUNNING.md`](docs/RUNNING.md). The client half has now been exercised against the
+real game; what remains unproven is the item/check round trip (needs a full run to a milestone or a
+win) and shop-cache injection.
 
 ## Build
 
