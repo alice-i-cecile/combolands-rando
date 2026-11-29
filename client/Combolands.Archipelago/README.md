@@ -180,7 +180,7 @@ has not. **Anything in the "unverified" column is a candidate for the first in-g
 | 4 | `HighestAccessibleRank` means "highest selectable rank **index**" | `UnlockGate.OnHighestAccessibleRank` | If the meaning is different the rank ladder gates wrong; the patch is a single line. |
 | 5 | `BuildingPool.RefreshPool()` is safe to call outside a pool build | `GameApi.RefreshDraftPool` | Worst case a grant appears at the next natural pool build instead of instantly. |
 | 6 | Neutering achievements by no-oping `EvaluateAchievements`/`Achieve` (see Deviations) | `Achievements.cs` | `UnlockState._achievedBuildings` may stay empty; nothing in the unlock path reads it. |
-| 7 | **CONFIRMED BROKEN** — milestone checks never fire (see below) | `Hooks.Patch_CompleteCurrentMilestone` | Milestone locations are unreachable until fixed. |
+| 7 | Milestone events are read from `Milestones[index - 1]` after `StartCurrentMilestone` | `Hooks.Patch_StartCurrentMilestone` | If the list is not 0-based, off-by-one on which milestone is credited. Verified working on CitySizes Dwelling and Hamlet. |
 | 8 | Shop-cache identity is carried in `ShopSingle._tag`'s name and contains `[AP Cache]` | `Hooks.OnShopPurchased`, `ShopCache` | No cache check is ever sent (the safe direction). See Deviations. |
 
 ---
@@ -241,43 +241,43 @@ cannot be written without a decompile, or that a stronger equivalent exists.
 
 ---
 
-## Open issue: milestone checks attach, but cannot be triggered on demand
+## Milestone checks: fixed
 
-**First live run said "no check". Second pass says why, and it is not what I first wrote.**
+Milestone checks fired for the first time in the third live run. Two things were wrong, and only one of
+them was what I first guessed.
 
-Probing the prefix and postfix directly (logging the manager instance, its `CurrentMilestoneIndex`,
-the captured city size, and `Authoritative`) gives:
+**Wrong: calling `CompleteCurrentMilestone()` to test it.** That method only queues
+`CompleteCurrentMilestoneRoutine`; the real completion is driven by `EndOfTriggersRoutine` once the score
+requirement is met, so a bare call silently does nothing and `_currentMilestoneIndex` never moves. My
+"CONFIRMED BROKEN" label was really "my trigger is inert".
+
+**Also wrong, and worth fixing regardless: the hook direction.** Capturing the outgoing milestone in a
+prefix on `CompleteCurrentMilestone` is fragile — it depends on the index not having advanced yet. The
+hook now lives on `MilestoneManager.StartCurrentMilestone`, which every real advance calls, and reads the
+index *after* the move:
+
+```csharp
+var index = GameApi.CurrentMilestoneIndex();   // index AFTER the advance
+if (index < 1) return;                          // still on the starting milestone
+GameApi.TryMilestoneAt(index - 1, ...);         // the one just completed
+```
+
+`TryMilestoneAt` reads `MilestoneManager.Milestones[index - 1]` and takes its `CitySize`, rather than
+assuming `CitySize == index + 1` — the list ordering is the game's business, not ours. The old postfix is
+kept as a harmless fallback; `Emit` de-duplicates by location id, so at worst it is a no-op.
+
+Verified:
 
 ```
-milestone prefix:  instance=39782:MilestoneManager index=0 captured=1('Start')
-milestone postfix: captured=1('Start') authoritative=True
+diagnostics: milestone index 0 -> 1.   check: Milestone.Dwelling
+diagnostics: milestone index 1 -> 2.   check: Milestone.Hamlet
 ```
 
-repeated identically for every attempt. So:
+and the server answered with items (see `Received` in `ap_state.json`), which is the first end-to-end
+proof of check -> server -> item.
 
-- **The Harmony patch attaches and both halves run.** The earlier suspicion that the target was wrong
-  is dead. `authoritative=True`, so the gate is not the problem either.
-- **`MilestoneManager.CompleteCurrentMilestone()` is a no-op when called directly**, even after
-  `ScoreController.ChangeScore(100000)`. `_currentMilestoneIndex` never leaves 0, so the capture
-  correctly reads `Start` (CitySize 1) and `OnMilestoneCompleted()` correctly declines to emit —
-  `Start` is deliberately not a location.
-
-Consequence: the milestone → check path is **unproven, not broken.** It has never been given a real
-completion to react to. The debug key is a bad trigger, not evidence of a bad hook.
-
-**What would settle it.** One of:
-
-1. Play to an actual milestone (score the target and let the week end). This is the real path and the
-   only one that proves it.
-2. Find how the game itself invokes completion — `CompleteCurrentMilestoneRoutine` is a coroutine and
-   `ScorePanel`/`BribeButton` drive it through UI paths — and trigger that instead.
-3. Hook `RunStartOfMilestoneSequence`/`ContinueStartOfMilestoneSequence` instead, which fire on the
-   *new* milestone and therefore carry the size after the advance, sidestepping the whole question.
-
-Option 3 is probably the right fix regardless: reading the milestone *after* the sequence starts is
-more robust than capturing the outgoing one in a prefix.
-
-Until then, milestone and milestone-at-rank locations (18 of 83) are unverified.
 **Reaching the debug path.** Set `DebugCompleteMilestoneKey` in `[diagnostics]` (default `None`) to a key
-that is not `F7` (the game reserves it), `F8` or `F9` (the client's own). Note the run starts on
-`Start`, which is deliberately not a location, so the first press is expected to do nothing.
+that is not `F7` (the game reserves it), `F8` or `F9` (the client's own). The key calls
+`DebugSetCurrentMilestone(index + 1)` then `StartCurrentMilestone()`, which is the same pair of steps a
+real advance performs — so it exercises the production hook rather than a bypass. The run starts on
+`Start`, which is deliberately not a location, so the first press is expected to produce no check.

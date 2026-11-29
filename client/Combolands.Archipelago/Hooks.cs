@@ -216,6 +216,7 @@ namespace Combolands.Archipelago
         {
             GameApi.PatchGroup(harmony, typeof(Patch_AddVictory), "victory -> pair / rank / faction / full clear");
             GameApi.PatchGroup(harmony, typeof(Patch_CompleteCurrentMilestone), "milestone -> milestone / milestone at rank");
+            GameApi.PatchGroup(harmony, typeof(Patch_StartCurrentMilestone), "milestone start -> milestone / milestone at rank");
             GameApi.PatchGroup(harmony, typeof(Patch_CompleteQuest), "council quest -> quest type");
             GameApi.PatchGroup(harmony, typeof(Patch_EndlessMode), "endless mode -> endless check");
             GameApi.PatchGroup(harmony, typeof(Patch_ShopPurchase), "shop purchase -> shop cache");
@@ -396,6 +397,57 @@ namespace Combolands.Archipelago
         }
 
         [HarmonyPatch]
+        /// <summary>
+        /// Primary milestone hook. Every real advance ends by starting the next milestone, and at that
+        /// point the index is the NEW one, so the milestone just completed is at <c>index - 1</c>.
+        ///
+        /// This is deliberately the primary path rather than a postfix on
+        /// CompleteCurrentMilestone: that method only queues the completion routine and no-ops when the
+        /// score requirement is unmet, so a postfix there either fires with a stale milestone or not at
+        /// all. Reading the index after the advance needs no capture and cannot go stale.
+        /// </summary>
+        static class Patch_StartCurrentMilestone
+        {
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                return GameApi.Require(Symbols.MilestoneManager, Symbols.StartCurrentMilestone);
+            }
+
+            [HarmonyPostfix]
+            static void Postfix()
+            {
+                try
+                {
+                    OnMilestoneStarted();
+                }
+                catch (Exception e)
+                {
+                    Log.Error("milestone start hook failed: " + e);
+                }
+            }
+        }
+
+        internal static void OnMilestoneStarted()
+        {
+            var index = GameApi.CurrentMilestoneIndex();
+            if (index < 1) return; // still on Start (index 0): nothing has been completed yet.
+
+            int citySize;
+            string name;
+            if (!GameApi.TryMilestoneAt(index - 1, out citySize, out name))
+            {
+                Log.Once("milestone:list", "could not read MilestoneManager.Milestones[" + (index - 1) + "]; " +
+                                           "milestone checks are off until GameApi.TryMilestoneAt is updated.");
+                return;
+            }
+
+            // CitySize.None = 0, Start = 1: the first two are not milestone locations.
+            if (citySize < 2 || string.IsNullOrEmpty(name)) return;
+
+            Emit(Ids.Milestone(name));
+            if (RunContext.Rank >= citySize) Emit(Ids.MilestoneAtRank(name));
+        }
+
         static class Patch_CompleteCurrentMilestone
         {
             static IEnumerable<MethodBase> TargetMethods()
@@ -409,14 +461,6 @@ namespace Combolands.Archipelago
                 try
                 {
                     RunContext.CaptureMilestone(__instance);
-                    // Diagnostics: proves the prefix ran and shows exactly what it read. Milestone
-                    // checks were silently never firing; this is the probe that distinguishes a wrong
-                    // capture from a patch that never attached.
-                    var live = GameApi.Member(__instance, Symbols.CurrentMilestoneIndex);
-                    int index;
-                    Log.Info("milestone prefix: instance=" + GameApi.IdentityOf(__instance) +
-                             " index=" + (GameApi.TryInt(live, out index) ? index.ToString() : "?") +
-                             " captured=" + RunContext.CapturedCitySize + "('" + RunContext.CapturedCitySizeName + "')");
                 }
                 catch (Exception e)
                 {
@@ -430,8 +474,6 @@ namespace Combolands.Archipelago
             {
                 try
                 {
-                    Log.Info("milestone postfix: captured=" + RunContext.CapturedCitySize + "('" +
-                             RunContext.CapturedCitySizeName + "') authoritative=" + ApRuntime.Authoritative);
                     OnMilestoneCompleted();
                 }
                 catch (Exception e)

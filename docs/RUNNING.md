@@ -190,7 +190,7 @@ Verified 2026-11-28 on Unity 6000.0.66f2, BepInEx 5.4.23.3, Proton Experimental 
 | Run-start hook fires | ✅ `run started at rank 0` |
 | Vanilla profile untouched | ✅ `Unlocks.save` byte-identical (sha256) before and after |
 
-**Still unverified:** no location check has yet reached the server. A
+**Still unverified:** win/pair/difficulty checks, council-quest checks, and shop-cache purchases. A
 guarded diagnostic key was added to make this testable — `DebugCompleteMilestoneKey` in `[diagnostics]`
 — and it exposed that the milestone path cannot be triggered on demand. The patch attaches and runs
 correctly; the debug trigger is what does nothing. See
