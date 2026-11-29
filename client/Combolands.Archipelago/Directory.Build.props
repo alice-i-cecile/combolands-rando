@@ -1,0 +1,30 @@
+<Project>
+
+  <!--
+    Shared build settings for the Combolands Archipelago BepInEx plugin.
+
+    The game assemblies are NOT in this repository and must never be committed. They are
+    referenced through the `CombolandsManaged` MSBuild property, which falls back to the
+    COMBOLANDS_MANAGED environment variable. See README.md for the expected layout.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <AssemblyName>Combolands.Archipelago</AssemblyName>
+    <RootNamespace>Combolands.Archipelago</RootNamespace>
+    <Deterministic>true</Deterministic>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS0649</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!--
+      Path to Combolands' `Combolands_Data/Managed` folder (Unity 6000.0.66f2 / Mono).
+      Override on the command line:  dotnet build -p:CombolandsManaged=/path/to/Managed
+    -->
+    <CombolandsManaged Condition="'$(CombolandsManaged)' == ''">$(COMBOLANDS_MANAGED)</CombolandsManaged>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,350 @@
+#!/usr/bin/env python3
+"""Standalone invariant checks for the Combolands Archipelago world.
+
+Archipelago is not imported: the package's ``data`` module is loaded straight from
+disk, which is why ``worlds/combolands/data.py`` keeps all tables and pool
+construction free of Archipelago imports.
+
+Usage::
+
+    python3 tools/validate_world.py
+
+Exits 0 when every invariant holds, 1 otherwise.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import itertools
+import re
+import sys
+from pathlib import Path
+from types import ModuleType
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+PACKAGE_DIR = REPO_ROOT / "worlds" / "combolands"
+
+EXPECTED_LOCATION_COUNTS = {
+    "Pair": 21,
+    "Rank": 10,
+    "Milestone": 9,
+    "MilestoneAtRank": 9,
+    "Quest": 12,
+    "Faction": 9,
+    "Cache": 10,
+    "Endless": 1,
+    "Clear": 2,
+}
+TOTAL_LOCATIONS = 83
+TOTAL_ITEMS = 83
+EXPECTED_BIAS_TOTAL = 68
+GOALS = ("rank10", "pairs")
+PAIRS_REQUIRED_CHOICES = (5, 10, 21)
+
+_ANY_LETTER = re.compile(r"[A-Za-z]")
+_NUMERIC_ENUM_ASSIGNMENT = re.compile(r"Game(?:Tag|PieceCategory)\w*\s*[:=]\s*\d")
+
+
+class ValidationError(AssertionError):
+    pass
+
+
+def require(condition: object, message: str) -> None:
+    if not condition:
+        raise ValidationError(message)
+
+
+def load_data_module() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("combolands_data", PACKAGE_DIR / "data.py")
+    if spec is None or spec.loader is None:
+        raise ValidationError(f"cannot load {PACKAGE_DIR / 'data.py'}")
+    module = importlib.util.module_from_spec(spec)
+    # dataclasses resolve their annotations through sys.modules, so register first.
+    sys.modules[spec.name] = module
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        sys.modules.pop(spec.name, None)
+        raise
+    return module
+
+
+def check_locations(data: ModuleType) -> str:
+    locations = data.LOCATION_ORDER
+    require(len(locations) == TOTAL_LOCATIONS, f"expected 83 locations, found {len(locations)}")
+    require(len(set(locations)) == len(locations), "duplicate location name")
+
+    prefixes = {
+        "Pair": "Pair.",
+        "Rank": "Rank.",
+        "Milestone": "Milestone.",
+        "MilestoneAtRank": "MilestoneAtRank.",
+        "Quest": "Quest.",
+        "Faction": "Faction.",
+        "Cache": "Cache.Shop.",
+        "Endless": "Endless.",
+        "Clear": "Clear.",
+    }
+    for group, prefix in prefixes.items():
+        found = sum(name.startswith(prefix) for name in locations)
+        require(
+            found == EXPECTED_LOCATION_COUNTS[group],
+            f"{group}: expected {EXPECTED_LOCATION_COUNTS[group]} locations, found {found}",
+        )
+
+    require(len(data.PAIR_LOCATIONS) == 21, "expected 21 guild pairs")
+    for pair in data.PAIR_LOCATIONS:
+        _, guild_a, guild_b = pair.split(".")
+        require(guild_a < guild_b, f"{pair}: pair key must be alphabetical")
+        known = guild_a in data.MAJOR_GUILDS and guild_b in data.MAJOR_GUILDS
+        require(known, f"{pair}: unknown guild")
+    require(len(set(data.PAIR_LOCATIONS)) == 21, "duplicate pair")
+
+    ids = data.build_location_registry()
+    require(set(ids) == set(locations), "location registry does not match the location list")
+    require(len(set(ids.values())) == TOTAL_LOCATIONS, "duplicate location id")
+
+    return (
+        f"{TOTAL_LOCATIONS} locations, {len(set(ids.values()))} unique ids "
+        f"({', '.join(f'{group} {count}' for group, count in EXPECTED_LOCATION_COUNTS.items())})"
+    )
+
+
+def check_rules(data: ModuleType) -> str:
+    rules = data.build_location_rules()
+    require(
+        tuple(rules) == data.LOCATION_ORDER,
+        "rule table must define exactly one rule per location, in canonical order",
+    )
+    kinds = {spec.kind for spec in rules.values()}
+    require(kinds <= data.RULE_KINDS, f"unknown rule kinds: {kinds - data.RULE_KINDS}")
+
+    for pair in data.PAIR_LOCATIONS:
+        _, guild_a, guild_b = pair.split(".")
+        spec = rules[pair]
+        require(spec.kind == data.RULE_GUILDS, f"{pair}: pair checks need guild items")
+        require(spec.guilds == (guild_a, guild_b), f"{pair}: wrong guild requirement {spec.guilds}")
+
+    for rank in range(1, 11):
+        require(
+            rules[f"Rank.{rank}"].kind == data.RULE_RANK_ITEMS
+            and rules[f"Rank.{rank}"].rank_items == rank - 1,
+            f"Rank.{rank}: must need {rank - 1} rank items",
+        )
+
+    for milestone in data.MILESTONES:
+        require(
+            rules[f"Milestone.{milestone}"].kind == data.RULE_ALWAYS,
+            f"Milestone.{milestone}: milestone checks are unconditional",
+        )
+
+    milestone_at_rank = [rules[f"MilestoneAtRank.{name}"].rank_items for name in data.MILESTONES]
+    require(
+        milestone_at_rank == list(range(1, 10)),
+        f"MilestoneAtRank must escalate 2..10, got requirements {milestone_at_rank}",
+    )
+
+    quest_items = dict(data.QUEST_MECHANIC_ITEM)
+    require(
+        quest_items
+        == {
+            "UseSpells": "Mechanic.Potions",
+            "BuildBlueprints": "Mechanic.Blueprints",
+            "FinishEarly": "Mechanic.ChooseWhenToEndMilestone",
+        },
+        "quest mechanic requirements do not match DESIGN.md 11.1",
+    )
+    for quest in data.QUEST_TYPES:
+        spec = rules[f"Quest.{quest}"]
+        required_item = quest_items.get(quest)
+        if required_item is None:
+            require(spec.kind == data.RULE_ALWAYS, f"Quest.{quest}: should be unconditional")
+        else:
+            require(spec.items == (required_item,), f"Quest.{quest}: should need {required_item}")
+
+    for guild in data.GUILDS:
+        require(
+            rules[f"Faction.{guild}"].kind == data.RULE_GUILDS
+            and rules[f"Faction.{guild}"].guilds == (guild,),
+            f"Faction.{guild}: must need Guild.{guild}",
+        )
+
+    for cache in data.CACHE_LOCATIONS:
+        require(rules[cache].kind == data.RULE_ALWAYS, f"{cache}: caches are unconditional")
+
+    require(
+        rules[data.ENDLESS_LOCATION].items == (data.MECHANIC_ENDLESS,),
+        "Endless.Reach must need Mechanic.Endless",
+    )
+    require(
+        rules[data.CLEAR_ALL_PAIRS_LOCATION].kind == data.RULE_ALL_PAIRS,
+        "Clear.AllPairs must need all 21 pair checks",
+    )
+    require(
+        rules[data.CLEAR_ALL_PAIRS_RANK10_LOCATION].kind == data.RULE_ALL_PAIRS_RANK10,
+        "Clear.AllPairsRank10 must need all 21 pair checks and Rank.10",
+    )
+
+    registry = data.build_item_registry()
+    for name, spec in rules.items():
+        for guild in spec.guilds:
+            require(guild in data.GUILDS, f"{name}: unknown guild {guild!r}")
+            require(data.guild_item_name(guild) in registry, f"{name}: no item for guild {guild!r}")
+        for item in spec.items:
+            require(item in registry, f"{name}: rule requires unregistered item {item!r}")
+
+    return f"{len(rules)} rules, one per location, {len(kinds)} rule kinds"
+
+
+def check_item_bias(data: ModuleType) -> tuple[dict[str, int], str]:
+    require(set(data.ITEM_BIAS) == {"content", "balanced", "systemic"}, "unexpected item_bias presets")
+    require(
+        data.BIAS_ITEM_COUNT == EXPECTED_BIAS_TOTAL,
+        f"BIAS_ITEM_COUNT is {data.BIAS_ITEM_COUNT}, expected {EXPECTED_BIAS_TOTAL}",
+    )
+    caps = {
+        "buildings": len(data.BUILDING_BUNDLES),
+        "heirlooms": len(data.HEIRLOOM_BUNDLES),
+        "councillors": len(data.COUNCILLOR_ITEMS),
+        "mechanics": len(data.MECHANIC_ITEMS),
+    }
+    for bias, allocation in data.ITEM_BIAS.items():
+        require(
+            sum(allocation.values()) == EXPECTED_BIAS_TOTAL,
+            f"{bias}: preset sums to {sum(allocation.values())}, expected {EXPECTED_BIAS_TOTAL}",
+        )
+        produced = len(data.bias_item_names(bias))
+        require(
+            produced == EXPECTED_BIAS_TOTAL,
+            f"{bias}: produced {produced} items, expected {EXPECTED_BIAS_TOTAL}",
+        )
+        for bucket, capacity in caps.items():
+            require(
+                allocation[bucket] <= capacity,
+                f"{bias}: wants {allocation[bucket]} {bucket} items, only {capacity} exist",
+            )
+
+    require(
+        data.FIXED_ITEM_COUNT == 15,
+        f"fixed items (rank + guild) must be 15, found {data.FIXED_ITEM_COUNT}",
+    )
+    require(
+        data.FIXED_ITEM_COUNT + EXPECTED_BIAS_TOTAL == TOTAL_ITEMS,
+        "fixed + bias items must equal the location count",
+    )
+    summary = ", ".join(
+        f"{bias} {sum(allocation.values())}" for bias, allocation in data.ITEM_BIAS.items()
+    )
+    return dict(caps), summary
+
+
+def check_item_pools(data: ModuleType) -> str:
+    registry = data.build_item_registry()
+    seeded_triples = list(itertools.combinations(data.MAJOR_GUILDS, data.SEEDED_GUILD_COUNT))
+    require(len(seeded_triples) == 35, "expected 35 three-guild starting combinations")
+
+    pools = 0
+    combinations = 0
+    for bias, goal, pairs_required in itertools.product(
+        data.ITEM_BIAS, GOALS, PAIRS_REQUIRED_CHOICES
+    ):
+        combinations += 1
+        for seeded in seeded_triples:
+            pool = data.item_pool(bias, seeded)
+            pools += 1
+            context = f"{bias}/{goal}/{pairs_required}/{'-'.join(seeded)}"
+            require(len(pool) == TOTAL_ITEMS, f"{context}: {len(pool)} items, expected {TOTAL_ITEMS}")
+            require(
+                sum(name == data.RANK_UP_ITEM for name in pool) == data.RANK_UP_COUNT,
+                f"{context}: expected {data.RANK_UP_COUNT} Rank Up items",
+            )
+
+            expected_guilds = {
+                data.guild_item_name(guild) for guild in data.GUILDS if guild not in seeded
+            }
+            guild_items = {name for name in pool if name.startswith("Guild.")}
+            require(len(guild_items) == 6, f"{context}: expected 6 guild items")
+            require(
+                guild_items == expected_guilds,
+                f"{context}: wrong guild items {sorted(guild_items)}",
+            )
+
+            missing = set(pool) - set(registry)
+            require(not missing, f"{context}: unregistered item names {sorted(missing)}")
+
+            logical_items = set(data.LOGIC_REQUIRED_MECHANICS)
+            absent = sorted(logical_items - set(pool))
+            require(not absent, f"{context}: logic requires {absent} but the pool lacks them")
+
+    require(combinations == 18, f"expected 18 option combinations, checked {combinations}")
+    return (
+        f"{combinations}/18 option combinations x {len(seeded_triples)}/35 seeded triples"
+        f" -> {TOTAL_ITEMS} items ({pools} pools)"
+    )
+
+
+def check_registries(data: ModuleType) -> str:
+    items = data.build_item_registry()
+    locations = data.build_location_registry()
+    require(len(set(items)) == len(items), "duplicate item name")
+    require(len(set(items.values())) == len(items), "duplicate item id")
+    require(len(set(locations.values())) == len(locations), "duplicate location id")
+    require(
+        all(isinstance(code, int) and code > 0 for code in items.values()),
+        "item ids must be positive ints",
+    )
+    require(
+        all(isinstance(code, int) and code > 0 for code in locations.values()),
+        "location ids must be positive ints",
+    )
+    return f"{len(items)} item names, {len(locations)} location ids, all unique"
+
+
+def check_no_numeric_game_ids(data: ModuleType, strict: bool = True) -> str:
+    """The game's content enum values are sparse and unstable, so they must not be used."""
+    names = tuple(data.build_item_registry()) + tuple(data.build_location_registry())
+    non_string = [name for name in names if not isinstance(name, str)]
+    require(not non_string, f"non-string identifiers: {non_string}")
+    numeric_names = [name for name in names if not _ANY_LETTER.search(name)]
+    require(not numeric_names, f"identifiers without a name component: {numeric_names}")
+
+    require(all(isinstance(guild, str) for guild in data.GUILDS), "guild ids must be strings")
+    require(
+        all(isinstance(guild, str) for guild in data.MAJOR_GUILDS + data.MINOR_GUILDS),
+        "guild ids must be strings",
+    )
+
+    if strict:
+        for path in sorted(PACKAGE_DIR.glob("*.py")):
+            source = path.read_text(encoding="utf-8")
+            match = _NUMERIC_ENUM_ASSIGNMENT.search(source)
+            require(match is None, f"{path.name}: maps a game enum to a numeric id ({match})")
+    return "0 numeric game ids in identifiers or code"
+
+
+def main() -> int:
+    data = load_data_module()
+    print("Combolands world validation")
+
+    try:
+        caps, bias_summary = check_item_bias(data)
+        results = (
+            ("locations", check_locations(data)),
+            ("rules", check_rules(data)),
+            ("item bias", f"{bias_summary} (68 each; capacity {caps})"),
+            ("item pools", check_item_pools(data)),
+            ("registries", check_registries(data)),
+            ("game ids", check_no_numeric_game_ids(data)),
+        )
+    except ValidationError as error:
+        print(f"\nFAILED: {error}")
+        return 1
+
+    for label, summary in results:
+        print(f"  {label:<12} {summary}")
+    print("\nOK")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

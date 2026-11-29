@@ -1,0 +1,85 @@
+"""Combolands: an Archipelago unlock randomizer.
+
+Archipelago items are *grants* that unlock content: ranks, guilds, buildings,
+heirlooms, councillors, mechanics and slots.  Checks are one-shot campaign
+milestones: winning runs with a guild pair, at a rank, through the city-size ladder,
+plus council quest types, shop caches and the endless milestone.
+
+The draft itself keeps working exactly as vanilla; Archipelago only decides what is
+in the pool and how hard the game gets (DESIGN.md 1).
+"""
+
+from __future__ import annotations
+
+from typing import Any, Mapping
+
+from worlds.AutoWorld import World
+
+from . import Items, Locations, Regions, Rules, data
+from .Options import CombolandsOptions, Goal
+
+
+class CombolandsWorld(World):
+    """Combolands is a 30-minute run-based citybuilder with meta-progression.
+
+    Archipelago takes ownership of that progression: ranks and guilds are the
+    critical path, and everything else widens the content pool.
+    """
+
+    game = data.GAME_NAME
+    options_dataclass = CombolandsOptions
+    options: CombolandsOptions
+
+    item_name_to_id = Items.ITEM_NAME_TO_ID
+    location_name_to_id = Locations.LOCATION_NAME_TO_ID
+
+    # Access rules and the completion condition call can_reach on locations, so the
+    # reachability sweep has to re-evaluate them rather than rely on indirect conditions.
+    explicit_indirect_conditions = False
+
+    seeded_guilds: tuple[str, ...]
+    """The three major guilds unlocked from the start of this seed."""
+
+    required_pairs: tuple[str, ...]
+    """The pair locations the ``pairs`` goal requires; empty for ``rank10``."""
+
+    def generate_early(self) -> None:
+        chosen = frozenset(self.random.sample(data.MAJOR_GUILDS, data.SEEDED_GUILD_COUNT))
+        self.seeded_guilds = tuple(guild for guild in data.MAJOR_GUILDS if guild in chosen)
+
+        if self.options.goal.value == Goal.option_pairs:
+            pair_count = self.options.pairs_required.value
+            self.required_pairs = tuple(self.random.sample(data.PAIR_LOCATIONS, pair_count))
+        else:
+            self.required_pairs = ()
+
+    def create_regions(self) -> None:
+        Regions.create_regions(self)
+        Locations.create_all_locations(self)
+
+    def create_items(self) -> None:
+        Items.create_all_items(self)
+
+    def set_rules(self) -> None:
+        Rules.set_rules(self)
+        Rules.set_completion_condition(self)
+
+    def create_item(self, name: str) -> Items.CombolandsItem:
+        return Items.create_item(self, name)
+
+    def get_filler_item_name(self) -> str:
+        return Items.filler_item_name(self)
+
+    def fill_slot_data(self) -> Mapping[str, Any]:
+        return {
+            "protocol": data.PROTOCOL_VERSION,
+            "game_build": data.GAME_BUILD,
+            "seeded_guilds": list(self.seeded_guilds),
+            "required_pairs": list(self.required_pairs),
+            "goal": self.options.goal.current_key,
+            "rank_ups_required": data.RANK_UP_COUNT,
+        }
+
+
+# Module-level alias kept for the pre-0.5 world discovery convention.
+world = CombolandsWorld

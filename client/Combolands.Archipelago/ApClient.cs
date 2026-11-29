@@ -1,0 +1,446 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Net;
+using System.Threading;
+using Archipelago.MultiClient.Net;
+using Archipelago.MultiClient.Net.Enums;
+using Archipelago.MultiClient.Net.Models;
+using Newtonsoft.Json;
+
+namespace Combolands.Archipelago
+{
+    /// <summary>
+    /// The subset of <c>slot_data</c> this client uses (DESIGN 11.5). Every field is optional: a
+    /// missing or older slot_data means "fall back to the design defaults", never "refuse to play".
+    /// </summary>
+    internal sealed class SlotData
+    {
+        [JsonProperty("protocol")] public int Protocol { get; set; }
+
+        [JsonProperty("game_build")] public string GameBuild { get; set; }
+
+        [JsonProperty("goal")] public string GoalKind { get; set; }
+
+        [JsonProperty("required_pairs")] public List<string> RequiredPairs { get; set; }
+
+        [JsonProperty("seeded_guilds")] public List<string> SeededGuilds { get; set; }
+
+        [JsonProperty("rank_ups_required")] public int RankUpsRequired { get; set; }
+    }
+
+    /// <summary>
+    /// Goal progress. The client only *displays* this and tells the server when it is done; the
+    /// authoritative completion condition lives on the world's side (DESIGN 11.7).
+    /// </summary>
+    internal static class Goal
+    {
+        internal const string MaxRankLocation = "Rank.10";
+        const int ExpectedProtocol = 1;
+
+        internal static string Kind = "pairs";
+        internal static int RankUpsRequired = 9;
+
+        static readonly List<string> RequiredPairs = new List<string>();
+        static bool _reported;
+
+        internal static void Configure(SlotData data)
+        {
+            _reported = false;
+            RequiredPairs.Clear();
+            Kind = "pairs";
+            RankUpsRequired = 9;
+
+            if (data == null)
+            {
+                Log.Warn("no slot_data from the server; assuming the design defaults (goal=pairs, all 21 pairs, 9 Rank Ups).");
+                return;
+            }
+
+            if (data.Protocol != 0 && data.Protocol != ExpectedProtocol)
+            {
+                Log.Warn("slot_data protocol is " + data.Protocol + ", this client speaks " + ExpectedProtocol +
+                         "; progress may not line up. Update the client and the world together.");
+            }
+
+            if (!string.IsNullOrEmpty(data.GameBuild))
+            {
+                try
+                {
+                    var unityVersion = UnityEngine.Application.unityVersion;
+                    if (!string.IsNullOrEmpty(unityVersion) &&
+                        data.GameBuild.IndexOf(unityVersion, StringComparison.Ordinal) < 0)
+                    {
+                        Log.Warn("seed was generated for Combolands build '" + data.GameBuild + "' but this game is Unity '" +
+                                 unityVersion + "'. Item and location ids are string-keyed, so this is a warning, not a failure.");
+                    }
+                }
+                catch (Exception)
+                {
+                    // Application is unavailable during shutdown; nothing to report.
+                }
+            }
+
+            if (!string.IsNullOrEmpty(data.GoalKind)) Kind = data.GoalKind;
+            if (data.RankUpsRequired > 0) RankUpsRequired = data.RankUpsRequired;
+
+            if (data.RequiredPairs != null)
+            {
+                foreach (var pair in data.RequiredPairs)
+                {
+                    if (!string.IsNullOrEmpty(pair)) RequiredPairs.Add(pair);
+                }
+            }
+
+            Log.Info("goal: " + Kind + ", " + RequiredPairList().Count + " required pair(s), " + RankUpsRequired + " Rank Up(s).");
+            Evaluate();
+        }
+
+        internal static List<string> RequiredPairList()
+        {
+            return RequiredPairs.Count > 0 ? RequiredPairs : Ids.AllPairs();
+        }
+
+        internal static bool IsComplete()
+        {
+            if (!ApState.IsChecked(MaxRankLocation)) return false;
+            if (string.Equals(Kind, "rank10", StringComparison.Ordinal)) return true;
+
+            var pairs = RequiredPairList();
+            for (var i = 0; i < pairs.Count; i++)
+            {
+                if (!ApState.IsChecked(pairs[i])) return false;
+            }
+            return true;
+        }
+
+        internal static string ProgressText()
+        {
+            var pairs = RequiredPairList();
+            var done = 0;
+            for (var i = 0; i < pairs.Count; i++)
+            {
+                if (ApState.IsChecked(pairs[i])) done++;
+            }
+
+            return Kind + " · rank 10 " + (ApState.IsChecked(MaxRankLocation) ? "done" : "—") +
+                   " · pairs " + done + "/" + pairs.Count;
+        }
+
+        /// <summary>Called after every check; reports completion to the server once.</summary>
+        internal static void Evaluate()
+        {
+            if (_reported || !IsComplete()) return;
+
+            _reported = true;
+            Log.Info("goal complete (" + ProgressText() + ").");
+            Ui.Toast("Goal complete — " + ProgressText(), Ui.GoalColor);
+
+            var client = Plugin.Client;
+            if (client != null) client.ReportGoal();
+        }
+    }
+
+    /// <summary>
+    /// Archipelago session, owned by a background thread.
+    ///
+    /// Rules this class exists to enforce (DESIGN 16.1):
+    ///   * the Unity main thread never blocks on the network: connecting, polling and sending all
+    ///     happen on a worker thread, and every game-side effect is posted back through
+    ///     <see cref="MainThread"/>;
+    ///   * no exception escapes into Unity or into a Harmony patch;
+    ///   * an unreachable server looks like "offline", never like an error dialog.
+    /// </summary>
+    internal sealed class ApClient
+    {
+        readonly string _host;
+        readonly string _slot;
+        readonly string _password;
+
+        readonly ConcurrentQueue<string> _outbox = new ConcurrentQueue<string>();
+        Thread _worker;
+        volatile bool _stopping;
+        volatile bool _reportGoal;
+        bool _goalSent;
+        DateTime _firstUnresolved;
+
+        internal ApClient(string host, string slot, string password)
+        {
+            _host = host;
+            _slot = slot;
+            _password = password;
+        }
+
+        internal void Start()
+        {
+            if (_worker != null) return;
+
+            try
+            {
+                // Unity's Mono can predate TLS 1.2 in its default protocol list; archipelago.gg is https-only.
+                ServicePointManager.SecurityProtocol = ServicePointManager.SecurityProtocol | SecurityProtocolType.Tls12;
+            }
+            catch (Exception)
+            {
+                // Best effort only; plain ws:// hosts do not care.
+            }
+
+            _stopping = false;
+            _worker = new Thread(Loop);
+            _worker.IsBackground = true;
+            _worker.Name = "Combolands.Archipelago";
+            _worker.Start();
+        }
+
+        internal void Stop()
+        {
+            _stopping = true;
+        }
+
+        /// <summary>Queue a check for sending. Safe to call when disconnected: it stays in the sidecar.</summary>
+        internal void QueueCheck(string locationName)
+        {
+            if (!string.IsNullOrEmpty(locationName)) _outbox.Enqueue(locationName);
+        }
+
+        internal void ReportGoal()
+        {
+            _reportGoal = true;
+        }
+
+        void Loop()
+        {
+            var attempt = 0;
+
+            while (!_stopping)
+            {
+                ArchipelagoSession session = null;
+                var loggedIn = false;
+
+                try
+                {
+                    ApRuntime.Status = "connecting to " + _host;
+                    session = ArchipelagoSessionFactory.CreateSession(_host);
+
+                    var result = session.TryConnectAndLogin(
+                        GameApi.GameName,
+                        _slot,
+                        ItemsHandlingFlags.AllItems,
+                        version: null,
+                        tags: null, // no optional server behaviours advertised; DeathLink is out of v1 scope
+                        uuid: null,
+                        password: string.IsNullOrEmpty(_password) ? null : _password);
+
+                    var success = result as LoginSuccessful;
+                    if (success == null)
+                    {
+                        var failure = result as LoginFailure;
+                        var reason = failure != null && failure.Errors != null && failure.Errors.Length > 0
+                            ? string.Join("; ", failure.Errors)
+                            : "login refused";
+                        ApRuntime.Status = "not connected: " + reason;
+                        Log.Warn("Archipelago login failed: " + reason);
+                    }
+                    else
+                    {
+                        loggedIn = true;
+                        attempt = 0;
+                        OnLoggedIn(session, success);
+                        Serve(session);
+                    }
+                }
+                catch (Exception e)
+                {
+                    ApRuntime.LastError = e.Message;
+                    ApRuntime.Status = "connection error: " + e.Message;
+                    Log.Warn("Archipelago connection error (" + e.GetType().Name + "): " + e.Message);
+                }
+                finally
+                {
+                    ApRuntime.Connected = false;
+                    try
+                    {
+                        if (session != null) session.Socket.DisconnectAsync();
+                    }
+                    catch (Exception)
+                    {
+                        // Already gone.
+                    }
+
+                    if (loggedIn) MainThread.Post(Plugin.OnDisconnected);
+                }
+
+                if (_stopping) break;
+
+                attempt = Math.Min(attempt + 1, 6);
+                var delay = BackoffSeconds(attempt);
+                ApRuntime.Status = "reconnecting in " + delay + "s";
+                Sleep(delay * 1000);
+            }
+        }
+
+        static int BackoffSeconds(int attempt)
+        {
+            if (attempt <= 0) return 1;
+            return Math.Min(1 << Math.Min(attempt, 6), 60);
+        }
+
+        void OnLoggedIn(ArchipelagoSession session, LoginSuccessful login)
+        {
+            ApRuntime.Connected = true;
+            ApRuntime.Status = "connected as " + _slot;
+            _goalSent = false;
+            _reportGoal = false;
+            Log.Info("connected to " + _host + " as '" + _slot + "' (team " + login.Team + ", slot " + login.Slot + ").");
+
+            SlotData slotData = null;
+            try
+            {
+                if (login.SlotData != null && login.SlotData.Count > 0)
+                {
+                    slotData = JsonConvert.DeserializeObject<SlotData>(JsonConvert.SerializeObject(login.SlotData));
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Warn("could not parse slot_data (" + e.Message + "); using design defaults.");
+            }
+
+            var captured = slotData;
+            MainThread.Post(() => Plugin.OnConnected(captured));
+        }
+
+        void Serve(ArchipelagoSession session)
+        {
+            while (!_stopping && session.Socket.Connected)
+            {
+                try
+                {
+                    DrainItems(session);
+                    FlushOutbox(session);
+
+                    if (_reportGoal && !_goalSent)
+                    {
+                        session.SetGoalAchieved();
+                        _goalSent = true;
+                        Log.Info("reported goal completion to the server.");
+                    }
+                }
+                catch (Exception e)
+                {
+                    Log.Warn("Archipelago session error (" + e.GetType().Name + "): " + e.Message);
+                }
+
+                Sleep(50);
+            }
+
+            Log.Info("Archipelago connection closed; retrying in the background.");
+        }
+
+        /// <summary>
+        /// Move items from the session to the main thread in server order. Order matters: it is how
+        /// <see cref="ApState.AppendServerItem"/> knows which items were already applied before a
+        /// reconnect. The head of the queue blocks the rest if its name cannot be resolved yet (the
+        /// data package may still be arriving), for up to ten seconds.
+        /// </summary>
+        void DrainItems(ArchipelagoSession session)
+        {
+            while (session.Items.Any())
+            {
+                ItemInfo item;
+                try
+                {
+                    item = session.Items.PeekItem();
+                }
+                catch (Exception)
+                {
+                    return;
+                }
+                if (item == null) return;
+
+                var name = ResolveItemName(item);
+                if (string.IsNullOrEmpty(name))
+                {
+                    if (_firstUnresolved == default(DateTime)) _firstUnresolved = DateTime.UtcNow;
+                    if ((DateTime.UtcNow - _firstUnresolved).TotalSeconds < 10) return;
+
+                    name = "<unresolved:" + item.ItemId + ">";
+                    Log.Once("unresolved:" + item.ItemId, "item id " + item.ItemId + " is missing from the server's " +
+                                                          "data package; recording a placeholder so the item stream stays aligned.");
+                }
+                else
+                {
+                    _firstUnresolved = default(DateTime);
+                }
+
+                try
+                {
+                    session.Items.DequeueItem();
+                }
+                catch (Exception)
+                {
+                    return;
+                }
+
+                var captured = name;
+                MainThread.Post(() => Plugin.OnServerItem(captured));
+            }
+        }
+
+        static string ResolveItemName(ItemInfo item)
+        {
+            try
+            {
+                return item.ItemName;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        void FlushOutbox(ArchipelagoSession session)
+        {
+            string location;
+            while (_outbox.TryDequeue(out location))
+            {
+                long id;
+                try
+                {
+                    id = session.Locations.GetLocationIdFromName(GameApi.GameName, location);
+                }
+                catch (Exception e)
+                {
+                    Log.Once("loc:" + location, "could not look up location '" + location + "': " + e.Message);
+                    continue;
+                }
+
+                if (id <= 0)
+                {
+                    Log.Once("loc:" + location,
+                        "location '" + location + "' is not in the server's data package for " + GameApi.GameName +
+                        "; it stays recorded locally. Check the world version.");
+                    continue;
+                }
+
+                try
+                {
+                    session.Locations.CompleteLocationChecks(id);
+                    Log.Debug("check sent: " + location);
+                }
+                catch (Exception e)
+                {
+                    Log.Warn("could not send check '" + location + "': " + e.Message);
+                }
+            }
+        }
+
+        void Sleep(int milliseconds)
+        {
+            // Fully qualified: Combolands declares a global `Environment` namespace (Environment.MapController etc.),
+            // which shadows System.Environment and makes a bare `Environment.TickCount` fail to compile.
+            var deadline = System.Environment.TickCount + milliseconds;
+            while (!_stopping && System.Environment.TickCount < deadline) Thread.Sleep(100);
+        }
+    }
+}

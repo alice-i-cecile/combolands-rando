@@ -19,3 +19,5 @@ game/
 # Editors
 .vscode/
 .idea/
+__pycache__/
+out/

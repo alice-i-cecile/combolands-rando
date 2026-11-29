@@ -1,0 +1,76 @@
+"""Access rules and the completion condition.
+
+Rule specs live in ``data.py``; this module only turns them into predicates.  Guild
+requirements are relaxed by the seed's three free guilds: those have no ``Guild.<G>``
+item, so a pair or faction check on them is satisfied without one (DESIGN.md 5).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING
+
+from BaseClasses import CollectionState
+
+from . import data
+from .Regions import RUN_REGION
+
+if TYPE_CHECKING:
+    from . import CombolandsWorld
+
+AccessRule = Callable[[CollectionState], bool]
+
+
+def has_rank_items(state: CollectionState, player: int, count: int) -> bool:
+    return state.has(data.RANK_UP_ITEM, player, count)
+
+
+def _all_pairs_reached(state: CollectionState, player: int) -> bool:
+    return all(state.can_reach(pair, "Location", player) for pair in data.PAIR_LOCATIONS)
+
+
+def make_rule(spec: data.RuleSpec, player: int, seeded_guilds: tuple[str, ...]) -> AccessRule:
+    seeded = frozenset(seeded_guilds)
+
+    match spec.kind:
+        case data.RULE_ALWAYS:
+            return lambda state: True
+        case data.RULE_GUILDS:
+            required = tuple(
+                data.guild_item_name(guild) for guild in spec.guilds if guild not in seeded
+            )
+            return lambda state: all(state.has(name, player) for name in required)
+        case data.RULE_ITEMS:
+            return lambda state: all(state.has(name, player) for name in spec.items)
+        case data.RULE_RANK_ITEMS:
+            return lambda state: has_rank_items(state, player, spec.rank_items)
+        case data.RULE_ALL_PAIRS:
+            return lambda state: _all_pairs_reached(state, player)
+        case data.RULE_ALL_PAIRS_RANK10:
+            return lambda state: (
+                _all_pairs_reached(state, player)
+                and state.can_reach(data.RANK_10_LOCATION, "Location", player)
+            )
+    raise ValueError(f"unknown rule kind {spec.kind!r}")
+
+
+def set_rules(world: CombolandsWorld) -> None:
+    specs = data.build_location_rules()
+    run = world.multiworld.get_region(RUN_REGION, world.player)
+    location_names = {location.name for location in run.locations}
+    assert set(specs) == location_names, "every location must get exactly one rule"
+    for location in run.locations:
+        world.set_rule(location, make_rule(specs[location.name], world.player, world.seeded_guilds))
+
+
+def set_completion_condition(world: CombolandsWorld) -> None:
+    """Both goals are compound: ``Rank.10`` is always required (DESIGN.md 4, 11.7)."""
+    player = world.player
+    required_pairs = world.required_pairs
+
+    def completion(state: CollectionState) -> bool:
+        if not state.can_reach(data.RANK_10_LOCATION, "Location", player):
+            return False
+        return all(state.can_reach(pair, "Location", player) for pair in required_pairs)
+
+    world.multiworld.completion_condition[player] = completion

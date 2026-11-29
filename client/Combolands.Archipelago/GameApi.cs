@@ -1,0 +1,604 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
+using UnityEngine;
+
+namespace Combolands.Archipelago
+{
+    /// <summary>
+    /// Every game type, method and field the client touches, named in one place.
+    ///
+    /// Nothing here is referenced at compile time (except <c>Progression.ProgressionRank</c>, see
+    /// UnlockGate): the client resolves each symbol by name at runtime, so a Combolands patch can
+    /// break a patch group but can never break the build, and a symbol that moves produces one
+    /// loud log line instead of a silently missing feature. Verifying this table against a
+    /// decompile is the entire porting job after a game update.
+    /// </summary>
+    internal static class Symbols
+    {
+        // ---- types (namespace in comment is documentation; resolution matches Type.Name) ----
+        internal const string UnlockStateController = "UnlockStateController"; // Progression
+        internal const string VictoriesState = "VictoriesState";               // Progression
+        internal const string UnlockState = "UnlockState";                     // Progression
+        internal const string GamePieceCategory = "GamePieceCategory";         // Entities
+        internal const string GameController = "GameController";
+        internal const string MilestoneManager = "MilestoneManager";           // GameState
+        internal const string BuildingPool = "BuildingPool";                   // GameState
+        internal const string CouncilQuest = "CouncilQuest";                   // Quests
+        internal const string AchievementsHandler = "AchievementsHandler";     // External
+        internal const string ShopSingle = "ShopSingle";                       // UI.Shop
+        internal const string StartingSelectionPanel = "StartingSelectionPanel";
+
+        // ---- unlock predicates (UnlockStateController, all `bool M(enum)` instance methods) ----
+        internal const string IsBuildingUnlocked = "IsBuildingUnlocked";
+        internal const string IsHeirloomUnlocked = "IsHeirloomUnlocked";
+        internal const string IsMechanicUnlocked = "IsMechanicUnlocked";
+        internal const string IsCharacterUnlocked = "IsCharacterUnlocked";
+        internal const string IsGuildUnlocked = "IsGuildUnlocked";
+        internal const string IsGameTagUnlocked = "IsGameTagUnlocked";
+
+        // ---- vanilla progression, suppressed while AP is authoritative (DESIGN 11.4) ----
+        internal const string AddXp = "AddXp";                                           // UnlockStateController
+        internal const string AddUnlockValue = "AddUnlockValue";                         // UnlockStateController
+        internal const string AddAccumulatedUnlockProgress = "AddAccumulatedUnlockProgress"; // UnlockStateController
+        internal const string AddToUnlockTargetValue = "AddToUnlockTargetValue";         // UnlockState
+        internal const string AddToUnlockedMidRun = "AddToUnlockedMidRun";               // GameController
+
+        // ---- rank ladder ----
+        internal const string GetHighestAccessibleRank = "get_HighestAccessibleRank";    // VictoriesState
+        internal const string AddVictory = "AddVictory";                                 // VictoriesState
+
+        // ---- run events ----
+        internal const string CompleteCurrentMilestone = "CompleteCurrentMilestone";     // MilestoneManager
+        internal const string GetIsEndlessMode = "get_IsEndlessMode";                    // MilestoneManager
+        internal const string CompleteQuest = "CompleteQuest";                           // CouncilQuest
+        internal const string SelectStartingCategories = "SelectStartingCategories";     // GameController
+        internal const string PressLeftRankArrow = "PressLeftRankArrow";                 // StartingSelectionPanel
+        internal const string PressRightRankArrow = "PressRightRankArrow";               // StartingSelectionPanel
+        internal const string Purchase = "Purchase";                                     // UI.Shop.ShopSingle
+
+        // ---- achievements, neutered (DESIGN 15) ----
+        internal const string EvaluateAchievements = "EvaluateAchievements";             // AchievementsHandler
+        internal const string Achieve = "Achieve";                                       // AchievementsHandler
+
+        // ---- guild unlock tracks: the item taxonomy, read at runtime (DESIGN 11.3) ----
+        internal const string GetUnlockConfigForGuild = "GetUnlockConfigForGuild";       // UnlockStateController
+        internal const string GetUnlocksForLevel = "GetUnlocksForLevel";                 // GuildUnlockConfig
+        internal const string MaxLevel = "MaxLevel";                                     // GuildUnlockConfig
+        internal const string TagUnlocks = "TagUnlocks";                                 // GuildUnlock
+        internal const string StartingBuildings = "StartingBuildings";                     // GuildUnlockConfig
+        internal const string StartingHeirlooms = "StartingHeirlooms";                     // GuildUnlockConfig
+        internal const string TagsToUnlockInvisibly = "TagsToUnlockInvisibly";             // GuildUnlockConfig
+
+        // ---- draft pool (DESIGN 16.2: a content grant must refresh the pool) ----
+        internal const string RefreshPool = "RefreshPool";                               // BuildingPool
+
+        // ---- members read for context, never patched ----
+        internal const string QuestType = "Type";                                       // CouncilQuest
+        internal const string CurrentMilestone = "CurrentMilestone";                     // MilestoneManager
+        internal const string CitySize = "CitySize";                                     // Milestone
+        internal const string CurrentlySelectedRank = "_currentlySelectedRank";          // StartingSelectionPanel
+        internal const string ShopSingleTag = "_tag";                                    // ShopSingle
+        internal const string ShopSingleAlreadyBought = "_alreadyBought";                // ShopSingle
+    }
+
+    /// <summary>
+    /// Runtime resolution of <see cref="Symbols"/>: type lookup, method lookup, member reads and
+    /// the handful of game operations the client performs. Every entry point swallows and logs
+    /// its own failures, because these are called from Harmony patches where an escaping
+    /// exception takes the whole feature group with it.
+    /// </summary>
+    internal static class GameApi
+    {
+        /// <summary>AP game name; must match the world's <c>game</c> string exactly.</summary>
+        internal const string GameName = "Combolands";
+
+        /// <summary>
+        /// GameTag ids below this are buildings (and the low-id nature/crop tags); ids at or above
+        /// it are heirlooms. Measured from a real save: buildings 1-268, heirlooms 500-639.
+        /// </summary>
+        internal const int HeirloomTagMinId = 500;
+
+        const BindingFlags AllMembers = BindingFlags.Public | BindingFlags.NonPublic |
+                                        BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+
+        static readonly Dictionary<string, Type> Types = new Dictionary<string, Type>();
+        static readonly HashSet<string> MissingTypes = new HashSet<string>();
+        static readonly Dictionary<Type, object> Singletons = new Dictionary<Type, object>();
+        static readonly Dictionary<string, GuildTrack> GuildTracks = new Dictionary<string, GuildTrack>();
+
+        // ---- type and method lookup ----
+
+        internal static Type FindType(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return null;
+
+            Type cached;
+            if (Types.TryGetValue(name, out cached)) return cached;
+            if (MissingTypes.Contains(name)) return null;
+
+            Type found = ScanForType(name);
+            if (found == null)
+            {
+                MissingTypes.Add(name);
+                Log.Warn("Combolands type '" + name + "' not found; features that need it stay vanilla.");
+            }
+            else
+            {
+                Types[name] = found;
+            }
+            return found;
+        }
+
+        static Type ScanForType(string name)
+        {
+            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                Type[] types;
+                try
+                {
+                    types = assembly.GetTypes();
+                }
+                catch (ReflectionTypeLoadException e)
+                {
+                    types = e.Types;
+                }
+                catch (Exception)
+                {
+                    continue;
+                }
+
+                foreach (var type in types)
+                {
+                    if (type == null) continue;
+                    if (type.Name == name || type.FullName == name) return type;
+                }
+            }
+            return null;
+        }
+
+        internal static MethodInfo FindMethod(Type type, string name, int parameterCount = -1)
+        {
+            if (type == null || string.IsNullOrEmpty(name)) return null;
+
+            for (var current = type; current != null; current = current.BaseType)
+            {
+                MethodInfo[] methods;
+                try
+                {
+                    methods = current.GetMethods(AllMembers);
+                }
+                catch (Exception)
+                {
+                    continue;
+                }
+
+                foreach (var method in methods)
+                {
+                    if (method.Name != name) continue;
+                    if (parameterCount >= 0 && method.GetParameters().Length != parameterCount) continue;
+                    return method;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Resolve every overload of <paramref name="methodName"/> for a Harmony patch class.
+        /// Throws (caught by <see cref="PatchGroup"/>) with an actionable message when the symbol
+        /// has moved, rather than letting Harmony fail with an opaque patch exception.
+        /// </summary>
+        internal static IEnumerable<MethodBase> Require(string typeName, string methodName)
+        {
+            var type = FindType(typeName);
+            if (type == null)
+            {
+                throw new MissingMemberException("Combolands type '" + typeName + "' not found (needed for " +
+                                                 typeName + "." + methodName + "). Check Symbols and DESIGN/README.");
+            }
+
+            var found = new List<MethodBase>();
+            for (var current = type; current != null; current = current.BaseType)
+            {
+                MethodInfo[] methods;
+                try
+                {
+                    methods = current.GetMethods(AllMembers);
+                }
+                catch (Exception)
+                {
+                    continue;
+                }
+
+                foreach (var method in methods)
+                {
+                    if (method.Name == methodName && !found.Contains(method)) found.Add(method);
+                }
+            }
+
+            if (found.Count == 0)
+            {
+                throw new MissingMemberException("Combolands method '" + typeName + "." + methodName +
+                                                 "' not found. Check Symbols and DESIGN/README.");
+            }
+            return found;
+        }
+
+        // ---- member access ----
+
+        internal static object Member(object instance, string name)
+        {
+            if (instance == null || string.IsNullOrEmpty(name)) return null;
+            return MemberOnType(instance.GetType(), instance, name);
+        }
+
+        internal static object StaticMember(string typeName, string name)
+        {
+            var type = FindType(typeName);
+            if (type == null || string.IsNullOrEmpty(name)) return null;
+            return MemberOnType(type, null, name);
+        }
+
+        static object MemberOnType(Type type, object instance, string name)
+        {
+            for (var current = type; current != null; current = current.BaseType)
+            {
+                try
+                {
+                    var field = current.GetField(name, AllMembers);
+                    if (field != null) return field.GetValue(instance);
+
+                    var property = current.GetProperty(name, AllMembers);
+                    if (property != null && property.GetIndexParameters().Length == 0) return property.GetValue(instance, null);
+                }
+                catch (Exception)
+                {
+                    return null;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>Enum member name, or ToString() for anything else. Null-safe.</summary>
+        internal static string NameOf(object value)
+        {
+            if (value == null) return null;
+            try
+            {
+                return value.ToString();
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>Numeric value of an enum/integral, tolerating boxed enums. Never parses strings.</summary>
+        internal static bool TryInt(object value, out int result)
+        {
+            result = 0;
+            if (value == null) return false;
+            if (value is int) { result = (int)value; return true; }
+            if (value is string) return false;
+            if (!(value is IConvertible)) return false;
+
+            try
+            {
+                result = Convert.ToInt32(value);
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        internal static object MakeEnum(string typeName, string memberName)
+        {
+            var type = FindType(typeName);
+            if (type == null || string.IsNullOrEmpty(memberName)) return null;
+
+            try
+            {
+                return Enum.Parse(type, memberName, false);
+            }
+            catch (Exception)
+            {
+                Log.Once("enum:" + typeName + "." + memberName,
+                    "'" + memberName + "' is not a member of " + typeName + "; the grant that needs it is ignored.");
+                return null;
+            }
+        }
+
+        internal static object Invoke(MethodBase method, object instance, params object[] args)
+        {
+            if (method == null) return null;
+
+            try
+            {
+                return method.Invoke(instance, args);
+            }
+            catch (TargetInvocationException e)
+            {
+                var inner = e.InnerException ?? e;
+                Log.Once("invoke:" + method.Name, "Combolands " + method.DeclaringType.Name + "." + method.Name +
+                                                  " threw: " + inner.Message);
+                return null;
+            }
+            catch (Exception e)
+            {
+                Log.Once("invoke:" + method.Name, "Combolands " + method.DeclaringType.Name + "." + method.Name +
+                                                  " could not be called: " + e.Message);
+                return null;
+            }
+        }
+
+        // ---- scene singletons ----
+
+        /// <summary>
+        /// Find a game singleton: a scene component first, then the usual static instance members.
+        /// Results are cached but revalidated, because the game rebuilds scene singletons on every
+        /// scene load (SCOUTING trap 1).
+        /// </summary>
+        internal static object FindSingleton(string typeName)
+        {
+            var type = FindType(typeName);
+            if (type == null) return null;
+
+            object cached;
+            if (Singletons.TryGetValue(type, out cached) && IsAlive(cached)) return cached;
+
+            object found = null;
+            if (typeof(UnityEngine.Object).IsAssignableFrom(type))
+            {
+                try
+                {
+#pragma warning disable 618 // FindObjectOfType is obsolete in Unity 6; its replacement only exists from 2022.2, and this must compile against both.
+                    found = UnityEngine.Object.FindObjectOfType(type);
+#pragma warning restore 618
+                }
+                catch (Exception e)
+                {
+                    Log.Once("find:" + typeName, "FindObjectOfType(" + typeName + ") failed: " + e.Message);
+                }
+            }
+
+            if (found == null)
+            {
+                var names = new[] { "Instance", "instance", "_instance", "Current", "I" };
+                for (var i = 0; i < names.Length && found == null; i++)
+                {
+                    found = MemberOnType(type, null, names[i]);
+                }
+            }
+
+            if (found != null) Singletons[type] = found;
+            else Log.Once("singleton:" + typeName, "no live instance of " + typeName + " found yet.");
+            return found;
+        }
+
+        static bool IsAlive(object candidate)
+        {
+            if (candidate == null) return false;
+            var unityObject = candidate as UnityEngine.Object;
+            return unityObject == null || unityObject != null;
+        }
+
+        /// <summary>Drop cached scene singletons and resolved guild tracks; call on every scene load.</summary>
+        internal static void InvalidateSceneCache()
+        {
+            Singletons.Clear();
+            GuildTracks.Clear();
+        }
+
+        // ---- guild unlock tracks (the item taxonomy, DESIGN 11.3) ----
+
+        internal sealed class GuildTrack
+        {
+            internal object Config;
+            internal int Count;
+            internal bool ZeroBased;
+            internal bool Valid;
+        }
+
+        internal static GuildTrack GetGuildTrack(string guildName)
+        {
+            GuildTrack track;
+            if (GuildTracks.TryGetValue(guildName, out track)) return track;
+
+            track = new GuildTrack();
+            GuildTracks[guildName] = track;
+
+            var controller = FindSingleton(Symbols.UnlockStateController);
+            if (controller == null) return track;
+
+            var category = MakeEnum(Symbols.GamePieceCategory, guildName);
+            if (category == null) return track;
+
+            var getConfig = FindMethod(controller.GetType(), Symbols.GetUnlockConfigForGuild, 1);
+            var config = Invoke(getConfig, controller, category);
+            if (config == null)
+            {
+                Log.Once("track:config:" + guildName, "no GuildUnlockConfig for guild '" + guildName + "'.");
+                return track;
+            }
+            track.Config = config;
+
+            int maxLevel;
+            if (!TryInt(Member(config, Symbols.MaxLevel), out maxLevel) || maxLevel <= 0)
+            {
+                Log.Once("track:max:" + guildName, "GuildUnlockConfig for '" + guildName + "' has no readable MaxLevel.");
+                return track;
+            }
+
+            var unlocks = FindMethod(config.GetType(), Symbols.GetUnlocksForLevel, 1);
+            if (unlocks == null)
+            {
+                Log.Once("track:unlocks:" + guildName, "GuildUnlockConfig.GetUnlocksForLevel(int) not found.");
+                return track;
+            }
+
+            // Level numbering is not knowable from metadata: probe the top of the track once.
+            // If only maxLevel-1 yields unlocks, the track is 0-based. Either way it is `maxLevel`
+            // levels long, so the tier split below is identical.
+            track.Count = maxLevel;
+            if (CountUnlocks(unlocks, config, maxLevel) > 0)
+            {
+                track.ZeroBased = false;
+            }
+            else if (maxLevel > 1 && CountUnlocks(unlocks, config, maxLevel - 1) > 0)
+            {
+                track.ZeroBased = true;
+            }
+            else
+            {
+                track.ZeroBased = false;
+                Log.Warn("guild track '" + guildName + "' returned no unlocks at its top level; assuming 1-based levels.");
+            }
+
+            track.Valid = true;
+            return track;
+        }
+
+        static int CountUnlocks(MethodInfo getUnlocks, object config, int level)
+        {
+            var list = Invoke(getUnlocks, config, level) as IEnumerable;
+            if (list == null) return 0;
+
+            var count = 0;
+            foreach (var _ in list) count++;
+            return count;
+        }
+
+        /// <summary>
+        /// The tags vanilla would have unlocked at track position <paramref name="position"/>
+        /// (0-based within the guild's own track), split into building and heirloom ids.
+        /// </summary>
+        internal static bool GetGuildLevelTags(string guildName, int position, List<int> buildingTagIds, List<int> heirloomTagIds)
+        {
+            buildingTagIds.Clear();
+            heirloomTagIds.Clear();
+
+            var track = GetGuildTrack(guildName);
+            if (track == null || !track.Valid) return false;
+            if (position < 0 || position >= track.Count) return false;
+
+            var level = track.ZeroBased ? position : position + 1;
+            var unlocks = FindMethod(track.Config.GetType(), Symbols.GetUnlocksForLevel, 1);
+            var result = Invoke(unlocks, track.Config, level);
+            if (result == null) return false;
+
+            foreach (var entry in AsEnumerable(result))
+            {
+                if (entry == null) continue;
+
+                // GuildUnlock wraps its tags; tolerate a bare GameTag too in case that changes.
+                var tags = Member(entry, Symbols.TagUnlocks);
+                foreach (var tag in AsEnumerable(tags ?? entry))
+                {
+                    int id;
+                    if (!TryInt(tag, out id)) continue;
+                    if (id >= HeirloomTagMinId) heirloomTagIds.Add(id);
+                    else buildingTagIds.Add(id);
+                }
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Every guild name the AP gate can be asked about. Names are the stable identity; the
+        /// GamePieceCategory ids behind them are sparse and must never be hardcoded (DESIGN 19.7).
+        /// </summary>
+        internal static readonly string[] AllGuildNames =
+        {
+            "Agricultural", "Civic", "Commercial", "Frontier", "Industrial",
+            "Marine", "Martial", "Arcane", "Rogues", "Neutral",
+        };
+
+        /// <summary>Read a serialized tag list off a config object, split by the id-500 rule.</summary>
+        internal static void ReadTagList(object config, string memberName, List<int> buildingTagIds, List<int> heirloomTagIds)
+        {
+            buildingTagIds.Clear();
+            heirloomTagIds.Clear();
+            if (config == null) return;
+
+            foreach (var tag in AsEnumerable(Member(config, memberName)))
+            {
+                int id;
+                if (!TryInt(tag, out id)) continue;
+                if (id >= HeirloomTagMinId) heirloomTagIds.Add(id);
+                else buildingTagIds.Add(id);
+            }
+        }
+
+        internal static IEnumerable<object> AsEnumerable(object value)
+        {
+            if (value == null) yield break;
+
+            var sequence = value as IEnumerable;
+            if (sequence == null || value is string)
+            {
+                yield return value;
+                yield break;
+            }
+
+            foreach (var element in sequence) yield return element;
+        }
+
+        // ---- game operations ----
+
+        /// <summary>
+        /// Rebuild the draft pool after a content grant (DESIGN 16.2). Uses BuildingPool.RefreshPool,
+        /// which is the parameterless refresh; InitializePool(bool, GamePieceCategory[]) needs run
+        /// arguments and is not something a grant should call.
+        /// </summary>
+        internal static bool RefreshDraftPool()
+        {
+            var pool = FindSingleton(Symbols.BuildingPool);
+            if (pool == null)
+            {
+                Log.Once("pool:missing", "BuildingPool not found; the draft pool picks up granted content " +
+                                         "at its next build instead of immediately.");
+                return false;
+            }
+
+            var refresh = FindMethod(pool.GetType(), Symbols.RefreshPool, 0);
+            if (refresh == null)
+            {
+                Log.Once("pool:refresh", "BuildingPool.RefreshPool() not found; the draft pool picks up granted " +
+                                         "content at its next build instead of immediately.");
+                return false;
+            }
+
+            Invoke(refresh, pool);
+            return true;
+        }
+
+        // ---- Harmony patch installation ----
+
+        /// <summary>
+        /// Patch one patch class, isolated. A failure here disables that group only: an exception
+        /// escaping Awake (or PatchAll) is the documented trap that silently kills every later
+        /// feature (SCOUTING trap 7).
+        /// </summary>
+        internal static bool PatchGroup(Harmony harmony, Type patchClass, string label)
+        {
+            try
+            {
+                // CreateClassProcessor rather than PatchAll(Type): the same per-class isolation, but
+                // it exists in both Harmony 2 and the HarmonyX that BepInEx 5 ships.
+                harmony.CreateClassProcessor(patchClass).Patch();
+                Log.Info("patched: " + label);
+                return true;
+            }
+            catch (Exception e)
+            {
+                Log.Error("patch group '" + label + "' failed (" + e.GetType().Name + ": " + e.Message +
+                          "); that feature is off for this session, everything else keeps running.");
+                return false;
+            }
+        }
+    }
+}

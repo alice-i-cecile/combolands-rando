@@ -1,0 +1,306 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Newtonsoft.Json;
+using UnityEngine;
+
+namespace Combolands.Archipelago
+{
+    /// <summary>
+    /// Live session flags, read by every Harmony patch. Kept separate from <see cref="ApState"/>
+    /// because it changes constantly and is never persisted.
+    /// </summary>
+    internal static class ApRuntime
+    {
+        /// <summary>
+        /// True once the client owns the unlock predicates. While false every patch is a no-op, so
+        /// the game plays exactly as vanilla: no AP session, no sidecar, no interference
+        /// (DESIGN 16.1). Flipped on by a sidecar that already holds received items, or by a
+        /// successful login.
+        /// </summary>
+        internal static bool Authoritative;
+
+        internal static bool Connected;
+
+        /// <summary>Short human-readable state for the connection window.</summary>
+        internal static string Status = "starting up";
+
+        internal static string LastError;
+    }
+
+    /// <summary>
+    /// The sidecar file, next to <c>Unlocks.save</c> and never inside it (DESIGN 15.1).
+    /// <see cref="Received"/> is the only authoritative data: every grant is a pure function of it
+    /// (DESIGN 11.6), so a missing or corrupt file is a non-event and a rollback is just deleting
+    /// entries from the end of the list.
+    /// </summary>
+    [Serializable]
+    internal sealed class ApSaveData
+    {
+        public int Version = 1;
+        public string Slot = "";
+
+        /// <summary>Item names in server order; index == AP item index.</summary>
+        public List<string> Received = new List<string>();
+
+        /// <summary>Guilds this seed hands out for free (slot_data), so an offline restart keeps them.</summary>
+        public List<string> SeededGuilds = new List<string>();
+
+        /// <summary>Location names already recorded; persisted before they are sent.</summary>
+        public List<string> Checked = new List<string>();
+    }
+
+    /// <summary>
+    /// Load, de-duplicate and persist the sidecar. Main thread only: the AP worker posts to it
+    /// through <c>MainThread.Post</c>.
+    /// </summary>
+    internal static class ApState
+    {
+        const string FileName = "ap_state.json";
+        const string SaveFileName = "Unlocks.save";
+
+        static readonly HashSet<string> CheckedSet = new HashSet<string>(StringComparer.Ordinal);
+
+        static ApSaveData _data = new ApSaveData();
+        static string _filePath;
+        static bool _loaded;
+
+        internal static ApSaveData Data
+        {
+            get
+            {
+                EnsureLoaded();
+                return _data;
+            }
+        }
+
+        internal static string FilePath
+        {
+            get
+            {
+                EnsureLoaded();
+                return _filePath;
+            }
+        }
+
+        internal static int CheckedCount
+        {
+            get { return CheckedSet.Count; }
+        }
+
+        internal static int ReceivedCount
+        {
+            get { return _data.Received.Count; }
+        }
+
+        /// <summary>
+        /// Position in the current server item stream. Reset on every login; items already applied
+        /// from a previous connection are skipped, so reconnecting never double-grants
+        /// (DESIGN 11.6 reconciliation).
+        /// </summary>
+        internal static int StreamPosition;
+
+        static void EnsureLoaded()
+        {
+            if (!_loaded) Load(null);
+        }
+
+        internal static void Load(string configuredSlot)
+        {
+            _loaded = true;
+            _data = new ApSaveData();
+            CheckedSet.Clear();
+            StreamPosition = 0;
+
+            var directory = ResolveDirectory();
+            if (directory == null)
+            {
+                Log.Warn("could not resolve the Combolands save directory; AP progress will not persist this session.");
+                _data.Slot = configuredSlot ?? "";
+                return;
+            }
+
+            _filePath = System.IO.Path.Combine(directory, FileName);
+
+            try
+            {
+                if (File.Exists(_filePath))
+                {
+                    var data = JsonConvert.DeserializeObject<ApSaveData>(File.ReadAllText(_filePath));
+                    if (data != null) _data = data;
+                    Normalise();
+                    ParkOtherCampaign(directory, configuredSlot);
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Error("could not read " + _filePath + " (" + e.Message + "); starting from empty AP state.");
+                _data = new ApSaveData();
+                CheckedSet.Clear();
+            }
+
+            if (!string.IsNullOrEmpty(configuredSlot)) _data.Slot = configuredSlot;
+            Log.Info("AP state: " + _data.Received.Count + " item(s), " + _data.Checked.Count + " check(s) from " + _filePath);
+        }
+
+        static void Normalise()
+        {
+            if (_data.Received == null) _data.Received = new List<string>();
+            if (_data.Checked == null) _data.Checked = new List<string>();
+            if (_data.SeededGuilds == null) _data.SeededGuilds = new List<string>();
+            if (_data.Slot == null) _data.Slot = "";
+
+            CheckedSet.Clear();
+            for (var i = 0; i < _data.Checked.Count; i++)
+            {
+                var location = _data.Checked[i];
+                if (!string.IsNullOrEmpty(location)) CheckedSet.Add(location);
+            }
+        }
+
+        /// <summary>
+        /// A sidecar belongs to one slot. Pointing the client at a different slot must not inherit
+        /// the previous campaign's unlocks, so park the old file instead of deleting it.
+        /// </summary>
+        static void ParkOtherCampaign(string directory, string configuredSlot)
+        {
+            if (string.IsNullOrEmpty(configuredSlot)) return;
+            if (string.IsNullOrEmpty(_data.Slot)) return;
+            if (string.Equals(_data.Slot, configuredSlot, StringComparison.Ordinal)) return;
+
+            var parked = System.IO.Path.Combine(directory, "ap_state." + Sanitise(_data.Slot) + ".json");
+            Log.Warn("AP state belongs to slot '" + _data.Slot + "' but this client is configured for '" +
+                     configuredSlot + "'; moving the old file to " + System.IO.Path.GetFileName(parked) +
+                     " and starting a new campaign.");
+
+            try
+            {
+                if (File.Exists(parked)) File.Delete(parked);
+                File.Move(_filePath, parked);
+            }
+            catch (Exception e)
+            {
+                Log.Error("could not park the old sidecar (" + e.Message + "); continuing with empty AP state.");
+            }
+
+            _data = new ApSaveData();
+            CheckedSet.Clear();
+        }
+
+        static string Sanitise(string slot)
+        {
+            var chars = slot.ToCharArray();
+            for (var i = 0; i < chars.Length; i++)
+            {
+                if (!char.IsLetterOrDigit(chars[i]) && chars[i] != '-' && chars[i] != '_') chars[i] = '_';
+            }
+            return new string(chars);
+        }
+
+        /// <summary>Directory holding <c>Unlocks.save</c>, or the persistent data root if not found.</summary>
+        static string ResolveDirectory()
+        {
+            string root;
+            try
+            {
+                root = Application.persistentDataPath;
+            }
+            catch (Exception)
+            {
+                root = null;
+            }
+
+            if (string.IsNullOrEmpty(root)) return null;
+            return FindSaveDirectory(root, 0) ?? root;
+        }
+
+        static string FindSaveDirectory(string directory, int depth)
+        {
+            try
+            {
+                if (File.Exists(System.IO.Path.Combine(directory, SaveFileName))) return directory;
+                if (depth >= 2) return null;
+
+                foreach (var subdirectory in Directory.GetDirectories(directory))
+                {
+                    var found = FindSaveDirectory(subdirectory, depth + 1);
+                    if (found != null) return found;
+                }
+            }
+            catch (Exception)
+            {
+                // Unreadable directory: treat as "not here".
+            }
+            return null;
+        }
+
+        internal static void Save()
+        {
+            if (string.IsNullOrEmpty(_filePath)) return;
+
+            try
+            {
+                var json = JsonConvert.SerializeObject(_data, Formatting.Indented);
+                var temporary = _filePath + ".tmp";
+                File.WriteAllText(temporary, json);
+                File.Copy(temporary, _filePath, true);
+                File.Delete(temporary);
+            }
+            catch (Exception e)
+            {
+                Log.Once("save:" + e.GetType().Name, "could not write " + _filePath + ": " + e.Message);
+            }
+        }
+
+        internal static bool IsChecked(string location)
+        {
+            return !string.IsNullOrEmpty(location) && CheckedSet.Contains(location);
+        }
+
+        /// <summary>
+        /// Record a location and flush to disk. Persist-before-send means a crash or a disconnect
+        /// can never lose a check; the reconnect path re-sends everything in <c>Checked</c>
+        /// (DESIGN 16.3). Returns false if the location was already recorded.
+        /// </summary>
+        internal static bool MarkChecked(string location)
+        {
+            if (string.IsNullOrEmpty(location)) return false;
+            if (!CheckedSet.Add(location)) return false;
+
+            _data.Checked.Add(location);
+            Save();
+            return true;
+        }
+
+        /// <summary>
+        /// Consume one position of the server's item stream. Returns true when this item is new and
+        /// was appended to <c>Received</c>; false when it was already applied on an earlier
+        /// connection.
+        /// </summary>
+        internal static bool AppendServerItem(string item)
+        {
+            if (item == null) item = "";
+
+            var position = StreamPosition;
+            StreamPosition = position + 1;
+
+            if (position < _data.Received.Count)
+            {
+                var stored = _data.Received[position];
+                if (string.Equals(stored, item, StringComparison.Ordinal)) return false;
+
+                Log.Warn("item #" + position + ": server says '" + item + "', stored state says '" + stored +
+                         "'. Trusting the server.");
+                _data.Received[position] = item;
+                for (var i = _data.Received.Count - 1; i > position; i--) _data.Received.RemoveAt(i);
+                Save();
+                return true;
+            }
+
+            _data.Received.Add(item);
+            Save();
+            return true;
+        }
+
+    }
+}

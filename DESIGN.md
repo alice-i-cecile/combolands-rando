@@ -205,6 +205,16 @@ Arcane and Rogues are optional content.
 The gate is `UnlockStateController.IsGuildUnlocked` returning true for the seeded trio and AP state for
 the rest — a one-line policy, cheap to change late.
 
+**Corollary the implementation forced (contradiction in §11.1):** pair and faction rules say "has both
+`Guild.<G>` items", but seeded guilds have no such item — so a literal rule makes **every seed
+unwinnable**. Rules must treat seeded guilds as always available:
+
+```python
+required = [guild_item_name(g) for g in needed_guilds if g not in seeded_guilds]
+```
+
+Obvious in hindsight; the kind of thing that only shows up when you try to generate.
+
 ---
 
 ## 6. Checks
@@ -248,7 +258,6 @@ SmallCity ≥7  BigCity ≥8  CapitalCity ≥9  Metropolis ≥10
 
 One check per rank of the climb. Matches the real rank histogram (1 win at each rank on the way up),
 so the ladder pays out steadily instead of in one lump.
-
 Deliberately **not** checks: building placed, score reached, weeks survived. Those are continuous
 variables, and making them checks turns a strategy game into a checklist treadmill.
 
@@ -847,6 +856,16 @@ void EvaluateAchievements()                     void Achieve(Achievement)
 7. **`GetUnlocksForLevel`'s level base is unproven** (0- vs 1-based) and cannot be settled from
    metadata. Bound it defensively; a missing tag list must degrade to a coarser grant, never to
    nothing.
+8. **The game declares a global `Environment` namespace** (`Environment.MapController`,
+   `Environment.MapRenderer`, …), which shadows `System.Environment`. A bare
+   `Environment.TickCount` does not compile — fully qualify it. This cost a build failure to find.
+9. **Gating by tag is a one-way door.** If the client answers "locked" for a tag that no item can ever
+   grant, that content is unobtainable forever — and the two ways to trip it are easy to miss:
+   - Tags outside every guild track (`TagsToUnlockInvisibly`, unlisted content) must stay **vanilla**.
+     Only gate tags some guild actually claims.
+   - A guild's `StartingBuildings` / `StartingHeirlooms` must be **granted with the guild**, not gated
+     by a tier item. Tier 1 is an item, so without this the draft pool is empty at seed start and the
+     first run is unplayable.
 
 ### 19.8 Exact enum spellings
 

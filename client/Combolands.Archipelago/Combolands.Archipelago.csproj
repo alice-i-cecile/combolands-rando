@@ -1,0 +1,98 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    BepInEx 5 plugin for Combolands (Unity 6000.0.66f2, Mono, Windows-only).
+
+    Game assemblies are referenced from $(CombolandsManaged) and are never copied to the
+    output (Private=false), so nothing derived from the paid game can leak into the repo
+    or the NuGet cache of this project.
+
+    Build:
+      COMBOLANDS_MANAGED="$HOME/.steam/steam/steamapps/common/Combolands/Combolands_Data/Managed" \
+        dotnet build -c Release
+  -->
+
+  <PropertyGroup>
+    <CombolandsManaged Condition="'$(CombolandsManaged)' == ''">$(COMBOLANDS_MANAGED)</CombolandsManaged>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Targets net45 on net472: no transitive dependencies beyond the bundled Newtonsoft.Json. -->
+    <PackageReference Include="Archipelago.MultiClient.Net" Version="6.7.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Game code. Patched through Harmony; nothing is linked in at compile time except
+         Progression.ProgressionRank, which a [HarmonyPostfix] needs as a `ref` parameter. -->
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(CombolandsManaged)/Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>$(CombolandsManaged)/UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(CombolandsManaged)/UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.IMGUIModule">
+      <HintPath>$(CombolandsManaged)/UnityEngine.IMGUIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.InputLegacyModule">
+      <HintPath>$(CombolandsManaged)/UnityEngine.InputLegacyModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>$(CombolandsManaged)/UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>$(CombolandsManaged)/UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UIModule">
+      <HintPath>$(CombolandsManaged)/UnityEngine.UIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.InputSystem">
+      <HintPath>$(CombolandsManaged)/Unity.InputSystem.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.TextMeshPro">
+      <HintPath>$(CombolandsManaged)/Unity.TextMeshPro.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="BepInEx">
+      <HintPath>$(CombolandsManaged)/BepInEx.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(CombolandsManaged)/0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- Fail with an actionable message rather than a wall of CS0246s. -->
+  <Target Name="CheckCombolandsManaged" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(CombolandsManaged)' == ''"
+           Text="CombolandsManaged is not set. Set the COMBOLANDS_MANAGED environment variable, or pass -p:CombolandsManaged=/path/to/Combolands/Combolands_Data/Managed. See client/Combolands.Archipelago/README.md." />
+    <Error Condition="'$(CombolandsManaged)' != '' And !Exists('$(CombolandsManaged)/Assembly-CSharp.dll')"
+           Text="No Assembly-CSharp.dll in '$(CombolandsManaged)'. That property must point at Combolands' Combolands_Data/Managed folder." />
+    <Error Condition="'$(CombolandsManaged)' != '' And !Exists('$(CombolandsManaged)/0Harmony.dll')"
+           Text="No 0Harmony.dll in '$(CombolandsManaged)'. Copy it from BepInEx/core into the Managed folder you point at (or point at a folder that has both)." />
+  </Target>
+
+  <!-- Optional dev loop: set BepInExPlugins to the game's BepInEx/plugins folder to deploy on build. -->
+  <Target Name="DeployToBepInEx" AfterTargets="Build" Condition="'$(BepInExPlugins)' != ''">
+    <ItemGroup>
+      <DeployFiles Include="$(TargetDir)$(AssemblyName).dll" />
+      <DeployFiles Include="$(TargetDir)Archipelago.MultiClient.Net.dll" />
+      <DeployFiles Include="$(TargetDir)Newtonsoft.Json.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(DeployFiles)" DestinationFolder="$(BepInExPlugins)" SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="Deployed $(AssemblyName) to $(BepInExPlugins)" />
+  </Target>
+
+</Project>
