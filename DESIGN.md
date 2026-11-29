@@ -1,0 +1,736 @@
+# Combolands Archipelago — Design Notes
+
+*Design complete, 2026-11-28. Decisions log in §13. One unverified technical task remains — see §18.*
+
+---
+
+## 1. Shape
+
+**Model A: the Unlock Randomizer.** AP items are *grants* that unlock content. Checks are one-shot
+milestones across a campaign of runs. The draft keeps working exactly as vanilla; AP decides what is
+in your pool and how hard the game gets.
+
+**Victory (two selectable goals):**
+- `goal: rank10` — reach rank 10 and win a run at it. Short seed; length set by item placement.
+- `goal: pairs` — win with `pairs_required` distinct faction pairs (default 21, slider 5/10/21).
+
+**Death:** a failed or abandoned run.
+
+---
+
+## 2. Ground truth (verified against the installed build)
+
+| Fact | Value | Source |
+|---|---|---|
+| Run length | **~30 minutes** | Steam store page: "satisfying 30 minute bursts" |
+| Guild pairs | **21** = C(7,2) | 7 major guilds; `VictoriesState.Get21Pairs` |
+| Difficulties | **10** (Villager…Regent) + Explorer as the base/no-difficulty state | Store: "10 increasingly challenging ranks"; `ProgressionRank` |
+| City sizes | 10 (Start → Metropolis), then endless | `CitySize`, `MilestoneManager.IsEndlessMode` |
+| Buildings | 164 (65 common / 39 uncommon / 30 rare / 11 masterwork / 19 untyped) | wiki + `GameTag` |
+| Heirlooms ("relics") | 138 | wiki |
+| Councillors | 15 | `CouncilCharacter` |
+| Mechanics | 17 (`Shop, Heirlooms, Consumables, BuildingSupplies, Potions, Blueprints, Council, Dismisses, Endless, RainbowPaint, GhostPaint, Skip, Gold, GoldPerWeekEarly, ChooseWhenToEndMilestone, Ranks`) | `GameMechanicUnlock` |
+| Shop packs | 16 kinds | `AvailablePacks` |
+| Achievement flags | **21** — 7 `Win<Guild>`, 2 `Unlock<Arcane,Rogues>`, 10 `Win<Rank>`, `WinAll21Combos`, `WinAll21CombosRank10` | `External.Achievement` |
+
+**The game's own achievement set is almost exactly your check list.** That is a good sign: the
+design is not fighting the game, it is *exposing* progression the game already tracks. `AchievementsHandler.Achieve`
+is a hookable event, and `VictoriesState.AddVictory` fires on every win.
+
+**Rank selection is already gated.** `StartingSelectionPanel.PressRightRankArrow` / `PressLeftRankArrow`
+clamp `_currentlySelectedRank` to `Victories.get_HighestAccessibleRank`, in turn gated by the `Ranks`
+mechanic. So "next difficulty unlocked at a time" is the *vanilla* behaviour; we only need to take
+ownership of the gate. `_currentRankAppliesAllPrevious` confirms ranks are cumulative.
+
+**You do not pick a pair — you pick two categories.** `GameController.SelectStartingCategories` splits
+a chosen list by `IsGuildCategory` into `_guildCategories` and `_neutralCategories`, then
+`InitializePool`. A guild pick also auto-adds a neutral category (`AddGuildToSelectedGuilds` adds
+`GamePieceCategory.Infrastructure`). So there is **no vanilla starting pair to inherit** — the opening
+loadout is ours to define.
+
+**There are 10 guild configs, not 9.** Guild ids are `GamePieceCategory` values, which are *sparse*:
+`Agricultural=3, Industrial=4, Martial=5, Commercial=6, Civic=7, Arcane=9, Marine=12, Frontier=13,
+Rogues=14` — all nine confirmed present in a real save's `GuildUnlockStates`, which carries **10**
+entries, the tenth being **Neutral**. Consequence: **never key on these integers**; the sparseness and
+the extra `Neutral` category are exactly the kind of thing that silently corrupts a mapping.
+
+**Real save evidence** (`Unlocks.save`, gzip+base64 JSON, 74 runs / 52 won): 139 of 164 buildings
+unlocked, 130 of 138 heirlooms, 15/15 councillors, **15 of 17 mechanics**, 9 guilds at level 10.
+Even a maxed account has not seen everything — so the item pool genuinely has headroom.
+
+The 10 guild configs, in save order, with their unlock-track depth:
+
+| Category | id | Levels |
+|---|---|---|
+| Agricultural | 3 | 10 |
+| Civic | 7 | 10 |
+| Commercial | 6 | 10 |
+| Frontier | 13 | 10 |
+| Industrial | 4 | 10 |
+| Marine | 12 | 10 |
+| Martial | 5 | 10 |
+| **Neutral** | 18 | **14** |
+| Arcane | 9 | 0 |
+| Rogues | 14 | 0 |
+
+**Neutral is not a selectable faction — it is a content track with the deepest progression in the game
+(14 levels) and 18 buildings.** `IsGuildCategory` accepts only `{3,4,5,6,7,9,12,13,14}`, so Neutral is a
+*minor* category pool that activates at Hamlet+ once any minor neutral category is selected. So it is
+gated like everything else, but it is not one of the two starting picks.
+
+**Arcane and Rogues sit at level 0** — their content is not level-gated at all; they are unlocked
+wholesale by the `UnlockArcane` / `UnlockRogues` achievements. That makes them unusually clean AP items:
+one item, one whole faction.
+
+**Empirical win rate: 70%** (52 wins / 74 starts), across ranks 0–10. That is the number that should
+drive the run budget.
+
+**And the rank histogram is the most useful line in the save:** exactly 1 win at each of ranks 0–9,
+then 42 wins at rank 10. Players climb once and then settle at max rank. This validates the orthogonal
+design directly — a real player's ladder was 10 climbing runs followed by rank-10 farming, so in AP the
+difficulty ladder ticks during the climb and pair checks accumulate afterwards.
+
+---
+
+## 3. Terminology map (let's not muddle these)
+
+Your words on the left, the game's symbol on the right. We should use the game's names in code and
+IDs, or the client and the world will drift apart.
+
+| You said | Game says | Where |
+|---|---|---|
+| relic / relic slots | **heirloom** / `HeirloomSlotCount` | `IsHeirloomUnlocked`, `SerializedGameState` |
+| faction | **guild** (`Agricultural, Frontier, Martial, Commercial, Marine, Industrial, Civic` + `Arcane`, `Rogues`) | `Guild` |
+| potion | **spell** / potion (wiki says potions, enum says `Potions`, data says `SpellsUnlockData`) | `GameMechanicUnlock.Potions` |
+| difficulty | **rank** (`ProgressionRank`), 1–10 | `HighestAccessibleRank` |
+| deletions / bans | **removes** / **dismisses** | `RemoveCount`, `DismissCount` |
+| store slots | **shop** slots | `ShopConfig.numIndividuals`, `numPacks` |
+| council member | **councillor** | `CouncilCharacter` |
+| AP item on map, like ruins | **`Ruin`** behaviour + `LevelMapData.SpecialCoords` | `Ruin.Activate` |
+
+---
+
+## 4. The run budget problem
+
+This is the one number that decides whether the design is a game or a punishment.
+
+A cross-product reading of "complete runs, by difficulty **and** by guild" would be:
+
+```
+10 difficulties × 21 pairs = 210 checks × 30 min = ~105 hours   ← rejected
+```
+
+**Decision: the two ladders are orthogonal, not crossed.**
+
+- *Difficulty ladder*: win at rank ≥ *n*. Pair-agnostic. 10 checks.
+- *Pair ladder*: win with pair *(A,B)*. Rank-agnostic. 21 checks.
+
+So a run ticks its pair plus every difficulty at or below the rank it was played at. Nothing requires
+a specific pair *at* a specific difficulty, and **no per-pair difficulty authoring exists at all** —
+which also removes the skill-gate problem from §12, because no check can ever demand "rank 8 *and*
+this awkward pair".
+
+Budget with cascade:
+
+| Goal | Successful runs | Wall clock | At the observed 70% win rate |
+|---|---|---|---|
+| Quick (rank 10 win) | 1 (length is set by `Rank Up` item placement, not run count) | ~2–4 h | — |
+| `pairs_required = 5` | ~5 | ~2.5 h | ~4 h |
+| `pairs_required = 10` | ~10 | ~5 h | ~7 h |
+| `pairs_required = 21` | 21 (one of them played at rank 10, covering all 10 difficulty checks) | ~10.5 h | **~15 h** |
+
+Both goals are **compound**: `pairs` = win N pairs *and* win at rank 10; `rank10` = reach rank 10 and
+win there. Both ladders are progression in both modes, so neither goes dead. The orthogonality still
+pays: you climb ranks *across* your pair runs and tick difficulty checks as you go, so the rank-10
+requirement adds roughly zero runs.
+
+**Honest recommendation:** default `pairs_required` to 21 for the flagship campaign and let people
+pick 5 or 10. The full seed is **~15 hours at the observed 70% win rate** — a long AP seed, in line with
+the biggest roguelike worlds, but
+it should be a deliberate choice rather than an accident.
+
+Note the pleasant side effect of orthogonality: because pair checks are rank-agnostic, an optimal
+player does most pairs early and cheaply, and the difficulty ladder fills in as `Rank Up` items
+arrive. The two ladders interleave without either one becoming a wall.
+
+---
+
+## 5. World spine
+
+```
+Rank 1  →  Rank 2  →  …  →  Rank 10        chain of 10 "Rank Up" items — the progression spine
+      ↘
+        guild unlocks (7 major + Arcane + Rogues) widen the pair ladder
+              ↘
+                ┌── pair ladder:   21 checks, rank-agnostic
+                └── difficulty ladder: 10 checks, pair-agnostic
+                      ↘
+                        specials: caches, arcane/rogues, endless, quest types
+```
+
+`Rank Up` items are the classic AP key-item chain: strictly ordered, each gated by the last.
+Everything else floats. Logic is therefore cheap and honest:
+
+Proposed refinement: make `Rank Up` a **fungible counter, not a labelled chain** — each one raises
+the accessible rank by one, in any order. Nine of them reach rank 10. This avoids an arbitrary linear
+key chain (which AP handles badly in a 10-item run) and needs no ordering logic:
+
+```python
+def rank(n):   return lambda s: s.has_rank_items(n - 1)   # count, not identity
+```
+
+```python
+def rank(n):   return lambda s: s.has(f"Rank {n}")
+def guild(g):  return lambda s: s.has(f"Guild {g}")
+def pair(a, b): return lambda s: s.has(f"Guild {a}") and s.has(f"Guild {b}")
+```
+
+The entire world logic is: **can you play the pairing, at the rank, with the content you've been
+sent.** Nothing about tile economy, scoring or draft luck enters AP logic — and it shouldn't, because
+AP cannot reason about a 30-minute skill run.
+
+### Starting state — decided
+
+Vanilla hands you a *choice of categories*, not a pair (see §2), so there is nothing to inherit.
+
+**Decision: 3 of the 7 major guilds are selected at random per seed.** Not curated, not "the forgiving
+ones" — because **skill dominates unlocks**: every pair is winnable with no unlocks at all, so there
+is no such thing as a trap opener. Randomising gives seed variety for free and removes an authoring
+task.
+
+The remaining 4 major guilds + Arcane + Rogues = **6 guild items** in the pool, unchanged. For the
+`pairs` goal all 7 majors are required progression, so those 4 guild items sit on the critical path;
+Arcane and Rogues are optional content.
+
+The gate is `UnlockStateController.IsGuildUnlocked` returning true for the seeded trio and AP state for
+the rest — a one-line policy, cheap to change late.
+
+---
+
+## 6. Checks
+
+Semantics matter more than names. **All win-checks are "at least":** winning at rank *R* with pair
+*(A,B)* satisfies rank checks ≤ *R*, both faction checks, and the pair check.
+
+| Group | Count | Condition | Notes |
+|---|---|---|---|
+| **Pair ladder** | 21 | Win with pair *(A,B)*, any rank | The meat of the seed. Rank-agnostic. |
+| **Difficulty ladder** | 10 | Win at rank ≥ *n*, any pair | `WinVillager`…`WinRegent`. Pair-agnostic. Cascade-friendly. |
+| **Faction** | 9 | Win a run including guild *G* | 7 majors + Arcane + Rogues. Implied by pair checks; ticks free. Arcane/Rogues folded in here — see §11.1 note |
+| ~~Faction unlock~~ | — | *removed* | An "unlock Arcane" check fires when the item arrives — a free check caused by an item, not by play. Folded into Faction (§11.1 note) |
+| **Milestone** | 9 | Reach Dwelling / Hamlet / … / Metropolis | `MilestoneManager.CompleteCurrentMilestone`. **Discrete**, so it is a legitimate check; gives ~5–6 free checks spread across a run and partial credit on a loss |
+| **Milestone at rank** | 9 | Reach milestone *i* at rank ≥ *i+1* | One per rank of the climb — see below |
+| **Quest type** | 12 | Complete a council quest of each `CouncilQuestType` | One-shot per type. Three of them (`UseSpells`, `BuildBlueprints`, `FinishEarly`) **require a mechanic item**, giving mechanics real logic weight |
+| **Endless** | 1 | Reach endless | Deliberately one check: depth checks would pay for time in the degenerate endgame |
+| **Shop caches** | 10 | Buy an AP item from a shop | Missable, `EXCLUDED` from progression — §8 |
+| **Ruins caches** | *(v2)* | Activate a ruins-style AP item on the map | §8. Deferred: needs map-data surgery, and vanilla already gets it wrong |
+| **Full clear** | 2 | Win all 21 pairs; win all 21 at rank 10 | `WinAll21Combos`, `WinAll21CombosRank10` |
+
+Total: **83 locations**. Every one is a real, observable game event with a named symbol in §2. No
+padding. Ruins would add 10 in v2 and nothing else in the design changes.
+
+**Why milestones are the best addition:** a run passes through 5–7 city sizes, so checks arrive
+*spread through* the 30 minutes instead of all landing at the win screen. A failed run at Hamlet still
+pays out — which matters, because at the observed 70% win rate a player will eat roughly 10 failures
+over a full seed, and "30 minutes, nothing" is how a randomizer loses its audience.
+
+### Milestone-at-rank must escalate, not sit at a flat threshold
+
+A flat "rank ≥ 5" would be a pacing bug: the first winning run at rank 5 passes through Hamlet *and*
+Village *and* … *and* Metropolis, so **all 9 checks would fire in the same 30 minutes** — a burst, which
+is precisely the problem milestone checks were added to solve. So the required rank escalates with the
+milestone:
+
+```
+Dwelling ≥2  Hamlet ≥3  Village ≥4  SmallTown ≥5  LargeTown ≥6
+SmallCity ≥7  BigCity ≥8  CapitalCity ≥9  Metropolis ≥10
+```
+
+One check per rank of the climb. Matches the real rank histogram (1 win at each rank on the way up),
+so the ladder pays out steadily instead of in one lump.
+
+Deliberately **not** checks: building placed, score reached, weeks survived. Those are continuous
+variables, and making them checks turns a strategy game into a checklist treadmill.
+
+---
+
+## 7. Items
+
+Your list, mapped to game symbols, with a count budget. **The item is a *grant*, not an individual
+building** — this is what keeps `len(items) ≈ len(locations)`.
+
+| Item family | Mechanism | Suggested count |
+|---|---|---|
+| `Rank Up` | `ProgressionRank` / `HighestAccessibleRank` / `Ranks` mechanic | 10 |
+| `Guild: <name>` | `UnlockStateController.IsGuildUnlocked` | 9 (7 major + Arcane + Rogues) |
+| `Building grant: <guild><tier>` | `IsBuildingUnlocked` batch from `GuildUnlockConfig.GetUnlocksForLevel` | ~30–40 |
+| `Heirloom grant: <pack>` | `IsHeirloomUnlocked` batch | ~15–25 |
+| `Councillor: <name>` | `IsCharacterUnlocked` | 15 |
+| `Mechanic: <name>` | `IsMechanicUnlocked` (Shop, Potions, Blueprints, Council, Dismisses, Endless, paints, Skip, Ranks) | ~14 |
+| `Heirloom slot` | `HeirloomSlotCount` | 2–3 |
+| `Consumable slot` | `ConsumableSlotCount` | 2–3 |
+| `Shop slots` | `ShopConfig.numIndividuals` / `numPacks` | 2–4 |
+| `Pack kind: <kind>` | gate which of the 16 `AvailablePacks` may roll | 4–6 |
+| `Reroll / Remove / Dismiss` | `ScoreController.ChangeRerolls` etc. + base counts | 3 |
+| `Potion/blueprint kind` | mechanics + rarity gating on blueprint packs | 3–5 |
+| ~~Boons / curses~~ | **deferred out of v1** (§9) | — |
+
+**Take the unlock taxonomy from `GuildUnlockConfig`, not from your own imagination.** It already
+defines `StartingBuildings`, `StartingHeirlooms`, `StartingCharacters`, `StartingMechanics`,
+`UnlockThresholds` and `GetUnlocksForLevel` per guild. The item list *is* those levels. Days saved,
+and the result will feel like the game rather than like a mod bolted onto it.
+
+**Item budget check:** this is arithmetic, not taste — **items cannot outnumber locations.**
+
+```
+locations                      83   (21 pairs + 10 difficulty + 7 faction + 2 faction-unlock
+                                    + 9 milestones + 9 milestone-at-rank + 12 quest types
+                                    + 10 caches + 1 endless + 2 full-clear)
+unavoidable progression items  15   (9 Rank Up + 6 guild unlocks)
+                             ----
+left for everything else      ~68
+```
+
+And the *maximum* possible building grants, if taken per guild level, is:
+
+```
+7 major guilds × 10 levels + Neutral × 14 levels = 84 grants
+```
+
+**84 grants for 68 slots — per-level is still impossible, but four bundles per guild now fits**
+(roughly levels 2 / 4 / 7 / 9), up from three when the location list was 74. Each check we added buys
+finer unlock granularity.
+
+The split itself is a **weighted allocation over one fixed location list** — not three worlds. One
+location list, three item-pool presets, gated on an `item_bias` yaml option:
+
+```python
+ITEM_BIAS = {                       # each preset sums to 68
+    "content":  {"buildings": 34, "heirlooms": 14, "councillors": 3,  "mechanics": 6,
+                 "slots": 4,  "shop": 2, "packs": 2, "potions": 3},
+    "balanced": {"buildings": 24, "heirlooms": 10, "councillors": 8,  "mechanics": 10,
+                 "slots": 6,  "shop": 3, "packs": 4, "potions": 3},
+    "systemic": {"buildings": 10, "heirlooms": 6,  "councillors": 15, "mechanics": 14,
+                 "slots": 8,  "shop": 6, "packs": 6, "potions": 3},
+}
+# invariant, unit-tested: 15 (rank+guild) + sum(ITEM_BIAS[bias]) == len(locations) == 83
+```
+
+Fixed + guild = 15 in every bias, so each preset's non-fixed buckets must sum to
+`len(locations) - 15`. Any shortfall is padded with trailing content unlocks; any overflow is trimmed
+from the largest bucket. **Because the location list does not change, logic is identical across
+biases** — only the item pool varies. That is what keeps the option cheap.
+
+Test matrix worth pinning in CI: 3 biases × 2 goals × `{5, 10, 21}` = 18 generations, asserting
+`len(itempool) == len(locations)` and full generation success.
+
+---
+
+## 8. Shop and ruins caches
+
+Both are **one-shot locations that hold an AP item** — the player spends in-game resources to
+*receive* a check, and gets whatever the multiworld put there (often someone else's item). This is
+the classic shop-location pattern, and it is the strongest part of your idea: it turns currency,
+which otherwise has no cross-run meaning, into AP progress.
+
+- **Shop caches: 10 per seed, on the normal shop roll, genuinely missable.** No scheduling, no
+  guarantee, no rate limiting. Each appears as an ordinary shop option; buying it consumes it forever.
+- **Safety guard (required):** a missable location must never hold a **progression** item, or the
+  multiworld can softlock on a shop roll. Cache locations are marked
+  `LocationProgressType.EXCLUDED`, so the filler algorithm will never place a goal-critical item there.
+  Content unlocks (building and heirloom grants) *are* excluded-safe — nothing in the goal needs them,
+  since the goal is guilds + ranks + wins — so the world biases those into caches. Desirable, never
+  critical. This is what makes "missable" a design choice rather than a bug.
+- **Unpurchased caches re-enter the bag.** A cache offered and not bought returns on a later visit;
+  only a purchase consumes it. Otherwise "missable" degrades into "lost because you were 3 gold short",
+  which is a worse feeling than never seeing it.
+- **Ruins caches:** deferred to v2.
+
+**Risk, flagged honestly:** ruins require touching the procedurally-generated map data, which
+ComboMod's own notes describe as the fiddliest part of the codebase (`MapFixPatches`, plateau
+coordinate loss, 106-vs-2 discrepancies). Shop caches are *much* lower risk (`ShopManager.Populate`
++ `PackManager` pack injection) and deliver 90% of the value. **Decision: shop caches in v1, ruins in
+v2.** If ruins prove painful later, the idea can be re-expressed as a rare extra pack that always
+contains an AP item — no map surgery.
+
+---
+
+## 9. Boons and curses — deferred to v2
+
+Agreed out of v1: filler is plain unlocks for now, revisit once the core loop is proven. The sketch is
+kept here so the idea isn't lost.
+
+Your instinct — "base of just unlocks, with an optional boon/curse system" — is right, and it is
+filler with teeth: something that is neither dead weight nor a progression requirement.
+
+Design sketch: a boon/curse is a **modifier on a `GameTag`** applied through the same stat-tuning
+path ComboMod already exposes (`ComboModApi.Tune`-shaped: `Cooldown`, `Multiplier`, `Range`,
+`Money`, `Rarity`, `RollChanceMultiplier`). Examples:
+
+```ini
+guild.agricultural.Multiplier  +15%      # boon
+building.Apiary.Cooldown       +1        # curse
+draft.rare                     -5%       # curse
+shop.heirloom                  +3        # boon
+```
+
+- Boons and curses **come in matched pairs from a shared pool**, so neither side is a strict win.
+- Must be **declarative and reversible** — same discipline as ComboMod's packs, so a bad balance
+  decision never corrupts a save.
+- Keep the effect surface to Tier-1 stats only (never touch `GameTag` identity — new enum values
+  break saves for unmodded clients).
+
+**Caution:** curses that reduce your available draft pool are the one thing that can soft-lock a run.
+Any curse that touches `RollChanceMultiplier` must respect the vanilla trap — a weight of exactly
+`0` is *unremovable*, so suppress with an epsilon and keep a floor on pool size.
+
+---
+
+## 10. Death, failure and abandonment
+
+- **Failed run** (missed milestone score, or out of weeks): no check, no penalty, run restarts. The
+  client must detect the failure transition (ending screen without a victory) and reset per-run state
+  cleanly — do *not* send anything.
+- **Abandoned run** (restart from menu): same. Distinguish these two only for logging and stats, not
+  for AP semantics.
+- **Victory**: `VictoryScreenSequence.Show` → `VictoriesState.AddVictory` is the single hook that
+  means "this run counted". Everything in §6 hangs off that plus `AchievementsHandler.Achieve`.
+- **DeathLink**: possible but harsh — a 30-minute run is a big thing to lose to someone else's
+  mistake. Default **off**, and if enabled, only send on *failure* (not on abandonment), and never
+  receive while mid-run at a late milestone. I'd leave it out of v1.
+
+---
+
+## 11. Data contracts
+
+IDs are **string-keyed and pinned**. Combolands patches frequently and `GameTag`/`GamePieceCategory`
+integers are both unstable in meaning and *sparse* (§2), so nothing numeric crosses the boundary except
+behind a generated, hash-checked table.
+
+### 11.1 Location IDs
+
+Deterministic, human-readable, and canonicalised — the pair key is always the two guild names
+**alphabetically ordered**, because `VictoriesState` stores `GuildA`/`GuildB` in play order, not sorted,
+and `VictoryInfo.AreGuildsEqual` exists precisely because that ordering is not guaranteed.
+
+```
+Pair.<A>.<B>              21   Pair.Agricultural.Martial      rule: Guild A ∧ Guild B
+Rank.<n>                  10   Rank.7                         rule: 6 rank items ("win at rank ≥ 7")
+Milestone.<M>              9   Milestone.Hamlet               rule: True
+MilestoneAtRank.<M>        9   MilestoneAtRank.Hamlet         rule: (rank(M) - 1) rank items
+Quest.<Type>              12   Quest.UseSpells                rule: True ∧ Mechanic.Potions
+Faction.<G>                9   Faction.Arcane                 rule: Guild GCache.Shop.<01..10>       10   Cache.Shop.03                  rule: True
+Endless.Reach              1   Endless.Reach                  rule: Mechanic.Endless
+Clear.AllPairs             1   Clear.AllPairs                 rule: all 21 Pair locations
+Clear.AllPairsRank10       1   Clear.AllPairsRank10           rule: all 21 Pair ∧ Rank.10
+                       ----
+                          83
+```
+
+### 11.1 note — Arcane and Rogues
+
+`Unlock.Arcane` / `Unlock.Rogues` were on the original check list. Under AP-authoritative gating they
+have a problem: `IsGuildUnlocked(Arcane)` only becomes true when the player *receives* `Guild.Arcane`, so
+the check is completed by an **item**, not by play. That is legal AP (an event location gated behind its
+own item) and it won't deadlock as long as the guild item isn't placed at its own event — the rule
+handles that for free. But it is a check that costs nothing, i.e. near-filler.
+
+So the list above folds them into `Faction.<G>` — "win a run with Arcane" — which is a real check. The
+count is unchanged at 83 either way (9 faction checks vs 7 + 2 free ones).
+
+### 11.2 Item IDs
+
+```
+Rank Up                    9   fungible; raises max accessible rank by 1; any order
+Guild.<Name>               6   the 4 non-seeded majors + Arcane + Rogues
+Buildings.<G>.<tier>      ~28  see §11.3 — the granularity fork
+Heirlooms.<G>.<tier>      ~12
+Councillor.<Name>        ≤15   IsCharacterUnlocked
+Mechanic.<Name>          ≤17   IsMechanicUnlocked
+Slot.Heirloom / .Consumable    +1 each
+ShopSlot.Individual / .Pack    +1 each
+PackKind.<Kind>            ≤6   which AvailablePacks may roll
+PotionKind.<Family>        ≤5   paint / spell / blueprint families
+Utility.Reroll / .Remove / .Dismiss   +1 each
+```
+
+### 11.3 Grant kinds and their mechanisms
+
+| `grants.kind` | Client effect | Harmony target |
+|---|---|---|
+| `rank` | max accessible rank +1 | `VictoriesState.HighestAccessibleRank` |
+| `guild` | guild selectable | `UnlockStateController.IsGuildUnlocked` |
+| `tag_batch` | named tags become draftable | `IsBuildingUnlocked` / `IsHeirloomUnlocked` |
+| `councillor` | councillor available | `IsCharacterUnlocked` |
+| `mechanic` | mechanic enabled | `IsMechanicUnlocked` |
+| `slot` | base slot count +1 | `HeirloomSlotCount` / `ConsumableSlotCount` base |
+| `shop_slot` | shop offers +1 | `ShopConfig.numIndividuals` / `numPacks` |
+| `pack_kind` | pack allowed to roll | pack roll filter (`PackManager`) |
+| `utility` | base reroll/remove/dismiss +1 | `ScoreController` base counts |
+
+**The `item_bias` option forces a fork here — decided: `tag_batch`.** `GuildUnlockConfig.GetUnlocksForLevel`
+returns buildings *and* heirlooms together per guild level, so granting tag sets independently is what
+makes `item_bias` mean anything. **This requires extracting the config** (§18).
+
+Bundling: each guild's unlock levels are partitioned into **four contiguous bundles**
+(`Buildings.<G>.T1..T4`, roughly levels 1–2 / 3–4 / 5–7 / 8–10), with heirlooms bundled separately.
+Canonical ordering is (guild alphabetical, tier ascending) and the world takes the first *N* bundles for
+the chosen bias — deterministic, and no per-seed invention of IDs.
+
+Fallback if extraction proves harder than expected: guild-tier bundles (one item per level, granting
+both categories), at the cost of `item_bias` collapsing to "guild tiers vs systemic".
+
+### 11.4 Exactly one source of unlocks
+
+**Under AP authority the client must suppress vanilla progression**, or a handful of runs will silently
+unlock everything regardless of what the multiworld sent. Specifically: `UnlockStateController.AddXp`,
+`AddUnlockValue`, `AddAccumulatedUnlockProgress`, `UnlockState.AddToUnlockTargetValue`, and
+`GameController.AddToUnlockedMidRun` all mutate `UnlockState` and must become no-ops.
+
+Side effect worth having: **`Unlocks.save` is then never written by AP play.** The player's profile stays
+byte-identical save for its own vanilla use.
+
+### 11.5 `slot_data`
+
+```jsonc
+{
+  "protocol": 1,
+  "game_build": "6000.0.66f2/24951781",   // client refuses to run on a mismatch
+  "seeded_guilds": ["Agricultural", "Commercial", "Martial"],
+  "required_pairs": ["Pair.Agricultural.Martial", "…"],  // the N the goal needs
+  "goal": "pairs",
+  "rank_ups_required": 9,
+  "tag_table_hash": "sha256:…"            // only if tag_batch is used
+}
+```
+
+### 11.6 Client state — minimal and derivable
+
+```csharp
+sealed class ApState {
+    // the only authoritative data
+    HashSet<string> Checked;    // location ids already sent
+    List<string>    Received;   // item ids, index = AP item index
+
+    // everything else is a pure function of Received — never stored, always recomputed
+    int  RankUps            => Received.Count(i => i == "Rank Up");
+    var  Guilds             => Received.Where(IsGuild).ToHashSet();
+    var  Tags               => Received.SelectMany(TagsFor);
+    int  HeirloomSlots      => Base.HeirloomSlots + Received.Count(i => i == "Slot.Heirloom");
+    // …
+}
+```
+
+**Invariant: `Received` is the only source of truth; every grant is recomputed from it on load.**
+That makes reconciliation trivial, makes a corrupted sidecar a non-event, and makes it impossible for
+drift between "what I think I have" and "what the server sent" to persist.
+
+Reconciliation on connect: re-send `Checked` entries the server hasn't acknowledged, then apply
+`Received[server_index..]` in order. Never re-apply an item twice; never trust local state over server
+state.
+
+### 11.7 Goal, and a correction
+
+Earlier I proposed a **client-side count goal** for `pairs_required`. That was wrong-headed: if the goal
+lives in the client, generation cannot guarantee it is reachable, and AP's completion analysis is blind
+to it.
+
+Instead, **the world selects the required pair subset at generation**, puts it in `slot_data`, and sets
+`completion_condition` to those locations plus `Rank.10`:
+
+```python
+self.multiworld.completion_condition[player] = (
+    lambda state: state.can_reach("Rank.10", player)
+    and all(state.can_reach(p, player) for p in required_pairs)
+)
+```
+
+All 21 pair locations still exist as checks; the surplus ones are simply optional. Generation-side
+reachability analysis now covers the goal exactly, and the client only *displays* progress.
+
+### 11.8 Logic tree
+
+One region (`Menu`) containing one region (`Run`) with per-location rules — the whole world is flat
+because AP cannot model a 30-minute skill run and should not pretend to:
+
+```
+Menu  ──►  Run   (all 83 locations live here, each with a rule from §11.1)
+```
+
+No progression items are placed behind a location whose rule is unsatisfiable at generation time, which
+is exactly what the rule set above encodes.
+
+---
+
+## 12. Risks (current)
+
+| # | Risk | Severity | Mitigation |
+|---|---|---|---|
+| 1 | **Run budget** — ~15 h for a full seed at the observed 70% win rate | High, accepted | `pairs_required` slider; default 21 but the 5/10 presets exist for a reason |
+| 2 | **Rank items arriving late** leaves the player replaying easy pairs — safe but flat | Medium | Progression balancing; ranks are 9 items in an 83-item pool so they can be weighted early |
+| 3 | **Shop cache injection** could disturb normal pack rolls | Medium, unverified | §18; fall back to a dedicated pack that always holds a cache |
+| 4 | **Build hash drift** after a game patch silently breaks ID mapping | Medium | `game_build` in `slot_data`; client refuses to run on mismatch rather than corrupt progress |
+| 5 | **Two-three hours of design guidance lost if `tag_batch` is rejected** | Low | §11.3 — guild-tier bundles are a documented fallback |
+
+Resolved during design: endgame degeneracy (single endless check), pacing bursts (milestones + quest
+types + caches), map-ruin fragility (deferred), cross-run state (predicate patches + suppression, §11.4),
+skill gates (orthogonal ladders).
+
+---
+
+## 13. Decisions log
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Model | **A — Unlock Randomizer** |
+| 2 | Check shape | **Two orthogonal ladders** (pair rank-agnostic, difficulty pair-agnostic) |
+| 3 | Goals | **Two compound goals**: `rank10`, `pairs` + `pairs_required` slider |
+| 4 | Goal mechanism | **World picks the required pair subset at generation** (§11.7), not a client-side count |
+| 5 | Opening loadout | **3 guilds, randomised per seed**; skill dominates unlocks |
+| 6 | Item budget | **`item_bias`**, three presets over one fixed location list |
+| 7 | Existing profile | **AP-authoritative, save untouched, achievements neutered** (§15) |
+| 8 | Location count | **83** — 12 quest types + 9 escalating milestone-at-rank checks replaced the invented stubs |
+| 9 | `pairs_required` units | **Absolute** (5/10/21) |
+| 10 | Endless checks | **1** — reach endless |
+| 11 | Caches | **10 shop caches**; ruins deferred to v2 |
+| 12 | Boons/curses | **Deferred to v2** |
+| 13 | Arcane/Rogues | **Folded into `Faction.<G>`** (win with them) rather than free auto-completing unlock checks |
+| 14 | Grant granularity | **`tag_batch`** — enables real `item_bias`; requires config extraction |
+| 15 | Cache timing | **Normal shop roll, missable**; cache locations `EXCLUDED` from progression (§8) |
+| 16 | Faction checks | **Kept** as freebies; they mirror the game's own guild achievements |
+
+**No design questions remain.** The design is complete. What stands between this and code is one
+unverified technical task: extracting `GuildUnlockConfig` (§18.1).
+
+---
+
+## 14. World options (consolidated)
+
+| Option | Values | Default | Notes |
+|---|---|---|---|
+| `goal` | `rank10`, `pairs` | `pairs` | Both compound (§4) |
+| `pairs_required` | 5, 10, 21 | 21 | Client-side count goal; all 21 locations always exist |
+| `item_bias` | `content`, `balanced`, `systemic` | `balanced` | Weighted split of one fixed location list (§7) |
+| `include_ruins` | bool | `false` | Map ruins caches; **v2** (§8) |
+| `caches` | int | 10 | Shop caches per seed (§8) |
+| `endless_checks` | 1–3 | 1 | Depth checks; minimises time in the degenerate endgame |
+| `deathlink` | bool | `false` | Excluded from v1 (§10) |
+
+## 15. Save-state policy — decided
+
+**AP state authoritative, save untouched, achievements neutered.** Belt and braces.
+
+The client must decide what to do with an **existing profile**. Not hypothetical: the reference save on
+this machine has 74 runs, all guilds at level 10, 52 recorded victories across ranks 0–10.
+
+`AchievementsHandler.EvaluateAchievements` is called from `Start`, `Update` **and** `AddVictory`, and
+derives entirely from `VictoriesState` + lifetime stats. On a maxed save it would fire `WinAll21Combos`,
+`WinAll21CombosRank10`, `UnlockArcane`, `UnlockRogues` and all 10 rank achievements **the moment the
+game launches** — auto-completing a large block of the location list before the player has done
+anything.
+
+So, three rules:
+
+1. **Never write to or replace the save.** No renames, no swaps, no fighting Steam Autocloud. The
+   player's 74 runs stay exactly where they are.
+2. **Pre-existing state is never consulted.** Unlock predicates return AP state. The client keeps its
+   own sidecar (`ap_state.json`) next to `Unlocks.save`, never inside it.
+3. **Neuter `AchievementsHandler` by swapping its `IAchievementPlatform` for a no-op**, re-armed per
+   scene. This is the exact trap ComboMod documents: `AchievementsHandler` is a scene singleton, so
+   leaving a menu destroys the neutered instance and builds a fresh one with the real Steam platform.
+   The guard must track the instance and re-arm.
+
+**Consequence that matters:** with `Achieve` neutered, it is no longer a usable check hook. Every check
+must come from an explicit game-event hook — `VictoriesState.AddVictory`, `UnlockStateController.ManusallyUnlock*`,
+`MilestoneManager.CompleteCurrentMilestone`, `CouncilQuest.CompleteQuest`, `Ruin.Activate`, shop
+purchase. That is a *good* constraint: it makes "AP mode is event-driven, never state-driven" a hard
+invariant, and it means no check can ever be satisfied by something the player did before the seed
+existed.
+
+---
+
+## 16. Client behaviour
+
+### 16.1 Lifecycle
+
+```
+launch ─► load ap_state.json ─► connect ─► reconcile ─► apply grants ─► idle
+             (absent = new)        │                                    │
+                                   └─ fail: retry with backoff,         │
+                                      never block the game              │
+```
+
+The client must be **fully usable offline**: the game launches, runs and saves exactly as vanilla if the
+server is unreachable, minus AP items. No modal dialogs, no exceptions escaping into Unity's main loop —
+a thrown exception in a Harmony patch takes the whole feature group with it (the trap ComboMod documents
+in its handoff).
+
+### 16.2 When an item arrives
+
+| Grant kind | Applied | Rationale |
+|---|---|---|
+| `guild`, `tag_batch`, `councillor`, `mechanic` | **immediately**, then force `BuildingPool.InitializePool()` | the draft pool must reflect the new content on the next draft, not the next run |
+| `slot`, `shop_slot`, `utility` | immediately | pure count reads, recomputed per lookup |
+| `pack_kind`, `potion_kind` | immediately | roll filters are consulted live |
+| `rank` | **next run** | the current run's `_currentRank` is fixed; changing it mid-run invalidates milestone thresholds already displayed. Toast must say so explicitly |
+
+Every arrival gets an in-game toast, including "Rank Up — applies next run". Silence is how players fail
+to notice they got something.
+
+### 16.3 When a check fires
+
+1. Event hook runs → build the canonical location ID.
+2. If already in `Checked`, drop it. **Dedupe is at the ID level, not the event level** — a single run
+   legitimately fires several locations at once.
+3. Append to `Checked`, **flush to disk**, then send. Persist-before-send means a crash or a disconnect
+   can never lose a check; the reconnect path re-sends the unacknowledged tail.
+4. If the ID is in `required_pairs` or is `Rank.10`, update goal progress and, once complete, report the
+   goal.
+
+### 16.4 Per-run state
+
+Nothing global resets on a new run. The only per-run client state is **which shop caches have been
+offered this run** and the run's current rank, both memory-only. Checks are campaign-wide one-shots, so
+a run that is lost contributes exactly what it already contributed before it died.
+
+### 16.5 Failure and abandonment
+
+Exactly as §10: no checks, no penalty, no event. Detect the ending-screen-without-victory transition only
+to clear per-run memory and log. **Never** treat a failed run as a death for DeathLink purposes.
+
+---
+
+## 17. Out of scope (v1)
+
+Explicitly not being built. Listing these to protect the schedule:
+
+- **Boons and curses** — deferred to v2 (§9). Filler is plain unlocks.
+- **Map ruins caches** — deferred to v2 (§8). Shop caches only.
+- **DeathLink** — excluded. A 30-minute run is too much to lose to another player's mistake, and making
+  it fair would need milestone-aware rules we have no data for.
+- **PopTracker / map pack** — nice-to-have, not v1.
+- **Steam achievement integration** — actively excluded; achievements are neutered (§15).
+- **Co-op / multi-game sharing** — Combolands has no co-op, so this is pure multiworld.
+- **Same-seed racing** — impossible, the game exposes no seed (§2).
+- **Modifying game assets, prefabs or bundles** — never. Predicates and counts only.
+- **Supporting other mods' content** — out of scope; ComboMod coexistence is best-effort.
+
+---
+
+## 18. Unverified claims
+
+Named honestly so nobody mistakes a plan for a fact:
+
+1. **`GuildUnlockConfig` contents are unextracted — and now load-bearing.** The 10 objects are located
+   (`resources.assets`, script `GuildUnlockConfig`, e.g. path_id 3190) but they are MonoBehaviours with
+   no typetree, so the level→tags mapping is not yet read. `tag_batch` granularity (§11.3) **depends on
+   this**; it is the single remaining blocker before code.
+2. **Shop cache injection is unproven.** `ShopManager.Populate` + `PackManager` are the intended seams;
+   no test has shown an AP cache displaying and purchasing cleanly alongside normal packs.
+3. **Vanilla slot / shop-slot / pack-count base values** are data-driven and not yet read.
+4. **Victory hook timing** — `VictoryScreenSequence.Show` → `VictoriesState.AddVictory` is inferred from
+   call sites, not observed in a running game.
+5. **Proton packaging** — BepInEx 5 under Proton is well-trodden but untested on this machine.
+6. **Suppressing vanilla progression** (§11.4) assumes no other code path grants unlocks. The call-site
+   scan found `AddXp`, `AddUnlockValue`, `AddAccumulatedUnlockProgress`, `AddToUnlockTargetValue` and
+   `AddToUnlockedMidRun`; that list is believed complete but is not proven.
