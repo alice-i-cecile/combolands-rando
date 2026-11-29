@@ -38,6 +38,8 @@ namespace Combolands.Archipelago
         static readonly List<string> RecentItems = new List<string>();
 
         static Rect _window = new Rect(24f, 24f, 460f, 300f);
+        static Rect _shopOffer = new Rect(24f, 360f, 300f, 130f);
+        const int ShopOfferWindowId = 0x0C0B;
         static bool _visible = true;
         static bool _stylesReady;
         static bool _inputUnavailable;
@@ -106,6 +108,7 @@ namespace Combolands.Archipelago
         {
             EnsureStyles();
             DrawToasts();
+            DrawShopOffer();
 
             if (_visible)
             {
@@ -128,6 +131,45 @@ namespace Combolands.Archipelago
             _toastStyle.padding = new RectOffset(8, 8, 2, 2);
 
             _stylesReady = true;
+        }
+
+        /// <summary>
+        /// The shop cache offer. Drawn over the shop rather than injected as a native shop card:
+        /// a ShopSingle is bound to a real GameTag and would advertise an item the player does not
+        /// receive, which would be a lie on the card. See the README's deviations section.
+        /// </summary>
+        static void DrawShopOffer()
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(Hooks.OfferedCache)) return;
+                if (!GameApi.ShopIsShown()) return;
+
+                int gold;
+                var hasGold = GameApi.TryGetMoney(out gold);
+
+                _shopOffer = GUILayout.Window(ShopOfferWindowId, _shopOffer, DrawShopOfferWindow,
+                    "Archipelago Cache");
+            }
+            catch (Exception e)
+            {
+                Hooks.ClearShopOffer();
+                Log.Once("ui:shopoffer", "could not draw the cache offer: " + e.Message);
+            }
+        }
+
+        static void DrawShopOfferWindow(int id)
+        {
+            GUILayout.Label("A cache from the multiworld.");
+            int gold;
+            GameApi.TryGetMoney(out gold);
+            GUILayout.Label("Price " + Hooks.OfferedCachePrice + " gold   (you have " + gold + ")");
+            if (GUILayout.Button("Buy cache"))
+            {
+                Hooks.BuyOfferedCache();
+            }
+            GUILayout.Label("Or walk away — it may be offered again.");
+            GUI.DragWindow();
         }
 
         static void DrawToasts()

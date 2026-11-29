@@ -195,7 +195,7 @@ guarded diagnostic key was added to make this testable — `DebugCompleteMilesto
 — and it exposed that the milestone path cannot be triggered on demand. The patch attaches and runs
 correctly; the debug trigger is what does nothing. See
 [the open bug](../client/Combolands.Archipelago/README.md#open-bug-milestone-checks-never-fire-found-in-the-first-live-run).
-Item grants arriving from the server and shop-cache purchases are also untested.
+Item grants from the server are proven; shop-cache purchases are not.
 
 **Install round trip verified.** Strip → reinstall → play was exercised once in each direction. After
 stripping, the game folder contains exactly `Combolands_Data`, `Combolands.exe`, `D3D12`,

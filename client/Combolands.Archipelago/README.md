@@ -181,9 +181,42 @@ has not. **Anything in the "unverified" column is a candidate for the first in-g
 | 5 | `BuildingPool.RefreshPool()` is safe to call outside a pool build | `GameApi.RefreshDraftPool` | Worst case a grant appears at the next natural pool build instead of instantly. |
 | 6 | Neutering achievements by no-oping `EvaluateAchievements`/`Achieve` (see Deviations) | `Achievements.cs` | `UnlockState._achievedBuildings` may stay empty; nothing in the unlock path reads it. |
 | 7 | Milestone events are read from `Milestones[index - 1]` after `StartCurrentMilestone` | `Hooks.Patch_StartCurrentMilestone` | If the list is not 0-based, off-by-one on which milestone is credited. Verified working on CitySizes Dwelling and Hamlet. |
-| 8 | Shop-cache identity is carried in `ShopSingle._tag`'s name and contains `[AP Cache]` | `Hooks.OnShopPurchased`, `ShopCache` | No cache check is ever sent (the safe direction). See Deviations. |
+| 8 | **Unresolved** — which shop method fires on entry | `Hooks.OnShopPopulated` | No cache is ever offered. Widened probe in `Patch_ShopSignal` will name it on the next run. |
 
 ---
+
+## Shop caches: built, but the entry signal is unidentified
+
+The offer logic, the purchase path and the UI are all written:
+
+- `OnShopPopulated()` rolls a 60% chance to offer one of the 10 `Cache.Shop.NN` ids that are still
+  unchecked. Not bought means not consumed — the id stays unchecked and can be offered again later,
+  which is DESIGN 8's "missable, not guaranteed".
+- `BuyOfferedCache()` spends 25 run gold via `ScoreController.ChangeMoney` and `Emit`s the check.
+- `Ui.DrawShopOffer()` draws a small "Archipelago Cache" window over the shop, and only while
+  `ShopExterior.IsShown` is true.
+- `PressRefreshButton` re-rolls, and the offer clears when the shop closes or a run starts.
+
+**What is missing: nothing calls it.** `OnShopPopulated` has never run, so no cache has ever been
+offered. The shop is populated by some method I have not identified, and blind guessing cost a cycle
+each time. Probed and confirmed *not* to fire:
+
+```
+UI.ShopPanel:        ShowShopPanel, FirstShop, CreateShopSingle, InstantiatePack, Populate
+UI.Shop.ShopExterior: EnterShop
+```
+
+`Patch_ShopSignal` now attaches to a wider set — `ShopManager.PopulateShop`, `Shopping.OnEnter`, plus
+the above — and **calls the offer itself**, so identifying the method is the whole fix rather than a
+prerequisite for one. Next time the shop is opened, the log will contain
+`shop signal fired: <MethodName>` and the cache offer will already be working.
+
+### Also unverified
+
+`ScoreController.ChangeMoney` / `Money` are assumed reachable. The `DebugAddGoldKey` diagnostic
+(default `None`) produced no log line when pressed, and `AddMoney` now logs a reason on failure, so the
+next run will say either "gold +100" or why not. Until gold is proven, the purchase path is untested
+even once the offer appears.
 
 ## Deviations from DESIGN
 

@@ -175,6 +175,25 @@ namespace Combolands.Archipelago
     /// shop, because ShopPanel/PackManager injection is still unproven (DESIGN 18.2). Until it is,
     /// this hook never fires — which is the safe failure.
     /// </summary>
+    /// <summary>Debounce so several shop methods firing in one visit roll the cache offer only once.</summary>
+    internal static class Signals
+    {
+        static float _last;
+
+        internal static void ShopEntry(string source)
+        {
+            var now = UnityEngine.Time.unscaledTime;
+            if (now - _last < 3f) return;
+            _last = now;
+            Hooks.OnShopPopulated();
+        }
+
+        internal static void Reset()
+        {
+            _last = 0f;
+        }
+    }
+
     internal static class ShopCache
     {
         internal const string Marker = "[AP Cache]";
@@ -220,6 +239,11 @@ namespace Combolands.Archipelago
             GameApi.PatchGroup(harmony, typeof(Patch_CompleteQuest), "council quest -> quest type");
             GameApi.PatchGroup(harmony, typeof(Patch_EndlessMode), "endless mode -> endless check");
             GameApi.PatchGroup(harmony, typeof(Patch_ShopPurchase), "shop purchase -> shop cache");
+            GameApi.PatchGroup(harmony, typeof(Patch_ShopPopulated), "shop populate -> cache offer");
+            GameApi.PatchGroup(harmony, typeof(Patch_ShopHidden), "shop closed -> clear cache offer");
+            GameApi.PatchGroup(harmony, typeof(Patch_ShopRefreshed), "shop refreshed -> re-roll cache offer");
+            GameApi.PatchGroup(harmony, typeof(Patch_ShopEntered), "shop entered -> cache offer");
+            GameApi.PatchGroup(harmony, typeof(Patch_ShopSignal), "shop signal -> cache offer (any of several methods)");
             GameApi.PatchGroup(harmony, typeof(Patch_SelectStartingCategories), "run start -> per-run reset");
             GameApi.PatchGroup(harmony, typeof(Patch_RankSelection), "rank selector -> run rank");
         }
@@ -359,6 +383,77 @@ namespace Combolands.Archipelago
 
         // ---- shop caches ----
 
+        /// <summary>
+        /// The cache currently on offer, or null. DESIGN 8 says caches are missable rather than
+        /// guaranteed, so this appears on a fraction of shop visits and the player may simply not see
+        /// one. An offer that is not bought is not consumed: the id stays unchecked, so it can be
+        /// offered again later.
+        /// </summary>
+        internal static string OfferedCache;
+
+        internal const int OfferedCachePrice = 25;
+
+        /// <summary>Chance that a given shop visit offers a cache at all.</summary>
+        const float OfferChance = 0.6f;
+
+        internal static void OnShopPopulated()
+        {
+            ClearShopOffer();
+            Log.Info("shop populated: authoritative=" + ApRuntime.Authoritative + ", unclaimed caches=" +
+                     CountUnclaimedCaches());
+            if (!ApRuntime.Authoritative) return;
+
+            var index = PickUnclaimedCache();
+            if (index <= 0) return; // every cache is already checked
+
+            if (UnityEngine.Random.value > OfferChance) return;
+
+            OfferedCache = Ids.ShopCache(index);
+            Log.Info("shop cache on offer: " + OfferedCache + " for " + OfferedCachePrice + " gold.");
+        }
+
+        internal static void ClearShopOffer()
+        {
+            OfferedCache = null;
+        }
+
+        internal static bool BuyOfferedCache()
+        {
+            var id = OfferedCache;
+            if (string.IsNullOrEmpty(id) || !ApRuntime.Authoritative) return false;
+
+            if (!GameApi.TrySpendMoney(OfferedCachePrice))
+            {
+                Ui.Toast("Archipelago cache needs " + OfferedCachePrice + " gold.", Ui.RankUpColor);
+                return false;
+            }
+
+            ClearShopOffer();
+            Emit(id);
+            return true;
+        }
+
+        static int CountUnclaimedCaches()
+        {
+            var count = 0;
+            for (var i = 1; i <= Ids.ShopCacheCount; i++)
+            {
+                if (!ApState.IsChecked(Ids.ShopCache(i))) count++;
+            }
+            return count;
+        }
+
+        static int PickUnclaimedCache()
+        {
+            var unclaimed = new List<int>();
+            for (var i = 1; i <= Ids.ShopCacheCount; i++)
+            {
+                if (!ApState.IsChecked(Ids.ShopCache(i))) unclaimed.Add(i);
+            }
+            if (unclaimed.Count == 0) return 0;
+            return unclaimed[UnityEngine.Random.Range(0, unclaimed.Count)];
+        }
+
         internal static void OnShopPurchased(object shopSingle)
         {
             var alreadyBought = GameApi.Member(shopSingle, Symbols.ShopSingleAlreadyBought);
@@ -446,6 +541,123 @@ namespace Combolands.Archipelago
 
             Emit(Ids.Milestone(name));
             if (RunContext.Rank >= citySize) Emit(Ids.MilestoneAtRank(name));
+        }
+
+        /// <summary>
+        /// Entering the shop is what starts a visit, so this is where a cache is offered. Populate is
+        /// also patched, but it does not fire on entry in practice; this is the reliable one.
+        /// </summary>
+        /// <summary>
+        /// Candidate shop entry points. Which one actually runs on entering a shop is not something the
+        /// metadata can tell us, and guessing one at a time wasted a whole cycle each, so this attaches
+        /// to several and debounces: whichever fires first during a visit sets the offer, and the rest
+        /// are ignored for a few seconds. The first firing per method is logged so the redundant ones
+        /// can be pruned later.
+        /// </summary>
+        static class Patch_ShopSignal
+        {
+            // Probed so far with no hit: ShowShopPanel, FirstShop, CreateShopSingle,
+            // InstantiatePack, Populate (all on UI.ShopPanel) and UI.Shop.ShopExterior.EnterShop.
+            // The shop is evidently populated from elsewhere, so widen the net here and let one run
+            // report which method actually fires.
+            static readonly string[][] Candidates =
+            {
+                new[] { Symbols.ShopManager, Symbols.PopulateShop },
+                new[] { Symbols.ShopPanel, Symbols.ShowShopPanel },
+                new[] { Symbols.ShopPanel, Symbols.FirstShop },
+                new[] { Symbols.ShopPanel, Symbols.InstantiatePack },
+                new[] { "Shopping", "OnEnter" },
+                new[] { Symbols.ShopExterior, Symbols.EnterShop },
+            };
+
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                foreach (var pair in Candidates)
+                {
+                    IEnumerable<MethodBase> found;
+                    try { found = GameApi.Require(pair[0], pair[1]); }
+                    catch (Exception) { continue; }
+
+                    // Materialise inside the try so a lookup failure cannot poison the iterator.
+                    var list = new List<MethodBase>(found);
+                    foreach (var method in list) yield return method;
+                }
+            }
+
+            [HarmonyPostfix]
+            static void Postfix(MethodBase __originalMethod)
+            {
+                try
+                {
+                    var name = __originalMethod == null ? "?" : __originalMethod.Name;
+                    Log.Once("shop:signal:" + name, "shop signal fired: " + name);
+                    Signals.ShopEntry(name);
+                }
+                catch (Exception e)
+                {
+                    Log.Error("shop signal hook failed: " + e);
+                }
+            }
+        }
+
+        static class Patch_ShopEntered
+        {
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                return GameApi.Require(Symbols.ShopExterior, Symbols.EnterShop);
+            }
+
+            [HarmonyPostfix]
+            static void Postfix()
+            {
+                try { OnShopPopulated(); }
+                catch (Exception e) { Log.Error("shop enter hook failed: " + e); }
+            }
+        }
+
+        static class Patch_ShopRefreshed
+        {
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                return GameApi.Require(Symbols.ShopPanel, Symbols.PressRefreshButton);
+            }
+
+            [HarmonyPostfix]
+            static void Postfix()
+            {
+                try { OnShopPopulated(); }
+                catch (Exception e) { Log.Error("shop refresh hook failed: " + e); }
+            }
+        }
+
+        static class Patch_ShopPopulated
+        {
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                return GameApi.Require(Symbols.ShopPanel, Symbols.Populate);
+            }
+
+            [HarmonyPostfix]
+            static void Postfix()
+            {
+                try { OnShopPopulated(); }
+                catch (Exception e) { Log.Error("shop populate hook failed: " + e); }
+            }
+        }
+
+        static class Patch_ShopHidden
+        {
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                return GameApi.Require(Symbols.ShopPanel, Symbols.HideShopPanel);
+            }
+
+            [HarmonyPostfix]
+            static void Postfix()
+            {
+                try { ClearShopOffer(); }
+                catch (Exception e) { Log.Error("shop close hook failed: " + e); }
+            }
         }
 
         static class Patch_CompleteCurrentMilestone
@@ -575,6 +787,7 @@ namespace Combolands.Archipelago
                 try
                 {
                     RunContext.BeginRun();
+                    ClearShopOffer();
                 }
                 catch (Exception e)
                 {

@@ -84,6 +84,22 @@ namespace Combolands.Archipelago
         internal const string DebugSetCurrentMilestone = "DebugSetCurrentMilestone";      // MilestoneManager
         internal const string ChangeScore = "ChangeScore";                              // ScoreController
         internal const string ScoreController = "ScoreController";                       // GameState
+        internal const string ShopManager = "ShopManager";                               // GameState
+        internal const string DebugShowShop = "DebugShowShop";                            // ShopManager
+        internal const string PopulateShop = "PopulateShop";                                // ShopManager
+        internal const string ShopPanel = "ShopPanel";                                   // UI
+        internal const string Populate = "Populate";                                      // UI.ShopPanel
+        internal const string HideShopPanel = "HideShopPanel";                            // UI.ShopPanel
+        internal const string PressRefreshButton = "PressRefreshButton";                  // UI.ShopPanel
+        internal const string EnterShop = "EnterShop";                                    // UI.Shop.ShopExterior
+        internal const string ShowShopPanel = "ShowShopPanel";                            // UI.ShopPanel
+        internal const string FirstShop = "FirstShop";                                    // UI.ShopPanel
+        internal const string CreateShopSingle = "CreateShopSingle";                       // UI.ShopPanel
+        internal const string InstantiatePack = "InstantiatePack";                         // UI.ShopPanel
+        internal const string ShopExterior = "ShopExterior";                              // UI.Shop
+        internal const string IsShown = "IsShown";                                        // UI.Shop.ShopExterior
+        internal const string Money = "Money";                                            // ScoreController
+        internal const string ChangeMoney = "ChangeMoney";                                // ScoreController
         internal const string CitySize = "CitySize";                                     // Milestone
         internal const string CurrentlySelectedRank = "_currentlySelectedRank";          // StartingSelectionPanel
         internal const string ShopSingleTag = "_tag";                                    // ShopSingle
@@ -591,6 +607,83 @@ namespace Combolands.Archipelago
             if (manager == null) return -1;
             int index;
             return TryInt(Member(manager, Symbols.CurrentMilestoneIndex), out index) ? index : -1;
+        }
+
+        /// <summary>Dev diagnostic: open the shop so the cache offer can be exercised.</summary>
+        internal static bool OpenShop()
+        {
+            var manager = FindSingleton(Symbols.ShopManager);
+            if (manager == null)
+            {
+                Log.Once("diag:shop", "no live ShopManager; start a run first.");
+                return false;
+            }
+
+            var show = FindMethod(manager.GetType(), Symbols.DebugShowShop, -1);
+            if (show == null)
+            {
+                Log.Once("diag:shop:missing", "ShopManager.DebugShowShop() not found.");
+                return false;
+            }
+
+            Invoke(show, manager);
+            Log.Info("diagnostics: opened the shop.");
+            return true;
+        }
+
+        /// <summary>Dev diagnostic: hand out run gold so the cache purchase path can be exercised.</summary>
+        internal static bool AddMoney(int amount)
+        {
+            var scorer = FindSingleton(Symbols.ScoreController);
+            if (scorer == null)
+            {
+                Log.Once("money:scorer", "no live ScoreController; cannot change gold.");
+                return false;
+            }
+            var change = FindMethod(scorer.GetType(), Symbols.ChangeMoney, 1);
+            if (change == null)
+            {
+                Log.Once("money:change", "ScoreController.ChangeMoney(int) not found; cannot change gold.");
+                return false;
+            }
+            Invoke(change, scorer, amount);
+            int now;
+            Log.Info("diagnostics: gold +" + amount + " (now " + (TryGetMoney(out now) ? now.ToString() : "?") + ").");
+            return true;
+        }
+
+        internal static bool TryGetMoney(out int money)
+        {
+            money = 0;
+            var scorer = FindSingleton(Symbols.ScoreController);
+            return scorer != null && TryInt(Member(scorer, Symbols.Money), out money);
+        }
+
+        /// <summary>Spend run gold for an AP cache. Returns false (spending nothing) if it cannot afford it.</summary>
+        internal static bool TrySpendMoney(int amount)
+        {
+            int have;
+            var scorer = FindSingleton(Symbols.ScoreController);
+            if (scorer == null || !TryGetMoney(out have) || have < amount) return false;
+
+            var change = FindMethod(scorer.GetType(), Symbols.ChangeMoney, 1);
+            if (change == null)
+            {
+                Log.Once("money:change", "ScoreController.ChangeMoney(int) not found; caches cannot be bought.");
+                return false;
+            }
+
+            Invoke(change, scorer, -amount);
+            return true;
+        }
+
+        /// <summary>True while the shop is actually on screen, so the cache offer is not drawn elsewhere.</summary>
+        internal static bool ShopIsShown()
+        {
+            var exterior = FindSingleton(Symbols.ShopExterior);
+            if (exterior == null) return false;
+            var shown = Member(exterior, Symbols.IsShown);
+            return shown is bool && (bool)shown;
         }
 
         /// <summary>Stable-ish identity for logging which object a patch actually received.</summary>

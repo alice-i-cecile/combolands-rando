@@ -34,6 +34,8 @@ namespace Combolands.Archipelago
         // Development aid, off by default: completes the current milestone so the
         // event -> check -> server -> item round trip can be tested without a full run.
         static ConfigEntry<KeyCode> _debugMilestoneKey;
+        static ConfigEntry<KeyCode> _debugShopKey;
+        static ConfigEntry<KeyCode> _debugGoldKey;
         static Harmony _harmony;
         static bool _poolRefreshPending;
 
@@ -65,6 +67,10 @@ namespace Combolands.Archipelago
                 _password = Config.Bind("connection", "password", "",
                     "Room password, if the room has one.");
 
+                _debugGoldKey = Config.Bind("diagnostics", "DebugAddGoldKey", KeyCode.None,
+                    "Dev only: press to add 100 gold, to test cache purchases.");
+                _debugShopKey = Config.Bind("diagnostics", "DebugOpenShopKey", KeyCode.None,
+                    "Dev only: press to open the shop, to test the cache offer.");
                 _debugMilestoneKey = Config.Bind("diagnostics", "DebugCompleteMilestoneKey", KeyCode.None,
                     "Dev only: press to complete the current milestone, to test the check pipeline.");
 
@@ -128,6 +134,18 @@ namespace Combolands.Archipelago
 
             try
             {
+                var goldKey = _debugGoldKey == null ? KeyCode.None : _debugGoldKey.Value;
+                if (goldKey != KeyCode.None && Input.GetKeyDown(goldKey) && ApRuntime.Authoritative)
+                {
+                    GameApi.AddMoney(100);
+                }
+
+                var shopKey = _debugShopKey == null ? KeyCode.None : _debugShopKey.Value;
+                if (shopKey != KeyCode.None && Input.GetKeyDown(shopKey) && ApRuntime.Authoritative)
+                {
+                    GameApi.OpenShop();
+                }
+
                 var key = _debugMilestoneKey == null ? KeyCode.None : _debugMilestoneKey.Value;
                 if (key != KeyCode.None && Input.GetKeyDown(key) && ApRuntime.Authoritative)
                 {
