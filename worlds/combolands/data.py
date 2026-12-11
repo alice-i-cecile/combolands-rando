@@ -302,8 +302,11 @@ def build_location_rules() -> dict[str, RuleSpec]:
             councillor_item_name("Antiquarian"),
         ),
     )
-    for location in COLLECTION_LOCATIONS:
-        rules[location] = collection
+    # Each guild's book comes with that guild (its starting heirlooms, row 47), so the Bookshelf needs
+    # all seven majors; seeded guilds are free. Gems are in heirloom bundles, so the Jewellery Box
+    # needs only the collection route.
+    rules["Collection.Bookshelf"] = RuleSpec(RULE_REQUIRES, guilds=MAJOR_GUILDS, items=collection.items)
+    rules["Collection.JewelleryBox"] = collection
 
     for location in GOLD_LOCATIONS:
         rules[location] = RuleSpec(RULE_ALWAYS)

@@ -447,16 +447,26 @@ namespace Combolands.Archipelago
                 }
                 Log.Once("track:" + guild, "track: " + guild + " has " + track.Count + " level(s) and " + trackHeirlooms + " heirloom(s).");
 
-                // Where do books, gems and the collection containers come from? Scan every guild's
-                // starting and invisible lists, granted or not (DESIGN 13, row 45).
+                // Heirlooms in a guild's starting and invisible lists (each guild's book, for one) are
+                // claimed for every guild and granted with that guild (DESIGN 13, row 47). Before this,
+                // StartingHeirlooms was never read: they fell through to vanilla, so a vanilla
+                // starts-unlocked guild's book appeared without that guild, and other guilds' books never.
+                // Buildings are deliberately not claimed this way: other guilds' starting lists may hold
+                // the nature/crop tags every draft needs.
+                var granted = GuildGranted(guild);
                 foreach (var list in new[] { Symbols.StartingHeirlooms, Symbols.TagsToUnlockInvisibly })
                 {
                     GameApi.ReadTagList(track.Config, list, buildingIds, heirloomIds);
                     LogPieceSource(guild, list, heirloomIds);
+                    for (var i = 0; i < heirloomIds.Count; i++)
+                    {
+                        _claimedHeirlooms.Add(heirloomIds[i]);
+                        if (granted) _heirloomTags.Add(heirloomIds[i]);
+                    }
                 }
 
                 // Baseline is granted only for guilds the player actually has.
-                if (!GuildGranted(guild)) continue;
+                if (!granted) continue;
 
                 GameApi.ReadTagList(track.Config, Symbols.StartingBuildings, buildingIds, heirloomIds);
                 for (var i = 0; i < buildingIds.Count; i++) { _claimedBuildings.Add(buildingIds[i]); _buildingTags.Add(buildingIds[i]); }
