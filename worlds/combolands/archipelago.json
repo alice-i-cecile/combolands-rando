@@ -1,4 +1,8 @@
 {
     "game": "Combolands",
-    "minimum_ap_version": "0.5.0"
+    "version": 7,
+    "compatible_version": 7,
+    "world_version": "0.1.0",
+    "minimum_ap_version": "0.6.0",
+    "authors": ["ambrose-the-raven", "alice-i-cecile"]
 }
