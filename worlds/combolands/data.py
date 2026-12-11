@@ -58,8 +58,9 @@ GUILD_STEPS: tuple[str, ...] = ("Guild", "T1", "H1", "T2", "T3", "H2", "T4")
 and heirloom halves. A seeded guild already has the first step, so its copies start at T1
 (DESIGN.md 13, row 49). Sent to the client in ``slot_data`` so the two can never disagree."""
 
-NEUTRAL_STEPS: tuple[str, ...] = ("T1", "T2", "H1", "T3", "T4", "H2", "T5", "T6")
-"""``Progressive Neutral``: Neutral is always held, so it has no guild step."""
+NEUTRAL_STEPS: tuple[str, ...] = tuple(f"H{part}" for part in range(1, 9))
+"""``Progressive Neutral``: always held, so no guild step, and heirlooms only: measured in game, its
+track unlocks 22 heirlooms and no buildings (DESIGN.md 13, row 52)."""
 
 NEUTRAL_ITEM = f"Progressive {NEUTRAL}"
 
@@ -376,8 +377,8 @@ SLOT_HEIRLOOM_ITEM = "Slot.Heirloom"
 # ---------------------------------------------------------------------------
 
 # Buildings and heirlooms are steps of the progressive guild items (GUILD_STEPS, NEUTRAL_STEPS),
-# not items of their own. A major guild's building track splits into four tiers, Neutral's into six;
-# every heirloom track splits into two halves (DESIGN.md 11.3 and 13, rows 40 and 49).
+# not items of their own. A major guild has four building tiers and two heirloom halves;
+# Neutral has eight heirloom parts and no buildings (DESIGN.md 11.3 and 13, rows 49 and 52).
 
 ALL_COUNCILLORS: tuple[str, ...] = (
     "Admiral",

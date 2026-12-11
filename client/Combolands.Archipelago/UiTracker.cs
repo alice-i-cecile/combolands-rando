@@ -228,7 +228,7 @@ namespace Combolands.Archipelago
                 var seeded = Grants.StartingSteps(guild) > 0;
                 var line = Paint(guild + "  " + got + "/" + total, got >= total ? ItemColor : (got > 0 || seeded ? Color.white : MutedColor), got > 0 || seeded);
                 if (seeded) line += "   " + Paint("start", GoalColor, true);
-                if (got < total && next < steps.Count) line += "   " + Paint("next: " + Grants.StepLabel(steps[next]), MutedColor, false);
+                if (got < total && next < steps.Count) line += "   " + Paint("next: " + Grants.StepLabel(guild, steps[next]), MutedColor, false);
                 group.Lines.Add(line);
             }
         }

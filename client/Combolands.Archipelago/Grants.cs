@@ -71,7 +71,7 @@ namespace Combolands.Archipelago
 
         // Fallbacks only; the world sends the real order in slot_data (DESIGN 13, row 49).
         static readonly string[] DefaultGuildSteps = { "Guild", "T1", "H1", "T2", "T3", "H2", "T4" };
-        static readonly string[] DefaultNeutralSteps = { "T1", "T2", "H1", "T3", "T4", "H2", "T5", "T6" };
+        static readonly string[] DefaultNeutralSteps = { "H1", "H2", "H3", "H4", "H5", "H6", "H7", "H8" };
         static readonly HashSet<int> _buildingTags = new HashSet<int>();
         static readonly HashSet<int> _heirloomTags = new HashSet<int>();
         static readonly HashSet<string> _unknownItems = new HashSet<string>(StringComparer.Ordinal);
@@ -314,8 +314,12 @@ namespace Combolands.Archipelago
         }
 
         /// <summary>"Buildings tier 2", "heirlooms, first half": what a step unlocks, for people.</summary>
-        internal static string StepLabel(string step)
+        internal static string StepLabel(string guild, string step)
         {
+            if (step.Length > 1 && step[0] == 'H' && BundleCount(guild, true) != 2)
+            {
+                return "heirlooms, part " + step.Substring(1) + " of " + BundleCount(guild, true);
+            }
             if (step == "Guild") return "the guild";
             if (step.Length > 1 && step[0] == 'T') return "buildings tier " + step.Substring(1);
             if (step == "H1") return "heirlooms, first half";
@@ -499,7 +503,7 @@ namespace Combolands.Archipelago
                 for (var position = 0; position < track.Count; position++)
                 {
                     if (!GameApi.GetGuildLevelTags(guild, position, buildingIds, heirloomIds)) continue;
-                    trackHeirlooms += heirloomIds.Count;
+                    trackHeirlooms = heirloomIds.Count; // cumulative: each level repeats the ones before it
                     for (var i = 0; i < buildingIds.Count; i++) _claimedBuildings.Add(buildingIds[i]);
                     for (var i = 0; i < heirloomIds.Count; i++) _claimedHeirlooms.Add(heirloomIds[i]);
                     LogPlacements(guild, track.Count, position, buildingIds, false);
@@ -538,10 +542,12 @@ namespace Combolands.Archipelago
                 for (var i = 0; i < heirloomIds.Count; i++) { _claimedHeirlooms.Add(heirloomIds[i]); _heirloomTags.Add(heirloomIds[i]); }
 
                 GameApi.ReadNameList(track.Config, Symbols.StartingMechanics, names);
-                for (var i = 0; i < names.Count; i++) _baselineMechanics.Add(names[i]);
+                // Anything this seed sends as an item stays an item: Neutral, which is always held, starts
+                // with Heirlooms, Blueprints, BuildingSupplies and GoldPerWeekEarly in vanilla (row 52).
+                for (var i = 0; i < names.Count; i++) if (!IsSeedItem(MechanicPrefix + names[i])) _baselineMechanics.Add(names[i]);
 
                 GameApi.ReadNameList(track.Config, Symbols.StartingCharacters, names);
-                for (var i = 0; i < names.Count; i++) _baselineCouncillors.Add(names[i]);
+                for (var i = 0; i < names.Count; i++) if (!IsSeedItem(CouncillorPrefix + names[i])) _baselineCouncillors.Add(names[i]);
             }
 
             // Where do the collection pieces come from? Not from any level (no placement line), so check
@@ -618,6 +624,12 @@ namespace Combolands.Archipelago
             }
         }
 
+        static bool IsSeedItem(string item)
+        {
+            var pool = ApState.Data.ItemPool;
+            return pool != null && pool.ContainsKey(item);
+        }
+
         static void LogPieceSource(string guild, string list, List<int> tagIds)
         {
             var tagType = GameApi.FindType("GameTag");
@@ -635,8 +647,14 @@ namespace Combolands.Archipelago
         /// <summary>Bundles per guild track: 4 building tiers (6 for Neutral, the deepest track), 2 heirloom halves.</summary>
         static int BundleCount(string guild, bool heirlooms)
         {
-            if (heirlooms) return 2;
-            return string.Equals(guild, "Neutral", StringComparison.Ordinal) ? 6 : 4;
+            if (!string.Equals(guild, "Neutral", StringComparison.Ordinal)) return heirlooms ? 2 : 4;
+
+            // Neutral's split follows the seed's step list, so the two can never disagree.
+            var letter = heirlooms ? 'H' : 'T';
+            var count = 0;
+            var steps = StepsFor(guild);
+            for (var i = 0; i < steps.Count; i++) if (steps[i].Length > 1 && steps[i][0] == letter) count++;
+            return count;
         }
 
         /// <summary>The tags one bundle (a guild step) unlocks.</summary>
@@ -660,8 +678,7 @@ namespace Combolands.Archipelago
                 return;
             }
 
-            // Otherwise split the content itself, in level order: Neutral has few buildings and 137
-            // heirlooms, so splitting its levels left whole tiers empty (row 50).
+            // Otherwise split the content itself, in level order, so every part gets its share (row 50).
             var all = new List<int>();
             for (var position = 0; position < count; position++)
             {
@@ -848,7 +865,7 @@ namespace Combolands.Archipelago
                 var guild = item.Substring(ProgressivePrefix.Length);
                 var steps = StepsFor(guild);
                 var index = StartingSteps(guild) + GuildCopies(guild) - 1;
-                return guild + ": " + (index >= 0 && index < steps.Count ? StepLabel(steps[index]) : "upgraded") + " unlocked";
+                return guild + ": " + (index >= 0 && index < steps.Count ? StepLabel(guild, steps[index]) : "upgraded") + " unlocked";
             }
             if (string.Equals(item, HeirloomPack, StringComparison.Ordinal))
             {

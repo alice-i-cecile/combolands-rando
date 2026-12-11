@@ -351,7 +351,11 @@ namespace Combolands.Archipelago
             {
                 Plugin.OnConnected(captured);
                 ApState.SetLocationCatalogue(allLocations, serverChecked);
-                if (captured != null) ApState.SetItemPool(captured.ItemPool);
+                if (captured != null)
+                {
+                    ApState.SetItemPool(captured.ItemPool);
+                    Grants.InvalidateTagCache(); // the baseline depends on which unlocks are items
+                }
             });
         }
 
