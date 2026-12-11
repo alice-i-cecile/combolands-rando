@@ -653,6 +653,10 @@ namespace Combolands.Archipelago
         internal static bool GuildGranted(string guild)
         {
             if (string.IsNullOrEmpty(guild)) return false;
+            // Neutral is the base faction every run has: never seeded, never an item. Its starting
+            // heirlooms hold the Bookshelf, the Jewellery Box, the Uncommon Tome and most gems
+            // (DESIGN 13, row 48), so they must come with it from the start, as in vanilla.
+            if (string.Equals(guild, "Neutral", StringComparison.Ordinal)) return true;
             return _seededGuilds.Contains(guild) || _guilds.Contains(guild);
         }
 
