@@ -15,15 +15,15 @@ namespace Combolands.Archipelago
     /// </summary>
     internal static partial class Ui
     {
-        internal static readonly Color ItemColor = new Color(0.72f, 0.88f, 1f);
-        internal static readonly Color RankUpColor = new Color(1f, 0.85f, 0.4f);
-        internal static readonly Color GoalColor = new Color(0.55f, 1f, 0.6f);
+        internal static readonly Color ItemColor = Theme.Blue;
+        internal static readonly Color RankUpColor = Theme.Gold;
+        internal static readonly Color GoalColor = Theme.Green;
 
         const int WindowId = 0x434f4d42;
         const int MaxToasts = 6;
         const int MaxRecent = 8;
         const float ToastSeconds = 7f;
-        const float ToastHeight = 24f;
+        const float ToastHeight = 28f;
         const KeyCode ToggleKey = KeyCode.F8;
 
         struct ToastEntry
@@ -45,7 +45,7 @@ namespace Combolands.Archipelago
         static readonly List<Floater> Floaters = new List<Floater>();
         const float FloaterSeconds = 1.6f;
         const float FloaterRise = 70f;
-        static readonly Color LockedColor = new Color(1f, 0.35f, 0.3f);
+        static readonly Color LockedColor = Theme.Red;
         static readonly List<string> RecentItems = new List<string>();
 
         // Height 0: GUILayout.Window grows a window to fit its content but never shrinks it, so the
@@ -63,6 +63,11 @@ namespace Combolands.Archipelago
         static GUIStyle _smallButtonStyle;
         static GUIStyle _scrollbarStyle;
         static GUIStyle _scrollbarThumbStyle;
+
+        static Color Hex2(Color c)
+        {
+            return Color.Lerp(c, Color.black, 0.3f);
+        }
 
         static Texture2D Solid(Color color)
         {
@@ -82,9 +87,9 @@ namespace Combolands.Archipelago
         static GUIStyle _mutedStyle;
         static Texture2D _windowBackground;
 
-        static readonly Color GoodColor = new Color(0.5f, 0.95f, 0.55f);
-        static readonly Color WarnColor = new Color(1f, 0.72f, 0.35f);
-        static readonly Color MutedColor = new Color(0.68f, 0.7f, 0.75f);
+        static readonly Color GoodColor = Theme.Green;
+        static readonly Color WarnColor = Theme.Red;
+        static readonly Color MutedColor = Theme.InkMuted;
 
         internal static void Init()
         {
@@ -175,34 +180,35 @@ namespace Combolands.Archipelago
         {
             if (_stylesReady) return;
 
-            _toastBackground = new Texture2D(1, 1);
-            _toastBackground.SetPixel(0, 0, new Color(0f, 0f, 0f, 0.72f));
-            _toastBackground.Apply();
+            // The game's design language (DESIGN 13, row 64): parchment in wood-brown frames.
+            var font = Theme.GameFont;
+            const int TitleBand = 24;
 
+            _toastBackground = Theme.Framed(Theme.Parchment, Theme.Wood, 2);
             _toastStyle = new GUIStyle(GUI.skin.label);
-            _toastStyle.normal.textColor = Color.white;
+            _toastStyle.normal.background = _toastBackground;
+            _toastStyle.border = Theme.Border(2);
+            _toastStyle.normal.textColor = Theme.Ink;
             _toastStyle.fontSize = 14;
+            _toastStyle.fontStyle = FontStyle.Bold;
             _toastStyle.alignment = TextAnchor.MiddleLeft;
-            _toastStyle.padding = new RectOffset(8, 8, 2, 2);
+            _toastStyle.padding = new RectOffset(10, 10, 2, 2);
 
-            _windowBackground = new Texture2D(1, 1);
-            _windowBackground.SetPixel(0, 0, new Color(0.07f, 0.08f, 0.1f, 0.94f));
-            _windowBackground.Apply();
-
-            // Opaque dark panel instead of the default translucent skin, which washed the text out.
+            _windowBackground = Theme.Framed(Theme.Parchment, Theme.Wood, 3, TitleBand);
             _windowStyle = new GUIStyle(GUI.skin.window);
             _windowStyle.normal.background = _windowBackground;
             _windowStyle.onNormal.background = _windowBackground;
-            _windowStyle.normal.textColor = Color.white;
-            _windowStyle.onNormal.textColor = Color.white;
-            _windowStyle.fontSize = 14;
+            _windowStyle.border = Theme.Border(3, TitleBand);
+            _windowStyle.normal.textColor = Theme.Parchment;
+            _windowStyle.onNormal.textColor = Theme.Parchment;
+            _windowStyle.fontSize = 15;
             _windowStyle.fontStyle = FontStyle.Bold;
             _windowStyle.alignment = TextAnchor.UpperLeft;
-            _windowStyle.padding = new RectOffset(10, 10, 26, 8);
-            _windowStyle.contentOffset = new Vector2(0f, -20f);
+            _windowStyle.padding = new RectOffset(12, 12, TitleBand + 8, 10);
+            _windowStyle.contentOffset = new Vector2(2f, -(TitleBand + 3));
 
             _textStyle = new GUIStyle(GUI.skin.label);
-            _textStyle.normal.textColor = Color.white;
+            _textStyle.normal.textColor = Theme.Ink;
             _textStyle.fontSize = 15;
             _textStyle.richText = true;
             _textStyle.wordWrap = true;
@@ -211,26 +217,26 @@ namespace Combolands.Archipelago
 
             _headingStyle = new GUIStyle(_textStyle);
             _headingStyle.fontStyle = FontStyle.Bold;
-            _headingStyle.normal.textColor = MutedColor;
+            _headingStyle.normal.textColor = Theme.Wood;
             _headingStyle.fontSize = 12;
-            _headingStyle.margin = new RectOffset(0, 0, 6, 1);
+            _headingStyle.margin = new RectOffset(0, 0, 7, 1);
 
             _floaterStyle = new GUIStyle(GUI.skin.label);
-            _floaterStyle.normal.textColor = Color.white;
+            _floaterStyle.normal.textColor = Theme.Red;
             _floaterStyle.fontSize = 16;
             _floaterStyle.fontStyle = FontStyle.Bold;
             _floaterStyle.alignment = TextAnchor.MiddleCenter;
 
             _groupStyle = new GUIStyle(_textStyle);
-            _groupStyle.hover.textColor = new Color(1f, 0.92f, 0.6f);
-            _groupStyle.active.textColor = _groupStyle.hover.textColor;
+            _groupStyle.hover.textColor = Theme.Green;
+            _groupStyle.active.textColor = Theme.Green;
             _groupStyle.margin = new RectOffset(0, 0, 4, 2);
 
-            // Flat buttons: Unity's stock skin is bevelled grey, which looked dated next to the panel.
-            var tabIdle = Solid(new Color(0.14f, 0.15f, 0.18f, 1f));
-            var tabHover = Solid(new Color(0.22f, 0.24f, 0.29f, 1f));
-            var tabOn = Solid(new Color(0.24f, 0.42f, 0.72f, 1f));
-            var tabOnHover = Solid(new Color(0.30f, 0.50f, 0.82f, 1f));
+            // Buttons and tabs as the game draws them: wood when idle, green when chosen.
+            var idle = Theme.Framed(Theme.Wood, Theme.WoodDark, 2);
+            var hover = Theme.Framed(Theme.WoodLight, Theme.WoodDark, 2);
+            var on = Theme.Framed(Theme.Green, Hex2(Theme.Green), 2);
+            var onHover = Theme.Framed(Theme.GreenLight, Hex2(Theme.Green), 2);
 
             _smallButtonStyle = new GUIStyle(GUI.skin.label);
             _smallButtonStyle.fontSize = 14;
@@ -238,34 +244,42 @@ namespace Combolands.Archipelago
             _smallButtonStyle.alignment = TextAnchor.MiddleCenter;
             _smallButtonStyle.padding = new RectOffset(10, 10, 5, 6);
             _smallButtonStyle.margin = new RectOffset(0, 4, 4, 4);
-            _smallButtonStyle.normal.background = tabIdle;
-            _smallButtonStyle.normal.textColor = MutedColor;
-            _smallButtonStyle.hover.background = tabHover;
+            _smallButtonStyle.border = Theme.Border(2);
+            _smallButtonStyle.normal.background = idle;
+            _smallButtonStyle.normal.textColor = Theme.Parchment;
+            _smallButtonStyle.hover.background = hover;
             _smallButtonStyle.hover.textColor = Color.white;
-            _smallButtonStyle.active.background = tabOn;
+            _smallButtonStyle.active.background = on;
             _smallButtonStyle.active.textColor = Color.white;
-            _smallButtonStyle.onNormal.background = tabOn;
+            _smallButtonStyle.onNormal.background = on;
             _smallButtonStyle.onNormal.textColor = Color.white;
-            _smallButtonStyle.onHover.background = tabOnHover;
+            _smallButtonStyle.onHover.background = onHover;
             _smallButtonStyle.onHover.textColor = Color.white;
-            _smallButtonStyle.onActive.background = tabOn;
+            _smallButtonStyle.onActive.background = on;
             _smallButtonStyle.onActive.textColor = Color.white;
 
-            // Flat, thin scrollbar to match.
             _scrollbarStyle = new GUIStyle(GUI.skin.verticalScrollbar);
             _scrollbarStyle.name = GUI.skin.verticalScrollbar.name;
-            _scrollbarStyle.normal.background = Solid(new Color(0.10f, 0.11f, 0.13f, 1f));
+            _scrollbarStyle.normal.background = Solid(Theme.ParchmentDark);
             _scrollbarStyle.fixedWidth = 8f;
             _scrollbarStyle.border = new RectOffset(0, 0, 0, 0);
             _scrollbarStyle.margin = new RectOffset(4, 0, 0, 0);
             _scrollbarThumbStyle = new GUIStyle(GUI.skin.verticalScrollbarThumb);
-            _scrollbarThumbStyle.normal.background = Solid(new Color(0.35f, 0.38f, 0.45f, 1f));
+            _scrollbarThumbStyle.normal.background = Solid(Theme.Wood);
             _scrollbarThumbStyle.fixedWidth = 8f;
             _scrollbarThumbStyle.border = new RectOffset(0, 0, 0, 0);
 
             _mutedStyle = new GUIStyle(_textStyle);
             _mutedStyle.normal.textColor = MutedColor;
             _mutedStyle.fontSize = 13;
+
+            if (font != null)
+            {
+                foreach (var style in new[] { _toastStyle, _windowStyle, _textStyle, _headingStyle, _floaterStyle, _groupStyle, _smallButtonStyle, _mutedStyle })
+                {
+                    style.font = font;
+                }
+            }
 
             _stylesReady = true;
         }
@@ -359,9 +373,8 @@ namespace Combolands.Archipelago
                 var alpha = age < 0.6f ? 1f : 1f - (age - 0.6f) / 0.4f;
                 var rect = new Rect(floater.Origin.x - 90f, floater.Origin.y - 20f - age * FloaterRise, 180f, 28f);
 
-                GUI.color = new Color(0f, 0f, 0f, alpha * 0.75f);
-                GUI.DrawTexture(rect, _toastBackground);
-                GUI.color = new Color(LockedColor.r, LockedColor.g, LockedColor.b, alpha);
+                GUI.color = new Color(1f, 1f, 1f, alpha);
+                GUI.Box(rect, GUIContent.none, _toastStyle);
                 GUI.Label(rect, floater.Text, _floaterStyle);
             }
             GUI.color = Color.white;
@@ -378,11 +391,10 @@ namespace Combolands.Archipelago
                 var remaining = toast.Expires - Time.unscaledTime;
                 var alpha = remaining < 1f ? Mathf.Clamp01(remaining) : 1f;
 
-                var rect = new Rect(24f, y, 560f, ToastHeight);
-                GUI.color = new Color(toast.Color.r, toast.Color.g, toast.Color.b, alpha);
-                GUI.DrawTexture(rect, _toastBackground);
-
+                // A parchment slip, nine-sliced by the style, in the item's colour.
+                var rect = new Rect(24f, y, 560f, ToastHeight - 3f);
                 GUI.color = new Color(1f, 1f, 1f, alpha);
+                _toastStyle.normal.textColor = toast.Color;
                 GUI.Label(rect, toast.Text, _toastStyle);
 
                 y += ToastHeight;

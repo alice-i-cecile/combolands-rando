@@ -140,6 +140,7 @@ Changes take effect on the next launch.
 | `Hooks.cs` | location ids, per-run state, event → check patches |
 | `Achievements.cs` | neuters `AchievementsHandler` |
 | `Ui.cs` | IMGUI window (collapsible, Summary/Checks/Items tabs), toasts, locked-gain markers |
+| `Theme.cs` | the game's palette, framed textures and font lookup for the AP window |
 | `UiTracker.cs` | the Checks and Items tabs: what remains, grouped |
 | `Profile.cs` | per-slot fresh game profile (`archipelago/<slot>/`), tutorial skipped, runs started at 5 |
 | `RerollLock.cs` | rerolls, removes and shop Refresh locked until found; offers hidden or swapped for gold |
