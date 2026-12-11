@@ -30,6 +30,7 @@ namespace Combolands.Archipelago
             GameApi.PatchGroup(harmony, typeof(Patch_AddPack), "packs: gate by mechanic and blueprint tier");
             GameApi.PatchGroup(harmony, typeof(Patch_ShopSize), "shop: slots from ShopSlot items");
             GameApi.PatchGroup(harmony, typeof(Patch_EmptyPackBag), "packs: never crash on an empty bag");
+            GameApi.PatchGroup(harmony, typeof(Patch_FirstShop), "packs: first-shop heirloom gift is gated too");
         }
 
         static string MechanicFor(string contentsType)
@@ -167,36 +168,74 @@ namespace Combolands.Archipelago
                 return GameApi.Require(Symbols.ShopPanel, Symbols.Populate);
             }
 
+            // Shrink the real config for the duration of the call, then restore it: replacing the
+            // argument through __args did not reach the original method (2026-12-11 rehearsal: the
+            // log said "showing 1 + 0" and the shop still rolled vanilla's packs). The config is the
+            // shared ShopConfigLookup entry, so it must never stay modified.
             [HarmonyPrefix]
-            static void Prefix(object[] __args)
+            static void Prefix(object[] __args, out int[] __state)
             {
+                __state = null;
                 if (!ApRuntime.Authoritative || __args == null || __args.Length == 0 || __args[0] == null) return;
                 try
                 {
-                    var vanilla = Traverse.Create(__args[0]);
-                    var individuals = (int)vanilla.Field(Symbols.ShopNumIndividuals).GetValue();
-                    var packs = (int)vanilla.Field(Symbols.ShopNumPacks).GetValue();
-                    var visits = vanilla.Field(Symbols.ShopVisitsReq).GetValue();
+                    var config = Traverse.Create(__args[0]);
+                    var individuals = (int)config.Field(Symbols.ShopNumIndividuals).GetValue();
+                    var packs = (int)config.Field(Symbols.ShopNumPacks).GetValue();
+                    var visits = config.Field(Symbols.ShopVisitsReq).GetValue();
 
                     var shownIndividuals = Math.Max(1, individuals - (ShopSlotItemsPerKind - Math.Min(Grants.ShopIndividualSlots, ShopSlotItemsPerKind)));
                     var shownPacks = Math.Max(0, packs - (ShopSlotItemsPerKind - Math.Min(Grants.ShopPackSlots, ShopSlotItemsPerKind)));
                     if (!AnyShopPackAvailable()) shownPacks = 0;
 
-                    Log.Once("shop:config:" + visits + ":" + individuals + ":" + packs,
+                    Log.Once("shop:config:" + visits + ":" + individuals + ":" + packs + ":" + shownIndividuals + ":" + shownPacks,
                              "shop config (visits >= " + visits + "): vanilla " + individuals + " cards + " + packs +
                              " packs; showing " + shownIndividuals + " + " + shownPacks + ".");
 
-                    var reduced = Activator.CreateInstance(__args[0].GetType());
-                    var copy = Traverse.Create(reduced);
-                    copy.Field(Symbols.ShopVisitsReq).SetValue(visits);
-                    copy.Field(Symbols.ShopNumIndividuals).SetValue(shownIndividuals);
-                    copy.Field(Symbols.ShopNumPacks).SetValue(shownPacks);
-                    __args[0] = reduced;
+                    __state = new[] { individuals, packs };
+                    config.Field(Symbols.ShopNumIndividuals).SetValue(shownIndividuals);
+                    config.Field(Symbols.ShopNumPacks).SetValue(shownPacks);
                 }
                 catch (Exception e)
                 {
                     Log.Once("shop:size", "could not resize the shop; showing vanilla's: " + e.Message);
                 }
+            }
+
+            [HarmonyFinalizer]
+            static void Finalizer(object[] __args, int[] __state)
+            {
+                if (__state == null) return;
+                try
+                {
+                    var config = Traverse.Create(__args[0]);
+                    config.Field(Symbols.ShopNumIndividuals).SetValue(__state[0]);
+                    config.Field(Symbols.ShopNumPacks).SetValue(__state[1]);
+                }
+                catch (Exception e)
+                {
+                    Log.Once("shop:restore", "could not restore the shop config: " + e.Message);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Vanilla's first shop always gifts a Small Heirloom Pack, outside every pack bag. Under AP it
+        /// only appears once Small heirloom packs are unlocked.
+        /// </summary>
+        [HarmonyPatch]
+        static class Patch_FirstShop
+        {
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                return GameApi.Require(Symbols.ShopPanel, Symbols.FirstShop);
+            }
+
+            [HarmonyPrefix]
+            static bool Prefix()
+            {
+                if (!ApRuntime.Authoritative) return true;
+                return Grants.MechanicGranted("Heirlooms") && Grants.HeirloomPackTier >= 1;
             }
         }
     }
