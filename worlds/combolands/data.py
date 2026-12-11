@@ -150,7 +150,7 @@ WIN_COUNT_LOCATIONS: tuple[str, ...] = tuple(f"Wins.{count}" for count in range(
 
 EARLY_WIN_COUNT = 2
 LATE_LOCATIONS: frozenset[str] = frozenset(
-    WIN_COUNT_LOCATIONS[EARLY_WIN_COUNT:] + ("Gold.Hold.60", "Gold.Hold.100")
+    WIN_COUNT_LOCATIONS[EARLY_WIN_COUNT:] + ("Gold.Hold.100",)
 )
 """Checks logic calls reachable from the start that take real time or luck in practice. An "early"
 item could land on the 16th win, so Council is barred from these (DESIGN.md 13, row 54)."""
