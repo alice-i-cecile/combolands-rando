@@ -151,6 +151,8 @@ namespace Combolands.Archipelago
         internal const string RefreshSpecialConsumablesUI = "RefreshSpecialConsumablesUI"; // ConsumablesPanel (bool, bool, bool)
         internal const string RerollsButton = "_rerollsButton";                           // ConsumablesPanel field
         internal const string RemovesButton = "_removesButton";                           // ConsumablesPanel field
+        internal const string DismissesButton = "_dismissesButton";                       // ConsumablesPanel field
+        internal const string ConsumablesDivider = "_divider";                            // ConsumablesPanel field, GameObject
         internal const string GetPaintRoll = "GetPaintRoll";                              // ConsumablesPool (int, GameTag[])
         internal const string ConsumablesPool = "ConsumablesPool";                        // GameState, SerializedMonoSingleton
         internal const string GetVotesFor = "GetVotesFor";                                // CouncilFavour (CouncilCharacter)

@@ -256,6 +256,18 @@ namespace Combolands.Archipelago
                     var removes = panel.Field(Symbols.RemovesButton).GetValue() as Component;
                     if (rerolls != null) rerolls.gameObject.SetActive(!IsLocked(Rerolls));
                     if (removes != null) removes.gameObject.SetActive(!IsLocked(Removes));
+
+                    // The divider separates consumable slots from these buttons; with none of them
+                    // showing it is a line over nothing, so it hides too.
+                    var dismisses = panel.Field(Symbols.DismissesButton).GetValue() as Component;
+                    var divider = panel.Field(Symbols.ConsumablesDivider).GetValue() as GameObject;
+                    if (divider != null)
+                    {
+                        var anyShown = (rerolls != null && rerolls.gameObject.activeSelf) ||
+                                       (removes != null && removes.gameObject.activeSelf) ||
+                                       (dismisses != null && dismisses.gameObject.activeSelf);
+                        divider.SetActive(anyShown);
+                    }
                 }
                 catch (Exception e)
                 {
@@ -267,8 +279,8 @@ namespace Combolands.Archipelago
         /// <summary>An unlock arriving mid-run shows its button straight away.</summary>
         internal static void OnItem(string item)
         {
-            if (item != "Mechanic." + Rerolls && item != "Mechanic." + Removes) return;
-            GameApi.InvokeByName(GameApi.FindSingleton(Symbols.ConsumablesPanel), Symbols.RefreshSpecialConsumablesUI, true, true, false);
+            if (item != "Mechanic." + Rerolls && item != "Mechanic." + Removes && item != "Mechanic.Dismisses") return;
+            GameApi.InvokeByName(GameApi.FindSingleton(Symbols.ConsumablesPanel), Symbols.RefreshSpecialConsumablesUI, true, true, true);
         }
 
         /// <summary>Belt and braces: a locked Refresh never takes gold, even if the button is still visible.</summary>
