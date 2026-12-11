@@ -44,7 +44,9 @@ What has actually been checked, and what has not:
 | Client: win → faction, pair and rank checks | ✅ live, 2026-12-11 |
 | Client: shop populates under AP gating | ✅ live, after the shop-card floor fix |
 | Client: per-slot fresh profile, real save untouched | ✅ live; `Unlocks.save` hash unchanged |
-| Locks (rerolls/removes/refresh/paint/packs/slots), new checks (Endless, Temple, collections, gold, Arcane/Rogues, councillor tiers), Gold Purse | ⚠️ built and generating; **not yet seen in game** |
+| Reroll lock: a dropped gain shows its marker and plays its sound | ✅ live, 2026-12-11 |
+| Shop sized from shop-slot items (1 card + 0 packs at the start) | ✅ live, 2026-12-11 |
+| Other locks (removes/refresh/paint/packs/slots), new checks (Endless, Temple, collections, gold, Arcane/Rogues, councillor tiers), Gold Purse | ⚠️ built and generating; **not yet seen in game** |
 | Shop cache offers | ❌ still never observed (caches are excluded, filler only) |
 
 The decisions behind all of the above are in `DESIGN.md` §13, rows 17–44.
