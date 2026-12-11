@@ -151,7 +151,14 @@ namespace Combolands.Archipelago
                 {
                     var reward = Traverse.Create(__instance);
                     var type = reward.Field(Symbols.RewardType);
-                    if (!IsLockedName(GameApi.NameOf(type.GetValue()))) return;
+                    var typeName = GameApi.NameOf(type.GetValue());
+
+                    // A pack reward with no unlocked pack to give is swapped too, rather than drawing a
+                    // vanilla pack through the empty-bag safety net.
+                    var lockedPack = typeName != null && typeName.EndsWith("Pack", StringComparison.Ordinal) &&
+                                     ApRuntime.Authoritative && !ShopGate.AnyShopPackAvailable();
+                    if (!lockedPack && !IsLockedName(typeName)) return;
+                    if (lockedPack) reward.Field("RewardPackData").SetValue(null);
 
                     var gold = Enum.Parse(type.GetValueType(), Symbols.SmallGoldReward);
                     type.SetValue(gold);
