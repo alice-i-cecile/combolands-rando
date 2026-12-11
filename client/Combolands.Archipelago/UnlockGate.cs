@@ -31,6 +31,7 @@ namespace Combolands.Archipelago
             GameApi.PatchGroup(harmony, typeof(Patch_IsHeirloomUnlocked), "gate: heirlooms");
             GameApi.PatchGroup(harmony, typeof(Patch_IsMechanicUnlocked), "gate: mechanics");
             GameApi.PatchGroup(harmony, typeof(Patch_IsCharacterUnlocked), "gate: councillors");
+            GameApi.PatchGroup(harmony, typeof(Patch_AllUnlockedCharacters), "gate: councillor count");
             GameApi.PatchGroup(harmony, typeof(Patch_IsGuildUnlocked), "gate: guilds");
             GameApi.PatchGroup(harmony, typeof(Patch_IsGameTagUnlocked), "gate: generic tags");
 
@@ -158,6 +159,42 @@ namespace Combolands.Archipelago
         }
 
         // ---- patch classes: one per symbol, installed individually ----
+
+        /// <summary>
+        /// PackManager offers big favour packs once more than five councillors are unlocked, and counts
+        /// them from the profile rather than through IsCharacterUnlocked. The AP profile is always
+        /// fresh, so without this the count is always zero and the pack never rolls.
+        /// </summary>
+        [HarmonyPatch]
+        static class Patch_AllUnlockedCharacters
+        {
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                return GameApi.Require(Symbols.UnlockStateController, Symbols.GetAllUnlockedCharacters);
+            }
+
+            [HarmonyPostfix]
+            static void Postfix(ref object __result)
+            {
+                if (!ApRuntime.Authoritative || __result == null) return;
+                try
+                {
+                    var setType = __result.GetType();
+                    var character = setType.GetGenericArguments()[0];
+                    var add = setType.GetMethod("Add", new[] { character });
+                    var granted = Activator.CreateInstance(setType);
+                    foreach (var value in Enum.GetValues(character))
+                    {
+                        if (Grants.CouncillorGranted(value.ToString())) add.Invoke(granted, new[] { value });
+                    }
+                    __result = granted;
+                }
+                catch (Exception e)
+                {
+                    Log.Once("gate:charactercount", "could not count AP councillors: " + e.Message);
+                }
+            }
+        }
 
         [HarmonyPatch]
         static class Patch_LockedGuildBanner

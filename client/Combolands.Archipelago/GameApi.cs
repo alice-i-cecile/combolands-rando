@@ -156,6 +156,7 @@ namespace Combolands.Archipelago
         internal const string ConsumablesDivider = "_divider";                            // ConsumablesPanel field, GameObject
         internal const string GetPaintRoll = "GetPaintRoll";                              // ConsumablesPool (int, GameTag[])
         internal const string ConsumablesPool = "ConsumablesPool";                        // GameState, SerializedMonoSingleton
+        internal const string GetAllUnlockedCharacters = "get_GetAllUnlockedCharacters";  // UnlockStateController, HashSet<CouncilCharacter>
         internal const string GetVotesFor = "GetVotesFor";                                // CouncilFavour (CouncilCharacter)
         internal const string GamePieceDataHolder = "GamePieceDataHolder";                // ScriptableObjectSingleton
         internal const string GetCouncilDataFor = "GetCouncilDataFor";                    // GamePieceDataHolder (CouncilCharacter)
