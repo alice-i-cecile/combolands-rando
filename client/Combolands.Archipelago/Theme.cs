@@ -27,8 +27,14 @@ namespace Combolands.Archipelago
 
         const string PixelFont = "m6x11";
 
-        /// <summary>m6x11 is drawn on a 16px grid: multiples stay crisp, and 16 read too small at 1080p.</summary>
-        internal const int FontSize = 32;
+        /// <summary>Between m6x11's crisp 16 (too small at 1080p) and 32 (too big, per Alice).</summary>
+        internal const int FontSize = 24;
+
+        /// <summary>Screen pixels per art pixel for our pixel-art textures (the game uses 3 at 1080p).</summary>
+        internal const int Unit = 2;
+
+        /// <summary>Art pixels of drop shadow under a button, as the game draws it.</summary>
+        internal const int ShadowArt = 2;
 
         /// <summary>
         /// Layout scale to go with it: 1 on the default font, larger on the pixel font. Reads the cached
@@ -37,7 +43,7 @@ namespace Combolands.Archipelago
         /// </summary>
         internal static float Scale
         {
-            get { return _font != null ? 1.7f : 1f; }
+            get { return _font != null ? 1.35f : 1f; }
         }
 
         static Font _font;
@@ -77,6 +83,51 @@ namespace Combolands.Archipelago
             }
             texture.Apply();
             return texture;
+        }
+
+        /// <summary>
+        /// A button the way the game draws one, in art pixels of <see cref="Unit"/> screen pixels: a rim
+        /// with notched corners, a highlight line along the top, a solid face, and a black drop shadow
+        /// under the bottom edge, inset at both ends.
+        /// </summary>
+        internal static Texture2D GameButton(Color face, Color highlight, Color rim)
+        {
+            const int W = 8, H = 8; // art pixels, before the shadow
+            var height = H + ShadowArt;
+            var texture = new Texture2D(W * Unit, height * Unit, TextureFormat.RGBA32, false);
+            texture.filterMode = FilterMode.Point;
+            texture.wrapMode = TextureWrapMode.Clamp;
+            var clear = new Color(0f, 0f, 0f, 0f);
+            var shadow = new Color(0.06f, 0.05f, 0.06f, 1f);
+            for (var ay = 0; ay < height; ay++)
+            {
+                for (var ax = 0; ax < W; ax++)
+                {
+                    var corner = (ax == 0 || ax == W - 1);
+                    Color c;
+                    if (ay >= H) c = corner ? clear : shadow;               // drop shadow, inset at the ends
+                    else if (ay == 0 || ay == H - 1) c = corner ? clear : rim; // top and bottom rim, notched
+                    else if (corner) c = rim;                                  // side rim
+                    else if (ay == 1) c = highlight;                           // highlight line
+                    else c = face;
+                    // Texture rows run bottom-up; art rows here run top-down.
+                    for (var py = 0; py < Unit; py++)
+                    {
+                        for (var px = 0; px < Unit; px++)
+                        {
+                            texture.SetPixel(ax * Unit + px, (height - 1 - ay) * Unit + py, c);
+                        }
+                    }
+                }
+            }
+            texture.Apply();
+            return texture;
+        }
+
+        /// <summary>The 9-slice border for <see cref="GameButton"/>: rim and highlight on top, rim and shadow below.</summary>
+        internal static RectOffset ButtonBorder
+        {
+            get { return new RectOffset(2 * Unit, 2 * Unit, 2 * Unit, (1 + ShadowArt + 1) * Unit); }
         }
 
         internal static RectOffset Border(int frameWidth, int topBand = 0)

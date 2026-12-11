@@ -61,6 +61,7 @@ namespace Combolands.Archipelago
         static readonly string[] Tabs = { "Summary", "Checks", "Items", "Bank" };
         static GUIStyle _groupStyle;
         static GUIStyle _smallButtonStyle;
+        static GUIStyle _buttonTextStyle;
         static GUIStyle _scrollbarStyle;
         static GUIStyle _scrollbarThumbStyle;
 
@@ -203,23 +204,23 @@ namespace Combolands.Archipelago
             _windowStyle.onNormal.textColor = Theme.Parchment;
             _windowStyle.fontSize = 15;
             _windowStyle.fontStyle = FontStyle.Bold;
-            _windowStyle.alignment = TextAnchor.UpperLeft;
+            _windowStyle.alignment = TextAnchor.UpperCenter;
             _windowStyle.padding = new RectOffset(12, 12, TitleBand + 8, 10);
-            _windowStyle.contentOffset = new Vector2(2f, -(TitleBand + 3));
+            _windowStyle.contentOffset = new Vector2(0f, -(TitleBand + 3));
 
             _textStyle = new GUIStyle(GUI.skin.label);
             _textStyle.normal.textColor = Theme.Ink;
             _textStyle.fontSize = 15;
             _textStyle.richText = true;
             _textStyle.wordWrap = true;
-            _textStyle.margin = new RectOffset(0, 0, 1, 1);
+            _textStyle.margin = new RectOffset(0, 0, 2, 2);
             _textStyle.padding = new RectOffset(0, 0, 0, 0);
 
             _headingStyle = new GUIStyle(_textStyle);
             _headingStyle.fontStyle = FontStyle.Bold;
             _headingStyle.normal.textColor = Theme.Wood;
             _headingStyle.fontSize = 12;
-            _headingStyle.margin = new RectOffset(0, 0, 7, 1);
+            _headingStyle.margin = new RectOffset(0, 0, 10, 2);
 
             _floaterStyle = new GUIStyle(GUI.skin.label);
             _floaterStyle.normal.textColor = Theme.Red;
@@ -232,31 +233,35 @@ namespace Combolands.Archipelago
             _groupStyle.active.textColor = Theme.Green;
             _groupStyle.margin = new RectOffset(0, 0, 4, 2);
 
-            // Buttons and tabs as the game draws them: wood when idle, green when chosen.
-            var idle = Theme.Framed(Theme.Wood, Theme.WoodDark, 2);
-            var hover = Theme.Framed(Theme.WoodLight, Theme.WoodDark, 2);
-            var on = Theme.Framed(Theme.Green, Hex2(Theme.Green), 2);
-            var onHover = Theme.Framed(Theme.GreenLight, Hex2(Theme.Green), 2);
+            // Buttons and tabs as the game draws them (rim, highlight, face, drop shadow): wood when idle,
+            // green when chosen. Text and its shadow are drawn by GameButton, not by the style.
+            var idle = Theme.GameButton(Theme.Wood, Theme.WoodLight, Theme.WoodDark);
+            var hover = Theme.GameButton(Theme.WoodLight, Color.Lerp(Theme.WoodLight, Color.white, 0.2f), Theme.WoodDark);
+            var on = Theme.GameButton(Theme.Green, Theme.GreenLight, Theme.WoodDark);
+            var onHover = Theme.GameButton(Theme.GreenLight, Color.Lerp(Theme.GreenLight, Color.white, 0.25f), Theme.WoodDark);
 
             _smallButtonStyle = new GUIStyle(GUI.skin.label);
-            _smallButtonStyle.fontSize = 14;
-            _smallButtonStyle.fontStyle = FontStyle.Bold;
+            _smallButtonStyle.fontStyle = FontStyle.Normal;
             _smallButtonStyle.alignment = TextAnchor.MiddleCenter;
-            _smallButtonStyle.padding = new RectOffset(10, 10, 5, 6);
-            _smallButtonStyle.margin = new RectOffset(0, 4, 4, 4);
-            _smallButtonStyle.border = Theme.Border(2);
+            // Text sits on the face: the bottom padding covers rim and shadow.
+            _smallButtonStyle.padding = new RectOffset(10, 10, 4 + Theme.Unit, 4 + (Theme.ShadowArt + 1) * Theme.Unit);
+            _smallButtonStyle.margin = new RectOffset(0, 0, 4, 4);
+            _smallButtonStyle.border = Theme.ButtonBorder;
             _smallButtonStyle.normal.background = idle;
-            _smallButtonStyle.normal.textColor = Theme.Parchment;
             _smallButtonStyle.hover.background = hover;
-            _smallButtonStyle.hover.textColor = Color.white;
             _smallButtonStyle.active.background = on;
-            _smallButtonStyle.active.textColor = Color.white;
             _smallButtonStyle.onNormal.background = on;
-            _smallButtonStyle.onNormal.textColor = Color.white;
             _smallButtonStyle.onHover.background = onHover;
-            _smallButtonStyle.onHover.textColor = Color.white;
             _smallButtonStyle.onActive.background = on;
-            _smallButtonStyle.onActive.textColor = Color.white;
+            foreach (var state in new[] { _smallButtonStyle.normal, _smallButtonStyle.hover, _smallButtonStyle.active,
+                                          _smallButtonStyle.onNormal, _smallButtonStyle.onHover, _smallButtonStyle.onActive })
+            {
+                state.textColor = Color.clear;
+            }
+
+            _buttonTextStyle = new GUIStyle(_smallButtonStyle);
+            _buttonTextStyle.normal.background = null;
+            _buttonTextStyle.normal.textColor = Color.white;
 
             _scrollbarStyle = new GUIStyle(GUI.skin.verticalScrollbar);
             _scrollbarStyle.name = GUI.skin.verticalScrollbar.name;
@@ -276,7 +281,7 @@ namespace Combolands.Archipelago
             if (font != null)
             {
                 // The pixel font only stays crisp at its native size, so every style uses it.
-                foreach (var style in new[] { _toastStyle, _windowStyle, _textStyle, _headingStyle, _floaterStyle, _groupStyle, _smallButtonStyle, _mutedStyle })
+                foreach (var style in new[] { _toastStyle, _windowStyle, _textStyle, _headingStyle, _floaterStyle, _groupStyle, _smallButtonStyle, _buttonTextStyle, _mutedStyle })
                 {
                     style.font = font;
                     style.fontSize = Theme.FontSize;
@@ -407,15 +412,15 @@ namespace Combolands.Archipelago
 
         static void DrawWindow(int id)
         {
-            // Header: status on the left, collapse toggle on the right (F8 does the same).
-            GUILayout.BeginHorizontal();
+            // Collapse toggle in the title bar's right end, like a window control (F8 does the same).
+            var band = (int)(24 * Theme.Scale);
+            var size = band - 6f;
+            if (GameButton(new Rect(_window.width - size - 6f, 3f, size, size), _collapsed ? "+" : "-", false)) _collapsed = !_collapsed;
+
             var status = ApRuntime.Connected
                 ? Paint("Connected", GoodColor, true) + " as " + Bold(Plugin.SlotText)
                 : Paint("Offline", WarnColor, true) + "  " + Plugin.ServerText;
             GUILayout.Label(status, _textStyle);
-            GUILayout.FlexibleSpace();
-            if (GUILayout.Button(_collapsed ? "+" : "-", _smallButtonStyle, GUILayout.Width(30f * Theme.Scale))) _collapsed = !_collapsed;
-            GUILayout.EndHorizontal();
 
             if (!ApRuntime.Authoritative)
             {
@@ -436,7 +441,15 @@ namespace Combolands.Archipelago
 
             var banked = Filler.TotalBanked;
             Tabs[3] = banked > 0 ? "Bank (" + banked + ")" : "Bank";
-            _tab = GUILayout.Toolbar(_tab, Tabs, _smallButtonStyle);
+            GUILayout.Space(2f);
+            GUILayout.BeginHorizontal();
+            for (var t = 0; t < Tabs.Length; t++)
+            {
+                if (t > 0) GUILayout.Space(6f);
+                if (GameButton(Tabs[t], _tab == t, GUILayout.ExpandWidth(true))) _tab = t;
+            }
+            GUILayout.EndHorizontal();
+            GUILayout.Space(4f);
             switch (_tab)
             {
                 case 1:
@@ -513,11 +526,34 @@ namespace Combolands.Archipelago
                 GUILayout.Label(Bold(Filler.Title(kind)) + "  x" + count + "\n" + Paint(Filler.Effect(kind), MutedColor, false), _textStyle);
                 GUILayout.FlexibleSpace();
                 GUI.enabled = reason == null;
-                if (GUILayout.Button("Claim", _smallButtonStyle, GUILayout.Width(70f * Theme.Scale))) Filler.Claim(kind);
+                if (GameButton("Claim", false, GUILayout.Width(70f * Theme.Scale))) Filler.Claim(kind);
                 GUI.enabled = true;
                 GUILayout.EndHorizontal();
                 if (reason != null) GUILayout.Label("      " + reason, _mutedStyle);
             }
+        }
+
+        /// <summary>
+        /// A button drawn the game's way: the styled face from <see cref="_smallButtonStyle"/>, then the
+        /// label with a one-pixel-art dark drop shadow, then the label in white.
+        /// </summary>
+        static bool GameButton(string text, bool on, params GUILayoutOption[] options)
+        {
+            var rect = GUILayoutUtility.GetRect(new GUIContent(text), _smallButtonStyle, options);
+            return GameButton(rect, text, on);
+        }
+
+        static bool GameButton(Rect rect, string text, bool on)
+        {
+            var clicked = GUI.Toggle(rect, on, GUIContent.none, _smallButtonStyle) != on;
+            var face = new Rect(rect.x, rect.y, rect.width, rect.height);
+            var shadow = new Rect(face.x + Theme.Unit, face.y + Theme.Unit, face.width, face.height);
+            var colour = GUI.enabled ? Color.white : new Color(1f, 1f, 1f, 0.45f);
+            _buttonTextStyle.normal.textColor = new Color(0.08f, 0.06f, 0.05f, colour.a);
+            GUI.Label(shadow, text, _buttonTextStyle);
+            _buttonTextStyle.normal.textColor = colour;
+            GUI.Label(face, text, _buttonTextStyle);
+            return clicked;
         }
 
         static string Progress(string label, int done, int total)
