@@ -58,7 +58,7 @@ namespace Combolands.Archipelago
         const int ShopOfferWindowId = 0x0C0B;
         static bool _collapsed;
         static int _tab;
-        static readonly string[] Tabs = { "Summary", "Checks", "Items" };
+        static readonly string[] Tabs = { "Summary", "Checks", "Items", "Bank" };
         static GUIStyle _groupStyle;
         static GUIStyle _smallButtonStyle;
         static GUIStyle _scrollbarStyle;
@@ -413,12 +413,15 @@ namespace Combolands.Archipelago
             if (_collapsed)
             {
                 GUILayout.Label(GoalLine(), _textStyle);
+                if (Filler.TotalBanked > 0) GUILayout.Label("Bank: " + Filler.TotalBanked + " gift(s) to claim", _mutedStyle);
                 GUI.DragWindow();
                 return;
             }
 
             if (!ApRuntime.Connected) GUILayout.Label(ApRuntime.Status, _mutedStyle);
 
+            var banked = Filler.TotalBanked;
+            Tabs[3] = banked > 0 ? "Bank (" + banked + ")" : "Bank";
             _tab = GUILayout.Toolbar(_tab, Tabs, _smallButtonStyle);
             switch (_tab)
             {
@@ -427,6 +430,9 @@ namespace Combolands.Archipelago
                     break;
                 case 2:
                     DrawItemsTab();
+                    break;
+                case 3:
+                    DrawBankTab();
                     break;
                 default:
                     DrawSummaryTab();
@@ -468,6 +474,35 @@ namespace Combolands.Archipelago
                 {
                     GUILayout.Label(Paint(RecentItems[i], ItemColor, false), _textStyle);
                 }
+            }
+        }
+
+        /// <summary>The bank (DESIGN 13, row 63): banked gifts and a Claim button for each kind.</summary>
+        static void DrawBankTab()
+        {
+            if (Filler.TotalBanked == 0)
+            {
+                GUILayout.Label("Nothing banked. Gifts from the multiworld wait here until you claim them, in any run.", _mutedStyle);
+                return;
+            }
+
+            GUILayout.Label("Gifts wait here until you claim them. Each lasts for the run you claim it in.", _mutedStyle);
+            var kinds = Filler.AllKinds;
+            for (var i = 0; i < kinds.Count; i++)
+            {
+                var kind = kinds[i];
+                var count = Filler.Banked(kind);
+                if (count == 0) continue;
+
+                var reason = Filler.CannotClaim(kind);
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(Bold(Filler.Title(kind)) + "  x" + count + "\n" + Paint(Filler.Effect(kind), MutedColor, false), _textStyle);
+                GUILayout.FlexibleSpace();
+                GUI.enabled = reason == null;
+                if (GUILayout.Button("Claim", _smallButtonStyle, GUILayout.Width(70f))) Filler.Claim(kind);
+                GUI.enabled = true;
+                GUILayout.EndHorizontal();
+                if (reason != null) GUILayout.Label("      " + reason, _mutedStyle);
             }
         }
 

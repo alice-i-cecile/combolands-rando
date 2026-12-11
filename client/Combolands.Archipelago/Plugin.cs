@@ -166,15 +166,6 @@ namespace Combolands.Archipelago
 
             try
             {
-                Filler.Update();
-            }
-            catch (Exception e)
-            {
-                Log.Once("purse:update", "filler delivery failed: " + e.Message);
-            }
-
-            try
-            {
                 Ui.Update();
             }
             catch (Exception e)

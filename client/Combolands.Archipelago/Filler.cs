@@ -7,11 +7,11 @@ using UnityEngine;
 namespace Combolands.Archipelago
 {
     /// <summary>
-    /// Filler items (DESIGN 13, rows 39 and 62): small gifts handed over in a run.
+    /// Filler items (DESIGN 13, rows 39, 62 and 63): small gifts, banked until the player claims them.
     ///
-    /// Delivery is by count, not by event: the sidecar records how many of each kind have been paid
-    /// out, and any received beyond that are paid when the run can take them. So a gift that arrives at
-    /// the main menu, offline, or with every slot full is paid exactly once, at the next opportunity.
+    /// The bank is a count, not a list of events: the sidecar records how many of each kind have been
+    /// claimed, and anything received beyond that is in the bank. So a gift is never lost or doubled,
+    /// whenever it arrives, and the player chooses the run (and the moment) to spend it.
     ///
     /// The "Progressive" kinds spend their first copy unlocking a mechanic (see Grants.Parse), so only
     /// the copies after it are gifts, and a gift can never arrive before the unlock it needs.
@@ -38,7 +38,6 @@ namespace Combolands.Archipelago
             "Progressive Potions", "Progressive Supplies", CouncilFavour, ExtraWeek
         };
 
-        static float _nextCheck;
 
         internal static bool IsFiller(string item)
         {
@@ -79,51 +78,103 @@ namespace Combolands.Archipelago
             {
                 return (mechanic == "Dismisses" ? "Bans" : mechanic == "BuildingSupplies" ? "Building Supplies" : mechanic) + " unlocked";
             }
-            switch (item)
+            return Title(item) + " banked (" + Effect(item) + "): claim it in the Bank tab";
+        }
+
+        internal static IList<string> AllKinds
+        {
+            get { return Kinds; }
+        }
+
+        /// <summary>Gifts of this kind waiting in the bank.</summary>
+        internal static int Banked(string kind)
+        {
+            return Math.Max(0, Gifts(kind) - Paid(kind));
+        }
+
+        internal static int TotalBanked
+        {
+            get
             {
-                case GoldPurse: return "Gold Purse: +10 gold";
-                case "Progressive Rerolls": return "+3 rerolls";
-                case "Progressive Removes": return "+3 removes";
-                case "Progressive Bans": return "+2 bans";
-                case "Progressive Potions": return "A random potion";
-                case "Progressive Supplies": return "A random building supply";
-                case CouncilFavour: return "Council Favour: a vote for a random councillor";
-                case ExtraWeek: return "Extra Week: one more week this stage";
-                default: return item;
+                var total = 0;
+                for (var i = 0; i < Kinds.Length; i++) total += Banked(Kinds[i]);
+                return total;
             }
         }
 
-        /// <summary>Called from the plugin's Update; cheap, and looks for something to pay once a second.</summary>
-        internal static void Update()
+        /// <summary>One line on what a gift of this kind gives.</summary>
+        internal static string Effect(string kind)
         {
-            if (!ApRuntime.Authoritative || Time.unscaledTime < _nextCheck) return;
-            _nextCheck = Time.unscaledTime + 1f;
-
-            string pending = null;
-            for (var i = 0; i < Kinds.Length && pending == null; i++) if (Gifts(Kinds[i]) > Paid(Kinds[i])) pending = Kinds[i];
-            if (pending == null) return;
-
-            // A run is live once its scene has settled: the score controller exists and has run Start.
-            if (Time.timeSinceLevelLoad < 2f) return;
-            var scorer = GameApi.FindSingleton(Symbols.ScoreController);
-            if (scorer == null || GameApi.FindSingleton(Symbols.MilestoneManager) == null) return;
-
-            // Gold is safe at any moment. Everything else waits until the player is choosing a building,
-            // so nothing lands mid-animation, in the shop or on the end screen.
-            var state = GameApi.Member(GameApi.FindSingleton(Symbols.InteractionController), Symbols.CurrentInteractionState);
-            var calm = state != null && state.GetType().Name == Symbols.SelectingBuilding;
-
-            for (var i = 0; i < Kinds.Length; i++)
+            switch (kind)
             {
-                var kind = Kinds[i];
-                if (Gifts(kind) <= Paid(kind) || (kind != GoldPurse && !calm)) continue;
-
-                // Recorded before the next one is tried, and one at a time, so a failure cannot repeat a gift.
-                if (!Pay(kind, scorer)) continue;
-                ApState.Data.FillerPaid[kind] = Paid(kind) + 1;
-                ApState.Save();
-                Log.Info("paid filler: " + kind + ".");
+                case GoldPurse: return "+10 gold";
+                case "Progressive Rerolls": return "+3 rerolls";
+                case "Progressive Removes": return "+3 removes";
+                case "Progressive Bans": return "+2 bans";
+                case "Progressive Potions": return "a random potion";
+                case "Progressive Supplies": return "a random building supply";
+                case CouncilFavour: return "a vote for a random councillor";
+                case ExtraWeek: return "+1 week this stage";
+                default: return "";
             }
+        }
+
+        internal static string Title(string kind)
+        {
+            switch (kind)
+            {
+                case "Progressive Rerolls": return "Reroll Bundle";
+                case "Progressive Removes": return "Remove Bundle";
+                case "Progressive Bans": return "Ban Bundle";
+                case "Progressive Potions": return "Potion";
+                case "Progressive Supplies": return "Building Supply";
+                default: return kind;
+            }
+        }
+
+        /// <summary>Why a gift cannot be claimed right now, or null if it can.</summary>
+        internal static string CannotClaim(string kind)
+        {
+            if (!ApRuntime.Authoritative) return "not connected";
+            if (Time.timeSinceLevelLoad < 2f || GameApi.FindSingleton(Symbols.ScoreController) == null ||
+                GameApi.FindSingleton(Symbols.MilestoneManager) == null)
+            {
+                return "start a run first";
+            }
+
+            // Gold is safe at any moment. The rest only while the player is choosing a building, so
+            // nothing lands mid-animation, in the shop or on the end screen.
+            if (kind == GoldPurse) return null;
+            var state = GameApi.Member(GameApi.FindSingleton(Symbols.InteractionController), Symbols.CurrentInteractionState);
+            if (state == null || state.GetType().Name != Symbols.SelectingBuilding) return "claim while choosing a building";
+            if ((kind == "Progressive Potions" || kind == "Progressive Supplies") && !HasFreeSlot()) return "no free consumable slot";
+            return null;
+        }
+
+        /// <summary>Spend one banked gift. Recorded only if the game took it.</summary>
+        internal static bool Claim(string kind)
+        {
+            if (Banked(kind) <= 0 || CannotClaim(kind) != null) return false;
+            try
+            {
+                if (!Pay(kind, GameApi.FindSingleton(Symbols.ScoreController))) return false;
+            }
+            catch (Exception e)
+            {
+                Log.Once("bank:" + kind, "could not claim " + kind + ": " + e.Message);
+                return false;
+            }
+            ApState.Data.FillerPaid[kind] = Paid(kind) + 1;
+            ApState.Save();
+            Log.Info("claimed from the bank: " + kind + ".");
+            return true;
+        }
+
+        static bool HasFreeSlot()
+        {
+            var panel = GameApi.FindSingleton(Symbols.ConsumablesPanel);
+            var hasSpace = panel == null ? null : panel.GetType().GetMethod("HasSpace", new[] { typeof(bool) });
+            return hasSpace != null && (bool)hasSpace.Invoke(panel, new object[] { false });
         }
 
         static int Paid(string kind)
