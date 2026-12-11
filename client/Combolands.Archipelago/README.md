@@ -139,7 +139,15 @@ Changes take effect on the next launch.
 | `UnlockGate.cs` | the six unlock predicates + the five suppressed vanilla progression mutators + the rank ladder |
 | `Hooks.cs` | location ids, per-run state, event → check patches |
 | `Achievements.cs` | neuters `AchievementsHandler` |
-| `Ui.cs` | IMGUI window, toasts, goal progress |
+| `Ui.cs` | IMGUI window (collapsible, Summary/Checks/Items tabs), toasts, locked-gain markers |
+| `UiTracker.cs` | the Checks and Items tabs: what remains, grouped |
+| `Profile.cs` | per-slot fresh game profile (`archipelago/<slot>/`), tutorial skipped, runs started at 5 |
+| `RerollLock.cs` | rerolls, removes and shop Refresh locked until found; offers hidden or swapped for gold |
+| `ShopGate.cs` | pack gate (mechanics + progressive blueprint/heirloom tiers), shop size from shop-slot items, empty-bag safety net |
+| `Slots.cs` | heirloom and consumable slots start at 1 and grow with Slot items |
+| `PaintGate.cs` | one Paint unlock: paints stripped from the supply pool while locked |
+| `ExtraChecks.cs` | Endless depth, Temple, collections, gold hoards, Arcane/Rogues, councillor top tiers |
+| `GoldPurse.cs` | the filler item: +10 gold, paid by count in the next live run |
 
 `GameApi.cs` exists so that porting to a game update is one diff against one file: no other file
 names a game symbol by string. The single compile-time game type in the whole plugin is
@@ -185,38 +193,14 @@ has not. **Anything in the "unverified" column is a candidate for the first in-g
 
 ---
 
-## Shop caches: built, but the entry signal is unidentified
+## Shop caches: still never observed
 
-The offer logic, the purchase path and the UI are all written:
-
-- `OnShopPopulated()` rolls a 60% chance to offer one of the 10 `Cache.Shop.NN` ids that are still
-  unchecked. Not bought means not consumed — the id stays unchecked and can be offered again later,
-  which is DESIGN 8's "missable, not guaranteed".
-- `BuyOfferedCache()` spends 25 run gold via `ScoreController.ChangeMoney` and `Emit`s the check.
-- `Ui.DrawShopOffer()` draws a small "Archipelago Cache" window over the shop, and only while
-  `ShopExterior.IsShown` is true.
-- `PressRefreshButton` re-rolls, and the offer clears when the shop closes or a run starts.
-
-**What is missing: nothing calls it.** `OnShopPopulated` has never run, so no cache has ever been
-offered. The shop is populated by some method I have not identified, and blind guessing cost a cycle
-each time. Probed and confirmed *not* to fire:
-
-```
-UI.ShopPanel:        ShowShopPanel, FirstShop, CreateShopSingle, InstantiatePack, Populate
-UI.Shop.ShopExterior: EnterShop
-```
-
-`Patch_ShopSignal` now attaches to a wider set — `ShopManager.PopulateShop`, `Shopping.OnEnter`, plus
-the above — and **calls the offer itself**, so identifying the method is the whole fix rather than a
-prerequisite for one. Next time the shop is opened, the log will contain
-`shop signal fired: <MethodName>` and the cache offer will already be working.
-
-### Also unverified
-
-`ScoreController.ChangeMoney` / `Money` are assumed reachable. The `DebugAddGoldKey` diagnostic
-(default `None`) produced no log line when pressed, and `AddMoney` now logs a reason on failure, so the
-next run will say either "gold +100" or why not. Until gold is proven, the purchase path is untested
-even once the offer appears.
+The offer, purchase path and UI exist (`Hooks.OnShopPopulated`, `BuyOfferedCache`, `Ui.DrawShopOffer`),
+but no cache has ever been offered in a live run. The 2026-12-11 rehearsal found why the shop entry
+signal never fired: `ShopPanel.Populate` crashed on an empty card bag under AP gating, so every postfix
+after it was skipped. That crash is fixed (shop-card floor, `Grants.ShopFloorMechanic`), so the next
+shop visits will show whether the offer now appears. Caches are `EXCLUDED` locations, so they can only
+ever hold filler.
 
 ## Deviations from DESIGN
 
@@ -239,15 +223,11 @@ cannot be written without a decompile, or that a stronger equivalent exists.
    the hook never fires, so no false checks are possible. Verified injection points for that work:
    `UI.ShopPanel.Populate`, `CreateShopSingle`, `InstantiatePack`,
    `GameState.ShopManager.PopulateShop`, `GameState.Packs.PackManager.GetRandomShopPack`, `AddPack`.
-4. **Slot / shop-slot / utility grants are recognised but not enforced.** `Slot.Heirloom`,
-   `Slot.Consumable`, `ShopSlot.*` and `Utility.*` are counted and toasted, and shown in the AP window,
-   but no verified hook exists yet for the base slot counts, `ShopConfig.numIndividuals`/`numPacks` or
-   the base reroll/remove/dismiss counts. They are not silently dropped: they are visible in the
-   window's counter line.
-5. **`Mechanic.Shop` and `Mechanic.Ranks` are always available.** Both are structural: without them
-   the shop and the rank selector do not exist, so withholding one can only softlock a seed. Items
-   granting them are accepted and logged as redundant. This is the "hard floor" that SCOUTING risk 2
-   asks for.
+4. **Slots, shop slots, packs, rerolls, removes, Refresh and Paint are all enforced** (DESIGN 13,
+   rows 21-29, 42-43). The old `Utility.*`, `PackKind.*` and `PotionKind.*` items are gone.
+5. **Always available under AP:** `Shop` and `Ranks` (structural: withholding either can only
+   softlock), `Gold` (the run economy) and `Consumables` (so the one starting consumable slot exists).
+   None of them is an item.
 6. **Failure and abandonment need no hook.** Nothing is sent on a lost run, so there is nothing to
    detect: per-run state is memory-only and is reset at the next `SelectStartingCategories`
    (DESIGN 16.4/16.5).
@@ -262,7 +242,11 @@ cannot be written without a decompile, or that a stronger equivalent exists.
   including the nature/crop tags (Trees, Flowers, Herbs, …). If those are not reachable through the
   guild unlock tracks the world reads, basic recipes stop being placeable. First thing to check in a
   test run.
-- **Shop caches**: 10 of the 83 locations are unreachable until injection exists (Deviation 3).
+- **Shop caches**: still never observed; excluded, filler only.
+- **Collection checks** (`Collection.*`, `Unlock.Arcane`, `Council.Wizard`) are in logic on a rule that
+  the placement data has not yet confirmed (DESIGN 13, row 45); the `piece:` log settles it.
+- **Profiles are keyed by slot name, not seed.** Reusing a slot name for a new seed inherits the old
+  profile; use a fresh slot name per seed.
 - **`RequiredPairs` fallback.** With no `slot_data`, the client assumes "all 21 pairs", which is right
   for the design defaults but wrong for a `pairs_required: 5` seed generated without `slot_data`.
 - **Newtonsoft.Json is shipped in the plugin folder.** Two plugins carrying different

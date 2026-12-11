@@ -3,7 +3,7 @@
 An [Archipelago](https://archipelago.gg) multiworld randomizer for
 **Combolands: Roguelike Citybuilder** (Crux Games).
 
-**Status: design complete, first implementation landed, not yet playtested.**
+**Status: playtested end to end (2026-12-11 rehearsal); first real multiworld 2026-12-12.**
 
 - [`DESIGN.md`](DESIGN.md) — the design. Start here; decisions log in §13, verified game API in §19.
 - [`SCOUTING.md`](SCOUTING.md) — feasibility research: what is moddable, the symbols worth hooking,
@@ -15,9 +15,12 @@ An [Archipelago](https://archipelago.gg) multiworld randomizer for
 
 ## What it is, briefly
 
-An **unlock randomizer**: items are content grants (guilds, ranks, buildings, heirlooms, councillors,
-mechanics, slots), and checks are one-shot events across a campaign of ~30-minute runs. 83 locations,
-83 items, two orthogonal check ladders (faction pairs and difficulty ranks), two compound goals.
+An **unlock randomizer**: items are content grants (guilds, difficulty, buildings, heirlooms,
+councillors, mechanics, slots, packs), and checks are one-shot events across a campaign of ~30-minute
+runs: pairs, difficulty ranks, milestones, quests, factions, a win ladder, Endless depth, the Temple,
+the Bookshelf and Jewellery Box, gold hoards, Arcane/Rogues, and every councillor's top tier.
+120 locations and 120 items (Gold Purse filler pads the pool), two compound goals. Each AP slot plays on
+its own fresh game profile; your real save is never touched.
 
 You pick a goal in your yaml:
 
@@ -25,7 +28,6 @@ You pick a goal in your yaml:
 Combolands:
   goal: pairs          # or rank10
   pairs_required: "10" # 5, 10, 21 — only used when goal is pairs
-  item_bias: balanced  # content, balanced, systemic
 ```
 
 ## Verification status
@@ -34,19 +36,18 @@ What has actually been checked, and what has not:
 
 | Check | Result |
 |---|---|
-| World: 83 locations, 83 items, all invariants | ✅ `tools/validate_world.py` |
-| World: real Archipelago generation | ✅ 18 option combinations in one multiworld, 1494 items |
+| World: all invariants (counts, rules, ids, pools) | ✅ `tools/validate_world.py` |
+| World: real Archipelago 0.6.8 generation | ✅ 6-player multiworlds, both goals, all `pairs_required` |
 | Client: compiles against the real game assemblies | ✅ net472, `-warnaserror`, 0 warnings |
-| Client: loads in game under Proton, all 21 patch groups apply | ✅ live run, 2026-11-28 |
-| Client: connects, receives `slot_data`, gates the guild picker | ✅ 3 of 7 guilds selectable |
-| Client: draft pool non-empty with zero items | ✅ 33 baseline tags, real cards offered |
-| Client: vanilla profile untouched | ✅ `Unlocks.save` byte-identical after a run |
-| Client: a check reaching the server, item grants | ❌ **not yet observed** |
-| Shop cache injection | ❌ **not implemented** (detection only) |
+| Client: loads under Proton, every patch group applies | ✅ 49 groups, 2026-12-11 |
+| Client: milestone checks → server → items | ✅ live, 2026-12-11 |
+| Client: win → faction, pair and rank checks | ✅ live, 2026-12-11 |
+| Client: shop populates under AP gating | ✅ live, after the shop-card floor fix |
+| Client: per-slot fresh profile, real save untouched | ✅ live; `Unlocks.save` hash unchanged |
+| Locks (rerolls/removes/refresh/paint/packs/slots), new checks (Endless, Temple, collections, gold, Arcane/Rogues, councillor tiers), Gold Purse | ⚠️ built and generating; **not yet seen in game** |
+| Shop cache offers | ❌ still never observed (caches are excluded, filler only) |
 
-Setup is in [`docs/RUNNING.md`](docs/RUNNING.md). The client half has now been exercised against the
-real game; what remains unproven is the item/check round trip (needs a full run to a milestone or a
-win) and shop-cache injection.
+The decisions behind all of the above are in `DESIGN.md` §13, rows 17–44.
 
 ## Build
 

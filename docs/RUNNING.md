@@ -91,6 +91,19 @@ The `BepInExPlugins` argument deploys the three output DLLs. Omit it and copy th
 
 ## 4. Set up the Archipelago side
 
+**With an installed Archipelago (0.6.x, the usual case, and what a host needs):** package the world
+and drop it into `custom_worlds/`:
+
+```bash
+cd worlds && zip -r combolands.apworld combolands -x '*__pycache__*'
+cp combolands.apworld /path/to/Archipelago/custom_worlds/
+```
+
+Whoever generates the seed needs this exact `.apworld`; a seed generated with an older copy will not
+match the client. A yaml that still carries the retired `item_bias` option only produces a warning.
+
+**From a source checkout:**
+
 ```bash
 git clone --depth 1 https://github.com/ArchipelagoMW/Archipelago
 cp -r worlds/combolands Archipelago/worlds/
@@ -105,7 +118,6 @@ game: Combolands
 Combolands:
   goal: pairs          # rank10 | pairs
   pairs_required: "10" # 5 | 10 | 21
-  item_bias: balanced  # content | balanced | systemic
 ```
 
 Generate and host:
@@ -169,7 +181,8 @@ content, and the sidecar path. **F9** reconnects.
 
 ### The five-minute smoke test
 
-1. **F8** — status should say `connected as <slot>`.
+1. **F8** collapses or expands the AP window (it no longer hides). Status should say
+   `Connected as <slot>`; the Checks and Items tabs list what remains, grouped.
 2. Start a run. On the guild screen **exactly three guilds should be selectable** (the ones your seed
    sent), not the vanilla seven.
 3. Pick two and continue. **The draft must offer buildings.** If the hand is empty, the seed cannot
@@ -215,7 +228,8 @@ Harmless unless stated otherwise.
 | `no live instance of BuildingPool found yet` | Expected at the main menu. A pool only exists during a run. |
 | `BuildingPool.RefreshPool threw: Object reference not set to an instance of an object` | Seen at run start, before a pool exists. The refresh is skipped and the pool builds normally at the next draft, so grants still apply. |
 | `GuildUnlockConfig for 'Arcane'/'Rogues' has no readable MaxLevel` | Expected: those two guilds have **zero** upgrade levels — they unlock wholesale. |
-| Locked guilds still show vanilla text like "Reach Big City to unlock" | The reason string is vanilla's. Under AP the real reason is "you have not been sent that guild". Cosmetic only. |
+| `track: <Guild> has N level(s) and M heirloom(s)` / `placement: ...` | Diagnostics for tightening the Temple and collection rules. Harmless. |
+| `peak gold held last run: N` | Diagnostics for tuning the gold-hoard checks. Harmless. |
 
 ---
 
@@ -225,11 +239,17 @@ BepInEx is purely additive; nothing in the game install is modified.
 
 1. Delete `winhttp.dll`, `doorstop_config.ini`, `.doorstop_version`, `changelog.txt` and the `BepInEx/`
    folder. `changelog.txt` is BepInEx's, not the game's — the vanilla install has no such file.
-2. Delete `ap_state.json` from
+2. Delete `ap_state.json` (and any `ap_state.<slot>.json`) from
    `%USERPROFILE%\AppData\LocalLow\Crux Games\Combolands\` (or the Proton equivalent) to forget the
    campaign.
-3. `Unlocks.save` and `GameState.save` are never touched by the client, so there is nothing to restore.
-   Steam's "verify integrity of game files" stays green either way.
+3. Delete the `archipelago/` folder next to it. Each AP slot plays on its own fresh game profile in
+   `archipelago/<slot>/` (its own `Unlocks.save` and `GameState.save`); your real profile is never read
+   or written while a slot is configured.
+4. Your own `Unlocks.save` and `GameState.save` are untouched, so there is nothing to restore. Steam's
+   "verify integrity of game files" stays green either way.
+
+> Profiles are keyed by slot name, not by seed: reusing a slot name for a new seed inherits the old
+> seed's wins and stats. Use a fresh slot name per seed, or delete `archipelago/<slot>/`.
 
 Proton path for the save folder:
 
