@@ -25,6 +25,21 @@ namespace Combolands.Archipelago
         internal static readonly Color Blue = Hex(0x2f5a86);
         internal static readonly Color Gold = Hex(0x8a5a00);
 
+        const string PixelFont = "m6x11";
+
+        /// <summary>m6x11 is drawn on a 16px grid: multiples stay crisp, and 16 read too small at 1080p.</summary>
+        internal const int FontSize = 32;
+
+        /// <summary>
+        /// Layout scale to go with it: 1 on the default font, larger on the pixel font. Reads the cached
+        /// result only: the lookup itself runs once, from the first OnGUI, after the game has loaded
+        /// its fonts (a lookup at plugin start would find none and stay small).
+        /// </summary>
+        internal static float Scale
+        {
+            get { return _font != null ? 1.7f : 1f; }
+        }
+
         static Font _font;
         static bool _fontLooked;
 
@@ -81,13 +96,14 @@ namespace Combolands.Archipelago
                 _fontLooked = true;
                 try
                 {
+                    // m6x11plus is the game's own pixel font (seen loaded in the 2026-12-11 rehearsal); the
+                    // first dynamic font found was a DOS font, which is not what the game draws with.
                     var names = new List<string>();
                     foreach (var font in Resources.FindObjectsOfTypeAll<Font>())
                     {
                         if (font == null) continue;
                         names.Add(font.name + (font.dynamic ? " (dynamic)" : ""));
-                        var lower = font.name.ToLowerInvariant();
-                        if (_font == null && font.dynamic && !lower.Contains("arial") && !lower.Contains("legacy")) _font = font;
+                        if (font.name.StartsWith(PixelFont, StringComparison.OrdinalIgnoreCase)) _font = font;
                     }
                     Log.Info("theme: fonts loaded [" + string.Join(", ", names.ToArray()) + "]; using " +
                              (_font != null ? _font.name : "the default") + ".");

@@ -23,7 +23,7 @@ namespace Combolands.Archipelago
         const int MaxToasts = 6;
         const int MaxRecent = 8;
         const float ToastSeconds = 7f;
-        const float ToastHeight = 28f;
+        static float ToastHeight { get { return 28f * Theme.Scale; } }
         const KeyCode ToggleKey = KeyCode.F8;
 
         struct ToastEntry
@@ -52,9 +52,9 @@ namespace Combolands.Archipelago
         // height is reset every frame (see Draw) and the window always hugs what it shows.
         static Rect _window = new Rect(24f, 24f, WindowWidth, 0f);
         static Rect _shopOffer = new Rect(24f, 360f, 300f, 0f);
-        const float WindowWidth = 340f;
-        const float TabWidth = 440f;
-        const float CollapsedWidth = 300f;
+        static float WindowWidth { get { return 340f * Theme.Scale; } }
+        static float TabWidth { get { return 440f * Theme.Scale; } }
+        static float CollapsedWidth { get { return 300f * Theme.Scale; } }
         const int ShopOfferWindowId = 0x0C0B;
         static bool _collapsed;
         static int _tab;
@@ -182,7 +182,7 @@ namespace Combolands.Archipelago
 
             // The game's design language (DESIGN 13, row 64): parchment in wood-brown frames.
             var font = Theme.GameFont;
-            const int TitleBand = 24;
+            var TitleBand = (int)(24 * Theme.Scale);
 
             _toastBackground = Theme.Framed(Theme.Parchment, Theme.Wood, 2);
             _toastStyle = new GUIStyle(GUI.skin.label);
@@ -275,9 +275,11 @@ namespace Combolands.Archipelago
 
             if (font != null)
             {
+                // The pixel font only stays crisp at its native size, so every style uses it.
                 foreach (var style in new[] { _toastStyle, _windowStyle, _textStyle, _headingStyle, _floaterStyle, _groupStyle, _smallButtonStyle, _mutedStyle })
                 {
                     style.font = font;
+                    style.fontSize = Theme.FontSize;
                 }
             }
 
@@ -346,7 +348,7 @@ namespace Combolands.Archipelago
                     origin = new Vector2(mouse.x, Screen.height - mouse.y);
                 }
 
-                Floaters.Add(new Floater { Text = "\u00D7 " + text, Origin = origin, Born = Time.unscaledTime });
+                Floaters.Add(new Floater { Text = text, Origin = origin, Born = Time.unscaledTime });
                 while (Floaters.Count > 12) Floaters.RemoveAt(0);
             }
             catch (Exception e)
@@ -371,7 +373,7 @@ namespace Combolands.Archipelago
                 }
 
                 var alpha = age < 0.6f ? 1f : 1f - (age - 0.6f) / 0.4f;
-                var rect = new Rect(floater.Origin.x - 90f, floater.Origin.y - 20f - age * FloaterRise, 180f, 28f);
+                var rect = new Rect(floater.Origin.x - 90f * Theme.Scale, floater.Origin.y - 20f - age * FloaterRise, 180f * Theme.Scale, ToastHeight);
 
                 GUI.color = new Color(1f, 1f, 1f, alpha);
                 GUI.Box(rect, GUIContent.none, _toastStyle);
@@ -392,7 +394,7 @@ namespace Combolands.Archipelago
                 var alpha = remaining < 1f ? Mathf.Clamp01(remaining) : 1f;
 
                 // A parchment slip, nine-sliced by the style, in the item's colour.
-                var rect = new Rect(24f, y, 560f, ToastHeight - 3f);
+                var rect = new Rect(24f, y, 560f * Theme.Scale, ToastHeight - 3f);
                 GUI.color = new Color(1f, 1f, 1f, alpha);
                 _toastStyle.normal.textColor = toast.Color;
                 GUI.Label(rect, toast.Text, _toastStyle);
@@ -412,7 +414,7 @@ namespace Combolands.Archipelago
                 : Paint("Offline", WarnColor, true) + "  " + Plugin.ServerText;
             GUILayout.Label(status, _textStyle);
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button(_collapsed ? "+" : "\u2013", _smallButtonStyle, GUILayout.Width(30f))) _collapsed = !_collapsed;
+            if (GUILayout.Button(_collapsed ? "+" : "-", _smallButtonStyle, GUILayout.Width(30f * Theme.Scale))) _collapsed = !_collapsed;
             GUILayout.EndHorizontal();
 
             if (!ApRuntime.Authoritative)
@@ -511,7 +513,7 @@ namespace Combolands.Archipelago
                 GUILayout.Label(Bold(Filler.Title(kind)) + "  x" + count + "\n" + Paint(Filler.Effect(kind), MutedColor, false), _textStyle);
                 GUILayout.FlexibleSpace();
                 GUI.enabled = reason == null;
-                if (GUILayout.Button("Claim", _smallButtonStyle, GUILayout.Width(70f))) Filler.Claim(kind);
+                if (GUILayout.Button("Claim", _smallButtonStyle, GUILayout.Width(70f * Theme.Scale))) Filler.Claim(kind);
                 GUI.enabled = true;
                 GUILayout.EndHorizontal();
                 if (reason != null) GUILayout.Label("      " + reason, _mutedStyle);

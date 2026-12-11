@@ -273,10 +273,10 @@ namespace Combolands.Archipelago
             // A GUILayout scroll view only asks for its minimum height, so size it explicitly: tall
             // enough for everything shown, capped at 60% of the screen, scrolling beyond that.
             // Measured in game: a group header is ~21px, a list line ~18px.
-            var height = groups.Count * 21f + 4f;
+            var height = groups.Count * 21f * Theme.Scale + 4f;
             for (var i = 0; i < groups.Count; i++)
             {
-                if (Expanded.Contains(groups[i].Title)) height += Math.Max(1, groups[i].Lines.Count) * 18f;
+                if (Expanded.Contains(groups[i].Title)) height += Math.Max(1, groups[i].Lines.Count) * 18f * Theme.Scale;
             }
             height = Mathf.Min(height, Screen.height * 0.6f);
             // IMGUI finds a scrollbar's thumb by style name in the active skin, so the flat thumb is
