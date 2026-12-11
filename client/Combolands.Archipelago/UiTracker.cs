@@ -128,7 +128,7 @@ namespace Combolands.Archipelago
 
             // Title, name prefix, and (for split groups) the exact members.
             var draft = new[] { "Rerolls", "Removes", "Dismisses", "Skip" };
-            var consumables = new[] { "Potions", "Blueprints", "BuildingSupplies", "Paint" };
+            var consumables = new[] { "Potions", "Blueprints", "BuildingSupplies", "BasicPaints", "AdvancedPaints" };
             var economy = new[] { "ShopRefresh", "GoldPerWeekEarly" };
             var run = new[] { "Council", "Heirlooms", "Endless", "ChooseWhenToEndMilestone" };
             var kinds = new[]

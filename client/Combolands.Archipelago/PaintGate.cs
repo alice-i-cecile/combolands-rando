@@ -7,13 +7,14 @@ using HarmonyLib;
 namespace Combolands.Archipelago
 {
     /// <summary>
-    /// Paint is one unlock (DESIGN 13, row 42). Vanilla has no paint switch: paints are building
-    /// supplies in ConsumablesPool, which rebuilds its sets in RefreshPool before every roll. A postfix
-    /// strips paints from those sets while Paint is locked.
+    /// Paints are two unlocks (DESIGN 13, row 53). Advanced Paints (Rainbow and Ghost) are vanilla
+    /// mechanics, so the mechanic gate covers them. Vanilla has no switch for the rest: they are
+    /// building supplies in ConsumablesPool, which rebuilds its sets in RefreshPool before every roll,
+    /// and a postfix strips them from those sets while Basic Paints is locked.
     ///
     /// GetPaintRoll is the exception: Painter's Stall and the Artist's votes ask for a paint
     /// explicitly and index the result, so an empty roll would crash. Those deliberate paint makers
-    /// see the full set.
+    /// see every basic paint, even before Building Supplies (which vanilla always starts with).
     /// </summary>
     internal static class PaintGate
     {
@@ -21,13 +22,29 @@ namespace Combolands.Archipelago
 
         internal static void Install(Harmony harmony)
         {
-            GameApi.PatchGroup(harmony, typeof(Patch_RefreshPool), "paint: strip paints while locked");
+            GameApi.PatchGroup(harmony, typeof(Patch_RefreshPool), "paint: strip basic paints while locked");
             GameApi.PatchGroup(harmony, typeof(Patch_GetPaintRoll), "paint: explicit paint makers still work");
         }
 
         static bool Locked
         {
-            get { return ApRuntime.Authoritative && !Grants.MechanicGranted("Paint"); }
+            get
+            {
+                return ApRuntime.Authoritative &&
+                       !(Grants.MechanicGranted("BasicPaints") && Grants.MechanicGranted("BuildingSupplies"));
+            }
+        }
+
+        /// <summary>True while an explicit paint maker is rolling; see Patch_GetPaintRoll.</summary>
+        internal static bool MakingPaint
+        {
+            get { return _bypass; }
+        }
+
+        static bool IsBasicPaint(string name)
+        {
+            return name != null && name.StartsWith("Bs", StringComparison.Ordinal) && name.Contains("Paint") &&
+                   name != "BsRainbowPaint" && name != "BsSpectralPaint";
         }
 
         static void Strip(object pool, string field)
@@ -39,7 +56,7 @@ namespace Combolands.Archipelago
             foreach (var tag in (IEnumerable)set)
             {
                 var name = GameApi.NameOf(tag);
-                if (name != null && name.StartsWith("Bs", StringComparison.Ordinal) && name.Contains("Paint")) paints.Add(tag);
+                if (IsBasicPaint(name)) paints.Add(tag);
             }
             var remove = set.GetType().GetMethod("Remove");
             if (remove == null) return;
@@ -57,7 +74,7 @@ namespace Combolands.Archipelago
             [HarmonyPostfix]
             static void Postfix(object __instance)
             {
-                if (_bypass || !Locked) return;
+                if (_bypass || !ApRuntime.Authoritative || Grants.MechanicGranted("BasicPaints")) return;
                 try
                 {
                     Strip(__instance, "_buildingSupplyTags");

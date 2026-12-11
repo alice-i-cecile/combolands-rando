@@ -776,6 +776,7 @@ namespace Combolands.Archipelago
         {
             if (string.IsNullOrEmpty(mechanic)) return false;
             if (Array.IndexOf(AlwaysAvailableMechanics, mechanic) >= 0) return true;
+            if (PaintGate.MakingPaint && string.Equals(mechanic, "BuildingSupplies", StringComparison.Ordinal)) return true;
             if (HasMechanic(mechanic)) return true;
 
             // Shop floor: the shop must always have at least one card type, or it throws on entry.
@@ -791,11 +792,11 @@ namespace Combolands.Archipelago
 
         static bool HasMechanic(string mechanic)
         {
-            // Vanilla's two special paints are one Paint unlock under AP (DESIGN 13, row 42).
+            // Vanilla's two special paints are one Advanced Paints unlock under AP (DESIGN 13, row 53).
             if (string.Equals(mechanic, "RainbowPaint", StringComparison.Ordinal) ||
                 string.Equals(mechanic, "GhostPaint", StringComparison.Ordinal))
             {
-                return HasMechanic("Paint");
+                return HasMechanic("AdvancedPaints");
             }
 
             // Always on under AP: runs start with one consumable slot (DESIGN 13, row 26), and vanilla's

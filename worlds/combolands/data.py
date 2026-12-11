@@ -418,8 +418,9 @@ MECHANIC_ITEMS: tuple[str, ...] = tuple(
     for name in (
         # Every seed ships all of these (DESIGN.md 13, row 23). Absent: Shop (structural, always available), Gold (the run economy, always
         # available) and Consumables (derived from Blueprints/BuildingSupplies/Potions, as in
-        # vanilla). Rerolls, Removes, ShopRefresh and Paint are not game mechanics: the client
-        # enforces them. Paint replaces vanilla's RainbowPaint and GhostPaint (DESIGN.md 13, row 42).
+        # vanilla). Rerolls, Removes, ShopRefresh and BasicPaints are not game mechanics: the client
+        # enforces them. AdvancedPaints is vanilla's RainbowPaint and GhostPaint together
+        # (DESIGN.md 13, row 53).
         "Potions",
         "Blueprints",
         "ChooseWhenToEndMilestone",
@@ -435,7 +436,8 @@ MECHANIC_ITEMS: tuple[str, ...] = tuple(
         # made the shop useless and EarnGold uncompletable (rehearsal, 2026-12-11).
         "GoldPerWeekEarly",
         "Skip",
-        "Paint",
+        "BasicPaints",
+        "AdvancedPaints",
         "ShopRefresh",
     )
 )
