@@ -148,6 +148,13 @@ WIN_COUNT = 16
 WIN_COUNT_LOCATIONS: tuple[str, ...] = tuple(f"Wins.{count}" for count in range(1, WIN_COUNT + 1))
 """The 1st..16th victory in this slot, any pair, any rank (DESIGN.md 13, rows 24 and 37)."""
 
+EARLY_WIN_COUNT = 2
+LATE_LOCATIONS: frozenset[str] = frozenset(
+    WIN_COUNT_LOCATIONS[EARLY_WIN_COUNT:] + ("Gold.Hold.60", "Gold.Hold.100")
+)
+"""Checks logic calls reachable from the start that take real time or luck in practice. An "early"
+item could land on the 16th win, so Council is barred from these (DESIGN.md 13, row 54)."""
+
 ENDLESS_DEPTHS: tuple[int, ...] = (1, 3, 5, 10, 15)
 ENDLESS_DEPTH_LOCATIONS: tuple[str, ...] = tuple(f"Endless.{depth}" for depth in ENDLESS_DEPTHS)
 """Reach Endless I/III/V/X/XV; XV is the game's own second win screen (DESIGN.md 13, row 32)."""
@@ -458,8 +465,18 @@ HEIRLOOM_PACK_ITEM = "Progressive Heirloom Pack"
 HEIRLOOM_PACK_ITEMS: tuple[str, ...] = (HEIRLOOM_PACK_ITEM,) * 2
 """Small, then Big heirloom packs, on top of Mechanic.Heirlooms (DESIGN.md 13, row 43)."""
 
+COUNCILLOR_PACK_ITEM = "Progressive Councillor Pack"
+COUNCILLOR_PACK_ITEMS: tuple[str, ...] = (COUNCILLOR_PACK_ITEM,) * 2
+"""Small, then Big councillor (favour) packs, on top of Mechanic.Council (DESIGN.md 13, row 55).
+The game also wants more than five councillors before a Big one rolls."""
+
 FIXED_ITEMS: tuple[str, ...] = (
-    MECHANIC_ITEMS + SLOT_ITEMS + SHOP_SLOT_ITEMS + BLUEPRINT_PACK_ITEMS + HEIRLOOM_PACK_ITEMS
+    MECHANIC_ITEMS
+    + SLOT_ITEMS
+    + SHOP_SLOT_ITEMS
+    + BLUEPRINT_PACK_ITEMS
+    + HEIRLOOM_PACK_ITEMS
+    + COUNCILLOR_PACK_ITEMS
 )
 """Shipped in every seed regardless of options, besides Rank Ups and guilds."""
 
@@ -537,6 +554,7 @@ def build_item_registry() -> dict[str, int]:
         + SHOP_SLOT_ITEMS
         + BLUEPRINT_PACK_ITEMS
         + HEIRLOOM_PACK_ITEMS
+        + COUNCILLOR_PACK_ITEMS
         + (FILLER_ITEM,)
     )
     return {name: index for index, name in enumerate(dict.fromkeys(names), start=1)}

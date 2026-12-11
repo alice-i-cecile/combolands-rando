@@ -31,6 +31,7 @@ namespace Combolands.Archipelago
         internal const string MechanicPrefix = "Mechanic.";
         internal const string BlueprintPack = "Progressive Blueprint Pack";
         internal const string HeirloomPack = "Progressive Heirloom Pack";
+        internal const string CouncillorPack = "Progressive Councillor Pack";
         internal const string SlotHeirloom = "Slot.Heirloom";
         internal const string SlotConsumable = "Slot.Consumable";
         internal const string ShopSlotIndividual = "ShopSlot.Individual";
@@ -82,6 +83,7 @@ namespace Combolands.Archipelago
         static int _shopPacks;
         static int _blueprintPackTier;
         static int _heirloomPackTier;
+        static int _councillorPackTier;
 
         static bool _tagsResolved;
         static bool _claimedResolved;
@@ -148,6 +150,19 @@ namespace Combolands.Archipelago
             get { return _blueprintPackTier; }
         }
 
+        /// <summary>Councillor (favour) pack sizes unlocked: 1 Small, 2 +Big.</summary>
+        internal static int CouncillorPackTier
+        {
+            get { return _councillorPackTier; }
+        }
+
+        /// <summary>A progressive guild item, as opposed to difficulty and the pack tracks.</summary>
+        internal static bool IsGuildItem(string item)
+        {
+            return item.StartsWith(ProgressivePrefix, StringComparison.Ordinal) &&
+                   item != RankUp && item != BlueprintPack && item != HeirloomPack && item != CouncillorPack;
+        }
+
         /// <summary>Heirloom pack sizes unlocked: 1 Small, 2 +Big.</summary>
         internal static int HeirloomPackTier
         {
@@ -167,6 +182,7 @@ namespace Combolands.Archipelago
             _mechanics.Clear();
             _blueprintPackTier = 0;
             _heirloomPackTier = 0;
+            _councillorPackTier = 0;
             _tierItems.Clear();
             _guildCopies.Clear();
             _heirloomSlots = 0;
@@ -390,6 +406,7 @@ namespace Combolands.Archipelago
             }
             if (string.Equals(item, BlueprintPack, StringComparison.Ordinal)) { _blueprintPackTier++; return; }
             if (string.Equals(item, HeirloomPack, StringComparison.Ordinal)) { _heirloomPackTier++; return; }
+            if (string.Equals(item, CouncillorPack, StringComparison.Ordinal)) { _councillorPackTier++; return; }
             if (string.Equals(item, GoldPurse.Item, StringComparison.Ordinal)) return; // paid by GoldPurse.Update
             if (TryPrefix(item, ProgressivePrefix, out value))
             {
@@ -861,7 +878,11 @@ namespace Combolands.Archipelago
             if (TryPrefix(item, CouncillorPrefix, out value)) return "Councillor: " + value;
             if (TryPrefix(item, MechanicPrefix, out value)) return "Mechanic: " + value;
             if (string.Equals(item, GoldPurse.Item, StringComparison.Ordinal)) return "Gold Purse: +10 gold";
-            if (item.StartsWith(ProgressivePrefix, StringComparison.Ordinal) && item != RankUp && item != BlueprintPack && item != HeirloomPack)
+            if (string.Equals(item, CouncillorPack, StringComparison.Ordinal))
+            {
+                return "Councillor packs: " + (_councillorPackTier >= 2 ? "Big" : "Small") + " unlocked";
+            }
+            if (IsGuildItem(item))
             {
                 var guild = item.Substring(ProgressivePrefix.Length);
                 var steps = StepsFor(guild);

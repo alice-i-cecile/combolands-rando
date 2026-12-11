@@ -1,10 +1,11 @@
-"""The 91 Combolands check locations, all inside the ``Run`` region."""
+"""The Combolands check locations, all inside the ``Run`` region."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
 from BaseClasses import Location, LocationProgressType
+from worlds.generic.Rules import add_item_rule
 
 from . import data
 from .Regions import RUN_REGION
@@ -37,3 +38,5 @@ def create_all_locations(world: CombolandsWorld) -> None:
     for location in run.locations:
         if location.name in _EXCLUDED_LOCATIONS:
             location.progress_type = LocationProgressType.EXCLUDED
+        if location.name in data.LATE_LOCATIONS:
+            add_item_rule(location, lambda item: item.name != data.MECHANIC_COUNCIL)

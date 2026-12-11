@@ -58,6 +58,10 @@ class CombolandsWorld(World):
         self.seeded_councillors = tuple(name for name in data.COUNCILLOR_NAMES if name in councillors)
         self.pool_names = data.item_pool(self.seeded_guilds, self.seeded_councillors)
 
+        # Councillors (the three seeded ones included) do nothing until Council arrives, and 31
+        # checks wait on it, so ask the fill for an early spot (DESIGN.md 13, row 54).
+        self.multiworld.early_items[self.player][data.MECHANIC_COUNCIL] = 1
+
         if self.options.goal.value == Goal.option_pairs:
             pair_count = self.options.pairs_required.value
             self.required_pairs = tuple(self.random.sample(data.PAIR_LOCATIONS, pair_count))

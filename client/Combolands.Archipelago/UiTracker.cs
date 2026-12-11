@@ -143,6 +143,7 @@ namespace Combolands.Archipelago
                 Kind("Shop slots", "ShopSlot.", null),
                 Kind("Blueprint packs", "Progressive Blueprint Pack", null),
                 Kind("Heirloom packs", "Progressive Heirloom Pack", null),
+                Kind("Councillor packs", "Progressive Councillor Pack", null),
                 Kind("Councillors", "Councillor.", null),
                 Kind("Gold Purses", "Gold Purse", null),
             };
@@ -206,8 +207,7 @@ namespace Combolands.Archipelago
             var guilds = new List<string>();
             foreach (var name in pool.Keys)
             {
-                if (!name.StartsWith(Grants.ProgressivePrefix, StringComparison.Ordinal)) continue;
-                if (name == Grants.RankUp || name == Grants.BlueprintPack || name == Grants.HeirloomPack) continue;
+                if (!Grants.IsGuildItem(name)) continue;
                 guilds.Add(name.Substring(Grants.ProgressivePrefix.Length));
             }
             guilds.Sort(StringComparer.Ordinal);

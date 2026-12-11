@@ -11,7 +11,7 @@ namespace Combolands.Archipelago
     /// <b>Packs.</b> Every pack bag (shop, skip-shop, quest reward) is filled through
     /// PackManager.AddPack. A prefix refuses a pack whose contents are locked: its mechanic for every
     /// kind (vanilla only checks this in the shop and skip-shop bags, not quest rewards), plus the
-    /// blueprint pack's rarity tier and the heirloom pack's size from the progressive pack items.
+    /// blueprint pack's rarity tier and the heirloom and councillor packs' size from the progressive pack items.
     ///
     /// <b>Shop size.</b> Each visit shows vanilla's ShopConfig count minus the shop-slot items not yet
     /// found: at least one single card, and packs down to zero. A prefix on ShopPanel.Populate hands
@@ -56,6 +56,13 @@ namespace Combolands.Archipelago
             var mechanic = MechanicFor(contents);
             if (mechanic != null && !Grants.MechanicGranted(mechanic)) return false;
 
+            if (contents == "CouncilVote")
+            {
+                var packType = GameApi.NameOf(config.Field(Symbols.PackType).GetValue());
+                var needed = packType == "SmallFavourPack" ? 1 : packType == "LargeFavourPack" ? 2 : 0;
+                if (needed > Grants.CouncillorPackTier) return false;
+            }
+
             if (contents == "Heirloom")
             {
                 var packType = GameApi.NameOf(config.Field(Symbols.PackType).GetValue());
@@ -82,7 +89,7 @@ namespace Combolands.Archipelago
         {
             return (Grants.MechanicGranted("Blueprints") && Grants.BlueprintPackTier > 0) ||
                    (Grants.MechanicGranted("Heirlooms") && Grants.HeirloomPackTier > 0) ||
-                   Grants.MechanicGranted("Council") ||
+                   (Grants.MechanicGranted("Council") && Grants.CouncillorPackTier > 0) ||
                    Grants.MechanicGranted("Potions") ||
                    Grants.MechanicGranted("BuildingSupplies");
         }
