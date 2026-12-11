@@ -466,7 +466,6 @@ namespace Combolands.Archipelago
                     break;
             }
 
-            GUILayout.Label(ToggleKey + " collapses this window", _mutedStyle);
             GUI.DragWindow();
         }
 
