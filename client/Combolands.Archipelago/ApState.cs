@@ -64,6 +64,9 @@ namespace Combolands.Archipelago
         /// <summary>Gold Purses already paid out; received beyond this are paid in the next live run.</summary>
         public int GoldPursesPaid;
 
+        /// <summary>Seed for the building-tier shuffle (slot_data); 0 means vanilla tiers.</summary>
+        public uint BuildingTierSeed;
+
         /// <summary>What each copy of a major guild's progressive item unlocks, in order (slot_data).</summary>
         public List<string> GuildSteps = new List<string>();
 

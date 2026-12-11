@@ -145,6 +145,7 @@ Changes take effect on the next launch.
 | `RerollLock.cs` | rerolls, removes and shop Refresh locked until found; offers hidden or swapped for gold |
 | `ShopGate.cs` | pack gate (mechanics + progressive blueprint/heirloom tiers), shop size from shop-slot items, empty-bag safety net |
 | `Slots.cs` | heirloom and consumable slots start at 1 and grow with Slot items |
+| `TierShuffle.cs` | the deterministic deal behind `shuffle_building_tiers` |
 | `PaintGate.cs` | one Paint unlock: paints stripped from the supply pool while locked |
 | `ExtraChecks.cs` | Endless depth, Temple, collections, gold hoards, Arcane/Rogues, councillor top tiers |
 | `GoldPurse.cs` | the filler item: +10 gold, paid by count in the next live run |

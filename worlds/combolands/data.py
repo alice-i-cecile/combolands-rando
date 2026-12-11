@@ -300,7 +300,7 @@ A preset need not ship all of them: a mechanic missing from a seed's pool is fre
 start (``free_mechanics``), so ``Rules.make_rule`` drops it from the requirement."""
 
 
-def build_location_rules() -> dict[str, RuleSpec]:
+def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
     """The rule for each location, in ``LOCATION_ORDER`` (DESIGN.md 11.1)."""
     quest_requirements = dict(QUEST_MECHANIC_ITEM)
     rules: dict[str, RuleSpec] = {}
@@ -340,7 +340,9 @@ def build_location_rules() -> dict[str, RuleSpec]:
         rules[location] = RuleSpec(RULE_ITEMS, items=(MECHANIC_ENDLESS,))
 
     # All four wings are on Civic level 5, i.e. Civic building tier 3 (measured 2026-12-11, row 33).
-    rules[TEMPLE_LOCATION] = RuleSpec(RULE_REQUIRES, steps=(("Civic", "T3"),))
+    # Shuffled tiers can put a wing in any of them, so then it takes the whole Civic track.
+    temple_step = "T4" if shuffled_tiers else "T3"
+    rules[TEMPLE_LOCATION] = RuleSpec(RULE_REQUIRES, steps=(("Civic", temple_step),))
 
     # Measured (row 48): the Bookshelf, the Jewellery Box, the Uncommon Tome and nine gems are in
     # Neutral's starting heirlooms, which every run has. The Antiquarian (the heirloom councillor) is

@@ -257,6 +257,12 @@ namespace Combolands.Archipelago
                     Grants.SetSeededGuilds(slotData.SeededGuilds);
                 }
 
+                if (slotData != null)
+                {
+                    ApState.Data.BuildingTierSeed = slotData.BuildingTierSeed;
+                    ApState.Save();
+                }
+
                 if (slotData != null && slotData.GuildSteps != null)
                 {
                     List<string> steps;

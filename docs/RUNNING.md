@@ -118,6 +118,7 @@ game: Combolands
 Combolands:
   goal: pairs          # rank10 | pairs
   pairs_required: "10" # 5 | 10 | 21
+  shuffle_building_tiers: false # true: redeal each faction's buildings among its tiers
 ```
 
 Generate and host:

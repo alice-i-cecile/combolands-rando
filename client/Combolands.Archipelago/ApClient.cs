@@ -37,6 +37,9 @@ namespace Combolands.Archipelago
         /// <summary>Every item this slot can receive, with counts (for the item tracker).</summary>
         [JsonProperty("item_pool")] public Dictionary<string, int> ItemPool { get; set; }
 
+        /// <summary>Seed for the building-tier shuffle; 0 (or absent) means vanilla tiers.</summary>
+        [JsonProperty("building_tier_seed")] public uint BuildingTierSeed { get; set; }
+
         /// <summary>Step order of the progressive guild items: "major" and "neutral".</summary>
         [JsonProperty("guild_steps")] public Dictionary<string, List<string>> GuildSteps { get; set; }
     }

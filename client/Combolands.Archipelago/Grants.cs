@@ -682,6 +682,23 @@ namespace Combolands.Archipelago
             var heirloomIds = new List<int>();
             var bundles = BundleCount(guild, heirlooms);
 
+            if (bundles == 4 && !heirlooms && ApState.Data.BuildingTierSeed != 0)
+            {
+                // shuffle_building_tiers (row 57): the same tier sizes, redealt within the guild.
+                var tiers = new List<List<int>>();
+                for (var tier = 1; tier <= bundles; tier++)
+                {
+                    var tags = new List<int>();
+                    foreach (var position in TierPositions(count, tier))
+                    {
+                        if (GameApi.GetGuildLevelTags(guild, position, buildings, heirloomIds)) tags.AddRange(buildings);
+                    }
+                    tiers.Add(tags);
+                }
+                result.AddRange(TierShuffle.Deal(tiers, ApState.Data.BuildingTierSeed, guild)[bundle - 1]);
+                return;
+            }
+
             if (bundles == 4)
             {
                 // The DESIGN 11.3 split by level, weighted towards later levels; the Temple rule is

@@ -5,7 +5,7 @@ No DeathLink and no ruins: both are out of scope for v1 (DESIGN.md 10, 17).
 
 from dataclasses import dataclass
 
-from Options import Choice, PerGameCommonOptions
+from Options import Choice, PerGameCommonOptions, Toggle
 
 
 class Goal(Choice):
@@ -36,7 +36,17 @@ class PairsRequired(Choice):
     default = option_21
 
 
+class ShuffleBuildingTiers(Toggle):
+    """Shuffle which tier each building unlocks in, within its own faction.
+
+    Every tier keeps its usual number of buildings; a faction's rare late buildings may come early.
+    """
+
+    display_name = "Shuffle Building Tiers"
+
+
 @dataclass
 class CombolandsOptions(PerGameCommonOptions):
     goal: Goal
     pairs_required: PairsRequired
+    shuffle_building_tiers: ShuffleBuildingTiers

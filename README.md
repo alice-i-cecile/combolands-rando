@@ -28,6 +28,7 @@ You pick a goal in your yaml:
 Combolands:
   goal: pairs          # or rank10
   pairs_required: "10" # 5, 10, 21 — only used when goal is pairs
+  shuffle_building_tiers: false # true: redeal each faction's buildings among its tiers
 ```
 
 ## Verification status

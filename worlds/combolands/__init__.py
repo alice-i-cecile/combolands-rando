@@ -44,6 +44,9 @@ class CombolandsWorld(World):
     seeded_councillors: tuple[str, ...]
     """The three councillors unlocked from the start of this seed (bare names)."""
 
+    building_tier_seed: int
+    """Seed for the client's building-tier shuffle; 0 when the option is off."""
+
     pool_names: tuple[str, ...]
     """This seed's item pool by name; rules drop requirements on items it lacks."""
 
@@ -57,6 +60,10 @@ class CombolandsWorld(World):
         councillors = frozenset(self.random.sample(data.COUNCILLOR_NAMES, data.SEEDED_COUNCILLOR_COUNT))
         self.seeded_councillors = tuple(name for name in data.COUNCILLOR_NAMES if name in councillors)
         self.pool_names = data.item_pool(self.seeded_guilds, self.seeded_councillors)
+
+        self.building_tier_seed = (
+            self.random.randint(1, 2**31 - 1) if self.options.shuffle_building_tiers else 0
+        )
 
         # Councillors (the three seeded ones included) do nothing until Council arrives, and 31
         # checks wait on it, so ask the fill for an early spot (DESIGN.md 13, row 54).
@@ -97,6 +104,8 @@ class CombolandsWorld(World):
             "free_mechanics": list(data.free_mechanics(self.pool_names)),
             # What each copy of a progressive guild item unlocks, in order (DESIGN.md 13, row 49).
             "guild_steps": {"major": list(data.GUILD_STEPS), "neutral": list(data.NEUTRAL_STEPS)},
+            # 0 = vanilla tiers; otherwise the seed for the client's redeal (DESIGN.md 13, row 57).
+            "building_tier_seed": self.building_tier_seed,
             # Every item this slot can receive, with counts, for the client's item tracker.
             "item_pool": dict(Counter(self.pool_names)),
         }

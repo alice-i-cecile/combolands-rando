@@ -77,7 +77,7 @@ def make_rule(
 
 
 def set_rules(world: CombolandsWorld) -> None:
-    specs = data.build_location_rules()
+    specs = data.build_location_rules(bool(world.building_tier_seed))
     run = world.multiworld.get_region(RUN_REGION, world.player)
     location_names = {location.name for location in run.locations}
     assert set(specs) == location_names, "every location must get exactly one rule"
