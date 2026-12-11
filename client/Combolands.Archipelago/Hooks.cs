@@ -302,8 +302,26 @@ namespace Combolands.Archipelago
             RunContext.BeginRun();
         }
 
+        /// <summary>
+        /// A win is finishing Capital City and arriving at Metropolis, but the win screen comes before
+        /// the next StartCurrentMilestone, so the milestone hook misses both: Capital City only fired
+        /// if the player went on into Endless, and Metropolis never did (2026-12-11 rehearsal).
+        /// </summary>
+        static void CreditWinMilestones()
+        {
+            Emit(Ids.Milestone("CapitalCity"));
+            Emit(Ids.Milestone("Metropolis"));
+        }
+
+        /// <summary>On connect: credit a win recorded before the two milestones above were tied to it.</summary>
+        internal static void ReconcileWinMilestones()
+        {
+            if (ApState.IsChecked(Ids.Wins(1))) CreditWinMilestones();
+        }
+
         internal static void RecordVictory(string guildA, string guildB, int rank)
         {
+            CreditWinMilestones();
             RecordWinCount();
 
             if (Grants.IsKnownGuild(guildA)) Emit(Ids.Faction(guildA));

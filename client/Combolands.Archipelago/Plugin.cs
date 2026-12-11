@@ -287,6 +287,8 @@ namespace Combolands.Archipelago
                 Grants.Rebuild();
                 GameApi.RefreshDraftPool();
 
+                Hooks.ReconcileWinMilestones();
+
                 // Re-send everything already recorded: the server de-duplicates, so this is both the
                 // "unacknowledged tail" retry and a cheap reconciliation (DESIGN 16.3).
                 var client = Client;

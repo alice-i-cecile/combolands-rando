@@ -42,7 +42,7 @@ What has actually been checked, and what has not:
 | Client: compiles against the real game assemblies | ✅ net472, `-warnaserror`, 0 warnings |
 | Client: loads under Proton, every patch group applies | ✅ 49 groups, 2026-12-11 |
 | Client: milestone checks → server → items | ✅ live, 2026-12-11 |
-| Client: win → faction, pair and rank checks | ✅ live, 2026-12-11 |
+| Client: win → faction, pair, rank and win-count checks | ✅ live, 2026-12-11 |
 | Client: shop populates under AP gating | ✅ live, after the shop-card floor fix |
 | Client: per-slot fresh profile, real save untouched | ✅ live; `Unlocks.save` hash unchanged |
 | Gold Purse payout, `Gold.Hold.30`, one starting heirloom and consumable slot | ✅ live, 2026-12-11 |
