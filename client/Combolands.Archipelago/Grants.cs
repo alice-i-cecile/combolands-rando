@@ -447,6 +447,14 @@ namespace Combolands.Archipelago
                 }
                 Log.Once("track:" + guild, "track: " + guild + " has " + track.Count + " level(s) and " + trackHeirlooms + " heirloom(s).");
 
+                // Where do books, gems and the collection containers come from? Scan every guild's
+                // starting and invisible lists, granted or not (DESIGN 13, row 45).
+                foreach (var list in new[] { Symbols.StartingHeirlooms, Symbols.TagsToUnlockInvisibly })
+                {
+                    GameApi.ReadTagList(track.Config, list, buildingIds, heirloomIds);
+                    LogPieceSource(guild, list, heirloomIds);
+                }
+
                 // Baseline is granted only for guilds the player actually has.
                 if (!GuildGranted(guild)) continue;
 
@@ -537,6 +545,20 @@ namespace Combolands.Archipelago
                 }
                 Log.Once("placement:" + name, "placement: " + name + " is on " + guild + " level " + position + " (" +
                                               (heirlooms ? "Heirlooms." + guild + ".H" : "Buildings." + guild + ".T") + bundle + ").");
+            }
+        }
+
+        static void LogPieceSource(string guild, string list, List<int> tagIds)
+        {
+            var tagType = GameApi.FindType("GameTag");
+            if (tagType == null) return;
+            for (var i = 0; i < tagIds.Count; i++)
+            {
+                var name = Enum.GetName(tagType, tagIds[i]);
+                if (name == null) continue;
+                if (!(name.StartsWith("Book", StringComparison.Ordinal) || name.StartsWith("Gem", StringComparison.Ordinal) ||
+                      name == "JewelleryBox" || name == "LostCrown" || name == "UncommonTome")) continue;
+                Log.Once("source:" + guild + ":" + list + ":" + name, "source: " + name + " is in " + guild + "." + list + ".");
             }
         }
 
