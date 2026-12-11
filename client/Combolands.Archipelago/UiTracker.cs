@@ -36,6 +36,7 @@ namespace Combolands.Archipelago
             new[] { "Temple.", "Temple" },
             new[] { "Collection.", "Collections" },
             new[] { "Gold.", "Gold hoard" },
+            new[] { "Hold.", "Stockpiles" },
             new[] { "Unlock.", "Arcane and Rogues" },
             new[] { "Council.", "Councillor top tiers" },
             new[] { "Clear.", "Full clears" },
@@ -82,6 +83,12 @@ namespace Combolands.Archipelago
                 case "Endless.": return rest == "Reach" ? "Reach Endless" : "Reach Endless " + Roman(rest);
                 case "Temple.": return "Build all four Temple wings";
                 case "Collection.": return rest == "Bookshelf" ? "Fill the Bookshelf" : "Fill the Jewellery Box";
+                case "Hold.":
+                {
+                    var parts = rest.Split('.');
+                    var resource = parts[0] == "Dismisses" ? "bans" : parts[0].ToLowerInvariant();
+                    return "Hold " + (parts.Length > 1 ? parts[1] : "?") + " " + resource + " at once";
+                }
                 case "Gold.": return "Hold " + rest.Replace("Hold.", "") + " gold at once";
                 case "Council.": return "Max out the " + rest;
                 case "Unlock.": return rest == "Arcane" ? "Summon the Arcane (first Wizard vote)" : "Summon the Rogues (first Spymaster vote)";

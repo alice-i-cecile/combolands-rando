@@ -110,6 +110,7 @@ namespace Combolands.Archipelago
         internal const string RunsStarted = "RunsStarted";                                // OverallStatsTracker, int, private set
         internal const string ChangeRerolls = "ChangeRerolls";                            // ScoreController (int, GamePiece, bool)
         internal const string ChangeRemoves = "ChangeRemoves";                            // ScoreController (int, GamePiece, bool)
+        internal const string ChangeDismisses = "ChangeDismisses";                        // ScoreController (int)
         internal const string QuestReward = "QuestReward";                                // Quests
         internal const string RewardType = "RewardType";                                  // QuestReward field, CouncilQuestRewardType
         internal const string RewardAmount = "RewardAmount";                              // QuestReward field, int

@@ -162,6 +162,14 @@ GOLD_LOCATIONS: tuple[str, ...] = tuple(f"Gold.Hold.{amount}" for amount in GOLD
 GOLD_EXCLUDED_LOCATIONS: tuple[str, ...] = ("Gold.Hold.200", "Gold.Hold.500")
 """Hold that much gold at once (row 35). The top two are excluded until real numbers are seen."""
 
+HOLD_THRESHOLDS: tuple[int, ...] = (10, 20, 100)
+HOLD_RESOURCES: tuple[str, ...] = ("Rerolls", "Removes", "Dismisses")
+HOLD_LOCATIONS: tuple[str, ...] = tuple(
+    f"Hold.{resource}.{amount}" for resource in HOLD_RESOURCES for amount in HOLD_THRESHOLDS
+)
+HOLD_EXCLUDED_LOCATIONS: tuple[str, ...] = tuple(f"Hold.{resource}.100" for resource in HOLD_RESOURCES)
+"""Hold that many rerolls / removes / dismisses (bans) at once (row 51). 100 is filler-only."""
+
 UNLOCK_LOCATIONS: tuple[str, ...] = ("Unlock.Arcane", "Unlock.Rogues")
 
 COUNCIL_TIER_PREFIX = "Council."
@@ -196,6 +204,7 @@ LOCATION_ORDER: tuple[str, ...] = (
         "Admiral", "Antiquarian", "Artist", "Druid", "Farmer", "Fool", "Inventor", "Merchant",
         "Politician", "Ranger", "Sensei", "Spymaster", "Tycoon", "Wizard", "Witch",
     ))
+    + HOLD_LOCATIONS
 )
 """Every location in canonical order.  Append-only: location ids are positional."""
 
@@ -351,6 +360,10 @@ def build_location_rules() -> dict[str, RuleSpec]:
         rules[f"{COUNCIL_TIER_PREFIX}{name}"] = earned.get(name) or RuleSpec(
             RULE_ITEMS, items=(MECHANIC_COUNCIL, councillor_item_name(name))
         )
+
+    for resource in HOLD_RESOURCES:
+        for amount in HOLD_THRESHOLDS:
+            rules[f"Hold.{resource}.{amount}"] = RuleSpec(RULE_ITEMS, items=(f"Mechanic.{resource}",))
     return rules
 
 

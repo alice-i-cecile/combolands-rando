@@ -14,6 +14,8 @@ namespace Combolands.Archipelago
     {
         static readonly int[] EndlessDepths = { 1, 3, 5, 10, 15 };
         static readonly int[] GoldThresholds = { 30, 60, 100, 200, 500 };
+        static readonly int[] HoldThresholds = { 10, 20, 100 };
+        static readonly string[] HoldResources = { "Rerolls", "Removes", "Dismisses" };
 
         const string TempleLocation = "Temple.Complete";
         const string TempleLastWing = "TempleSouthWing";
@@ -28,6 +30,7 @@ namespace Combolands.Archipelago
             GameApi.PatchGroup(harmony, typeof(Patch_Bookshelf), "bookshelf -> collection check");
             GameApi.PatchGroup(harmony, typeof(Patch_JewelleryBox), "jewellery box -> collection check");
             GameApi.PatchGroup(harmony, typeof(Patch_ChangeMoney), "gold held -> gold checks");
+            GameApi.PatchGroup(harmony, typeof(Patch_HoldResources), "rerolls/removes/dismisses held -> stockpile checks");
             GameApi.PatchGroup(harmony, typeof(Patch_AddVote), "first Wizard/Spymaster vote -> unlock checks");
         }
 
@@ -176,6 +179,42 @@ namespace Combolands.Archipelago
                 catch (Exception e)
                 {
                     Log.Once("gold:hook", "gold hook failed: " + e.Message);
+                }
+            }
+        }
+
+        /// <summary>Hold.&lt;Resource&gt;.&lt;N&gt; (row 51): checked whenever any of the three counts changes.</summary>
+        [HarmonyPatch]
+        static class Patch_HoldResources
+        {
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                var found = new List<MethodBase>();
+                foreach (var name in new[] { Symbols.ChangeRerolls, Symbols.ChangeRemoves, Symbols.ChangeDismisses })
+                {
+                    found.AddRange(GameApi.Require(Symbols.ScoreController, name));
+                }
+                return found;
+            }
+
+            [HarmonyPostfix]
+            static void Postfix(object __instance)
+            {
+                try
+                {
+                    for (var r = 0; r < HoldResources.Length; r++)
+                    {
+                        int held;
+                        if (!GameApi.TryInt(GameApi.Member(__instance, HoldResources[r]), out held)) continue;
+                        for (var t = 0; t < HoldThresholds.Length; t++)
+                        {
+                            if (held >= HoldThresholds[t]) Hooks.Emit("Hold." + HoldResources[r] + "." + HoldThresholds[t]);
+                        }
+                    }
+                }
+                catch (Exception e)
+                {
+                    Log.Once("hold:hook", "stockpile hook failed: " + e.Message);
                 }
             }
         }
