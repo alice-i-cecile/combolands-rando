@@ -414,8 +414,9 @@ namespace Combolands.Archipelago
         {
             // Collapse toggle in the title bar's right end, like a window control (F8 does the same).
             var band = (int)(24 * Theme.Scale);
+            // Fits inside the title bar, drop shadow included.
             var size = band - 6f;
-            if (GameButton(new Rect(_window.width - size - 6f, 3f, size, size), _collapsed ? "+" : "-", false)) _collapsed = !_collapsed;
+            if (GameButton(new Rect(_window.width - size - 8f, 2f, size, size), _collapsed ? "+" : "-", false)) _collapsed = !_collapsed;
 
             var status = ApRuntime.Connected
                 ? Paint("Connected", GoodColor, true) + " as " + Bold(Plugin.SlotText)
@@ -545,6 +546,11 @@ namespace Combolands.Archipelago
         static bool GameButton(Rect rect, string text, bool on)
         {
             var clicked = GUI.Toggle(rect, on, GUIContent.none, _smallButtonStyle) != on;
+            // Small buttons (the collapse toggle) are too short for the text padding: centre on the face.
+            var small = rect.height < 40f;
+            _buttonTextStyle.padding = small
+                ? new RectOffset(0, 0, 0, (Theme.ShadowArt + 1) * Theme.Unit)
+                : _smallButtonStyle.padding;
             var face = new Rect(rect.x, rect.y, rect.width, rect.height);
             var shadow = new Rect(face.x + Theme.Unit, face.y + Theme.Unit, face.width, face.height);
             var colour = GUI.enabled ? Color.white : new Color(1f, 1f, 1f, 0.45f);
