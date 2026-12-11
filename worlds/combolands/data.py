@@ -508,6 +508,11 @@ COUNCILLOR_PACK_ITEMS: tuple[str, ...] = (COUNCILLOR_PACK_ITEM,) * 2
 """Small, then Big councillor (favour) packs, on top of Mechanic.Council (DESIGN.md 13, row 55).
 The game also wants more than five councillors before a Big one rolls."""
 
+REWIND_ITEM = "Progressive Rewind"
+REWIND_ITEMS: tuple[str, ...] = (REWIND_ITEM,) * 2
+"""Runs start with 1 rewind (vanilla 3); each of these adds one, so finding both restores vanilla
+(DESIGN.md 13, row 65). A rewind is the extra week the game grants when a stage runs out short."""
+
 FIXED_ITEMS: tuple[str, ...] = (
     MECHANIC_ITEMS
     + SLOT_ITEMS
@@ -515,6 +520,7 @@ FIXED_ITEMS: tuple[str, ...] = (
     + BLUEPRINT_PACK_ITEMS
     + HEIRLOOM_PACK_ITEMS
     + COUNCILLOR_PACK_ITEMS
+    + REWIND_ITEMS
 )
 """Shipped in every seed regardless of options, besides Rank Ups and guilds."""
 
@@ -616,6 +622,7 @@ def build_item_registry() -> dict[str, int]:
         + BLUEPRINT_PACK_ITEMS
         + HEIRLOOM_PACK_ITEMS
         + COUNCILLOR_PACK_ITEMS
+        + REWIND_ITEMS
         + tuple(FILLER_WEIGHTS)
     )
     return {name: index for index, name in enumerate(dict.fromkeys(names), start=1)}

@@ -25,6 +25,7 @@ namespace Combolands.Archipelago
         {
             GameApi.PatchGroup(harmony, typeof(Patch_HeirloomsStart), "slots: heirloom starting count");
             GameApi.PatchGroup(harmony, typeof(Patch_ConsumablesStart), "slots: consumable starting count");
+            GameApi.PatchGroup(harmony, typeof(Patch_StartingRewinds), "rewinds: starting count");
         }
 
         static void SetStartingCount(object panel, int count)
@@ -41,13 +42,69 @@ namespace Combolands.Archipelago
             }
         }
 
+        const string RewindItem = "Progressive Rewind";
+        const int VanillaRewinds = 3;
+        const int RewindItemsShipped = 2;
+
+        /// <summary>Rewinds a new run starts with: 1, plus one per Progressive Rewind (DESIGN 13, row 65).</summary>
+        static int StartingRewinds()
+        {
+            var found = 0;
+            var received = ApState.Data.Received;
+            for (var i = 0; i < received.Count; i++) if (received[i] == RewindItem) found++;
+            return VanillaRewinds - RewindItemsShipped + Math.Min(found, RewindItemsShipped);
+        }
+
+        /// <summary>
+        /// A new run gets vanilla's 3 rewinds in GameController.Start (a continued run keeps its saved
+        /// count, and is left alone). The postfix trims them to the AP count.
+        /// </summary>
+        [HarmonyPatch]
+        static class Patch_StartingRewinds
+        {
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                return GameApi.Require(Symbols.GameController, Symbols.UnityStart);
+            }
+
+            [HarmonyPostfix]
+            static void Postfix()
+            {
+                if (!ApRuntime.Authoritative) return;
+                try
+                {
+                    var orchestrator = GameApi.FindSingleton(Symbols.SceneOrchestrator);
+                    if (GameApi.Member(orchestrator, Symbols.SavedGame) != null) return; // a continued run
+                    var scorer = GameApi.FindSingleton(Symbols.ScoreController);
+                    int rewinds;
+                    if (!GameApi.TryInt(GameApi.Member(scorer, Symbols.Rewinds), out rewinds)) return;
+                    var change = StartingRewinds() - rewinds;
+                    if (change != 0) GameApi.InvokeByName(scorer, Symbols.ChangeRewinds, change);
+                    Log.Info("run starts with " + StartingRewinds() + " rewind(s).");
+                }
+                catch (Exception e)
+                {
+                    Log.Once("rewinds:start", "could not set the starting rewinds: " + e.Message);
+                }
+            }
+        }
+
         /// <summary>Apply a Slot item that arrived during a run: add the slot now, not next run.</summary>
         internal static void OnSlotItem(string item)
         {
             if (!ApRuntime.Authoritative) return;
             try
             {
-                if (string.Equals(item, Grants.SlotHeirloom, StringComparison.Ordinal))
+                if (string.Equals(item, RewindItem, StringComparison.Ordinal))
+                {
+                    // Mid-run: the extra rewind applies to this run too.
+                    var scorer = GameApi.FindSingleton(Symbols.ScoreController);
+                    if (scorer != null && GameApi.FindSingleton(Symbols.MilestoneManager) != null)
+                    {
+                        GameApi.InvokeByName(scorer, Symbols.ChangeRewinds, 1);
+                    }
+                }
+                else if (string.Equals(item, Grants.SlotHeirloom, StringComparison.Ordinal))
                 {
                     var panel = GameApi.FindSingleton(Symbols.HeirloomsPanel);
                     if (panel != null) GameApi.InvokeByName(panel, Symbols.AddHeirloomSlot);

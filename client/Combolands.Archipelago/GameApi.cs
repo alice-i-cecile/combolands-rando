@@ -153,6 +153,10 @@ namespace Combolands.Archipelago
         internal const string RemovesButton = "_removesButton";                           // ConsumablesPanel field
         internal const string DismissesButton = "_dismissesButton";                       // ConsumablesPanel field
         internal const string ConsumablesDivider = "_divider";                            // ConsumablesPanel field, GameObject
+        internal const string ChangeRewinds = "ChangeRewinds";                            // ScoreController (int)
+        internal const string Rewinds = "Rewinds";                                        // ScoreController, int
+        internal const string SceneOrchestrator = "SceneOrchestrator";                    // Shared
+        internal const string SavedGame = "SavedGame";                                    // SceneOrchestrator, null for a new run
         internal const string InteractionController = "InteractionController";            // Interaction
         internal const string CurrentInteractionState = "CurrentInteractionState";        // InteractionController
         internal const string SelectingBuilding = "SelectingBuilding";                    // the idle "pick a building" state

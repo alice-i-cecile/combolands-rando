@@ -147,6 +147,7 @@ namespace Combolands.Archipelago
                 Kind("Blueprint packs", "Progressive Blueprint Pack", null),
                 Kind("Heirloom packs", "Progressive Heirloom Pack", null),
                 Kind("Councillor packs", "Progressive Councillor Pack", null),
+                Kind("Rewinds", "Progressive Rewind", null),
                 Kind("Councillors", "Councillor.", null),
                 Kind("Gifts", "", gifts),
             };

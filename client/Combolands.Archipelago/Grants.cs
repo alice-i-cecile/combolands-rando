@@ -161,6 +161,7 @@ namespace Combolands.Archipelago
         {
             return item.StartsWith(ProgressivePrefix, StringComparison.Ordinal) &&
                    item != RankUp && item != BlueprintPack && item != HeirloomPack && item != CouncillorPack &&
+                   item != "Progressive Rewind" &&
                    !Filler.IsFiller(item);
         }
 
@@ -408,6 +409,7 @@ namespace Combolands.Archipelago
             if (string.Equals(item, BlueprintPack, StringComparison.Ordinal)) { _blueprintPackTier++; return; }
             if (string.Equals(item, HeirloomPack, StringComparison.Ordinal)) { _heirloomPackTier++; return; }
             if (string.Equals(item, CouncillorPack, StringComparison.Ordinal)) { _councillorPackTier++; return; }
+            if (item == "Progressive Rewind") return; // counted by Slots
             if (Filler.IsFiller(item))
             {
                 // The first copy of a progressive one is the unlock; the rest are paid by Filler.Update.
@@ -902,6 +904,7 @@ namespace Combolands.Archipelago
             if (TryPrefix(item, CouncillorPrefix, out value)) return "Councillor: " + value;
             if (TryPrefix(item, MechanicPrefix, out value)) return "Mechanic: " + value;
             if (Filler.IsFiller(item)) return Filler.Describe(item);
+            if (item == "Progressive Rewind") return "Progressive Rewind: one more rewind in every run";
             if (string.Equals(item, CouncillorPack, StringComparison.Ordinal))
             {
                 return "Councillor packs: " + (_councillorPackTier >= 2 ? "Big" : "Small") + " unlocked";
