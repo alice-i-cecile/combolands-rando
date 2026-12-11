@@ -14,7 +14,7 @@ namespace Combolands.Archipelago
     {
         static readonly int[] EndlessDepths = { 1, 3, 5, 10, 15 };
         static readonly int[] GoldThresholds = { 30, 60, 100, 200, 500 };
-        static readonly int[] ScoreThresholds = { 250, 1000, 2000, 3500, 5000 };
+        static readonly int[] ScoreThresholds = { 500, 1000, 2000, 3500, 5000 };
         static readonly int[] HoldThresholds = { 10, 20, 100 };
         static readonly string[] HoldResources = { "Rerolls", "Removes", "Dismisses" };
 

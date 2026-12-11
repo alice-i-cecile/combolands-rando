@@ -177,7 +177,7 @@ GOLD_LOCATIONS: tuple[str, ...] = tuple(f"Gold.Hold.{amount}" for amount in GOLD
 GOLD_EXCLUDED_LOCATIONS: tuple[str, ...] = ("Gold.Hold.200", "Gold.Hold.500")
 """Hold that much gold at once (row 35). The top two are excluded until real numbers are seen."""
 
-SCORE_RANK_ITEMS: tuple[tuple[int, int], ...] = ((250, 0), (1000, 0), (2000, 2), (3500, 7), (5000, 9))
+SCORE_RANK_ITEMS: tuple[tuple[int, int], ...] = ((500, 0), (1000, 0), (2000, 2), (3500, 7), (5000, 9))
 """End-screen SCORE total -> difficulty items logic expects (DESIGN.md 13, row 61). The total is
 every finished stage's points plus leftovers (at most 1000), times 1 + rank/10. A bare win is 1125
 before the rank bonus; a good rank 1 win measured 2164; a flawless Regent win is about 5800."""
