@@ -427,6 +427,7 @@ namespace Combolands.Archipelago
 
             var buildingIds = new List<int>();
             var heirloomIds = new List<int>();
+            var bundleIds = new List<int>();
 
             for (var i = 0; i < _tierItems.Count; i++)
             {
@@ -454,13 +455,8 @@ namespace Combolands.Archipelago
                 var target = heirlooms ? _heirloomTags : _buildingTags;
                 var before = target.Count;
 
-                foreach (var position in BundlePositions(track.Count, guild, heirlooms, tier))
-                {
-                    if (!GameApi.GetGuildLevelTags(guild, position, buildingIds, heirloomIds)) continue;
-
-                    var source = heirlooms ? heirloomIds : buildingIds;
-                    for (var j = 0; j < source.Count; j++) target.Add(source[j]);
-                }
+                BundleTags(guild, track.Count, heirlooms, tier, bundleIds);
+                for (var j = 0; j < bundleIds.Count; j++) target.Add(bundleIds[j]);
 
                 if (target.Count == before)
                 {
@@ -509,6 +505,7 @@ namespace Combolands.Archipelago
                     LogPlacements(guild, track.Count, position, buildingIds, false);
                     LogPlacements(guild, track.Count, position, heirloomIds, true);
                 }
+                LogBundleSizes(guild, track.Count);
                 Log.Once("track:" + guild, "track: " + guild + " has " + track.Count + " level(s) and " + trackHeirlooms + " heirloom(s).");
 
                 // Heirlooms in a guild's starting and invisible lists (each guild's book, for one) are
@@ -610,12 +607,11 @@ namespace Combolands.Archipelago
                 if (!interesting) continue;
 
                 var bundle = 0;
+                var members = new List<int>();
                 for (var b = 1; b <= BundleCount(guild, heirlooms) && bundle == 0; b++)
                 {
-                    foreach (var p in BundlePositions(count, guild, heirlooms, b))
-                    {
-                        if (p == position) { bundle = b; break; }
-                    }
+                    BundleTags(guild, count, heirlooms, b, members);
+                    if (members.Contains(tagIds[i])) bundle = b;
                 }
                 Log.Once("placement:" + name, "placement: " + name + " is on " + guild + " level " + position + " (" +
                                               (heirlooms ? "Heirlooms." + guild + ".H" : "Buildings." + guild + ".T") + bundle + ").");
@@ -643,21 +639,56 @@ namespace Combolands.Archipelago
             return string.Equals(guild, "Neutral", StringComparison.Ordinal) ? 6 : 4;
         }
 
-        /// <summary>Track positions a bundle covers, for any bundle count.</summary>
-        static IEnumerable<int> BundlePositions(int count, string guild, bool heirlooms, int bundle)
+        /// <summary>The tags one bundle (a guild step) unlocks.</summary>
+        static void BundleTags(string guild, int count, bool heirlooms, int bundle, List<int> result)
         {
+            result.Clear();
+            var buildings = new List<int>();
+            var heirloomIds = new List<int>();
             var bundles = BundleCount(guild, heirlooms);
+
             if (bundles == 4)
             {
-                // The DESIGN 11.3 split, weighted towards later levels.
-                foreach (var position in TierPositions(count, bundle)) yield return position;
-                yield break;
+                // The DESIGN 11.3 split by level, weighted towards later levels; the Temple rule is
+                // measured against it (row 33).
+                foreach (var position in TierPositions(count, bundle))
+                {
+                    if (!GameApi.GetGuildLevelTags(guild, position, buildings, heirloomIds)) continue;
+                    var source = heirlooms ? heirloomIds : buildings;
+                    for (var i = 0; i < source.Count; i++) if (!result.Contains(source[i])) result.Add(source[i]);
+                }
+                return;
             }
 
-            // Even split otherwise: heirloom halves, Neutral's six.
-            var start = (int)Math.Round(count * (bundle - 1) / (double)bundles, MidpointRounding.AwayFromZero);
-            var end = (int)Math.Round(count * bundle / (double)bundles, MidpointRounding.AwayFromZero);
-            for (var position = start; position < end && position < count; position++) yield return position;
+            // Otherwise split the content itself, in level order: Neutral has few buildings and 137
+            // heirlooms, so splitting its levels left whole tiers empty (row 50).
+            var all = new List<int>();
+            for (var position = 0; position < count; position++)
+            {
+                if (!GameApi.GetGuildLevelTags(guild, position, buildings, heirloomIds)) continue;
+                var source = heirlooms ? heirloomIds : buildings;
+                for (var i = 0; i < source.Count; i++) if (!all.Contains(source[i])) all.Add(source[i]);
+            }
+            var start = (int)Math.Round(all.Count * (bundle - 1) / (double)bundles, MidpointRounding.AwayFromZero);
+            var end = (int)Math.Round(all.Count * bundle / (double)bundles, MidpointRounding.AwayFromZero);
+            for (var i = start; i < end; i++) result.Add(all[i]);
+        }
+
+        /// <summary>Log how many tags each step of a guild unlocks, so an empty step shows up at once.</summary>
+        static void LogBundleSizes(string guild, int count)
+        {
+            var sizes = new List<int>();
+            foreach (var heirlooms in new[] { false, true })
+            {
+                var parts = new List<string>();
+                for (var b = 1; b <= BundleCount(guild, heirlooms); b++)
+                {
+                    BundleTags(guild, count, heirlooms, b, sizes);
+                    parts.Add((heirlooms ? "H" : "T") + b + "=" + sizes.Count);
+                }
+                Log.Once("bundles:" + guild + ":" + heirlooms, "bundles: " + guild + (heirlooms ? " heirlooms " : " buildings ") +
+                                                               string.Join(" ", parts.ToArray()) + ".");
+            }
         }
 
         static bool TryParseTier(string item, string prefix, out string guild, out int tier)
