@@ -14,6 +14,7 @@ namespace Combolands.Archipelago
     {
         static readonly int[] EndlessDepths = { 1, 3, 5, 10, 15 };
         static readonly int[] GoldThresholds = { 30, 60, 100, 200, 500 };
+        static readonly int[] ScoreThresholds = { 250, 1000, 2000, 3500, 5000 };
         static readonly int[] HoldThresholds = { 10, 20, 100 };
         static readonly string[] HoldResources = { "Rerolls", "Removes", "Dismisses" };
 
@@ -31,6 +32,7 @@ namespace Combolands.Archipelago
             GameApi.PatchGroup(harmony, typeof(Patch_JewelleryBox), "jewellery box -> collection check");
             GameApi.PatchGroup(harmony, typeof(Patch_ChangeMoney), "gold held -> gold checks");
             GameApi.PatchGroup(harmony, typeof(Patch_HoldResources), "rerolls/removes/dismisses held -> stockpile checks");
+            GameApi.PatchGroup(harmony, typeof(Patch_RunScore), "end-of-run score -> score checks");
             GameApi.PatchGroup(harmony, typeof(Patch_AddVote), "first Wizard/Spymaster vote -> unlock checks");
         }
 
@@ -179,6 +181,39 @@ namespace Combolands.Archipelago
                 catch (Exception e)
                 {
                     Log.Once("gold:hook", "gold hook failed: " + e.Message);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Score.&lt;N&gt; (row 61). The end screen hands its SCORE total, win or lose, to AddXp once per
+        /// guild and nothing else calls it. UnlockGate suppresses AddXp with a prefix; a postfix still
+        /// runs, and the argument is the total exactly as shown.
+        /// </summary>
+        [HarmonyPatch]
+        static class Patch_RunScore
+        {
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                return GameApi.Require(Symbols.UnlockStateController, Symbols.AddXp);
+            }
+
+            [HarmonyPostfix]
+            static void Postfix(object[] __args)
+            {
+                try
+                {
+                    int score;
+                    if (__args == null || __args.Length < 2 || !GameApi.TryInt(__args[1], out score)) return;
+                    Log.Info("end-of-run score: " + score + ".");
+                    for (var i = 0; i < ScoreThresholds.Length; i++)
+                    {
+                        if (score >= ScoreThresholds[i]) Hooks.Emit("Score." + ScoreThresholds[i]);
+                    }
+                }
+                catch (Exception e)
+                {
+                    Log.Once("score:hook", "score hook failed: " + e.Message);
                 }
             }
         }

@@ -177,6 +177,14 @@ GOLD_LOCATIONS: tuple[str, ...] = tuple(f"Gold.Hold.{amount}" for amount in GOLD
 GOLD_EXCLUDED_LOCATIONS: tuple[str, ...] = ("Gold.Hold.200", "Gold.Hold.500")
 """Hold that much gold at once (row 35). The top two are excluded until real numbers are seen."""
 
+SCORE_RANK_ITEMS: tuple[tuple[int, int], ...] = ((250, 0), (1000, 0), (2000, 2), (3500, 7), (5000, 9))
+"""End-screen SCORE total -> difficulty items logic expects (DESIGN.md 13, row 61). The total is
+every finished stage's points plus leftovers (at most 1000), times 1 + rank/10. A bare win is 1125
+before the rank bonus; a good rank 1 win measured 2164; a flawless Regent win is about 5800."""
+SCORE_LOCATIONS: tuple[str, ...] = tuple(f"Score.{score}" for score, _ in SCORE_RANK_ITEMS)
+SCORE_EXCLUDED_LOCATIONS: tuple[str, ...] = ("Score.5000",)
+"""Needs a very good run at the top rank, so it is filler-only, like the top gold hoards."""
+
 HOLD_THRESHOLDS: tuple[int, ...] = (10, 20, 100)
 HOLD_RESOURCES: tuple[str, ...] = ("Rerolls", "Removes", "Dismisses")
 HOLD_LOCATIONS: tuple[str, ...] = tuple(
@@ -218,6 +226,7 @@ LOCATION_ORDER: tuple[str, ...] = (
         "Politician", "Ranger", "Sensei", "Spymaster", "Tycoon", "Wizard", "Witch",
     ))
     + HOLD_LOCATIONS
+    + SCORE_LOCATIONS
 )
 """Every location in canonical order.  Append-only: location ids are positional."""
 
@@ -380,6 +389,9 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
     for resource in HOLD_RESOURCES:
         for amount in HOLD_THRESHOLDS:
             rules[f"Hold.{resource}.{amount}"] = RuleSpec(RULE_ITEMS, items=(f"Mechanic.{resource}",))
+
+    for score, rank_items in SCORE_RANK_ITEMS:
+        rules[f"Score.{score}"] = RuleSpec(RULE_RANK_ITEMS, rank_items=rank_items)
     return rules
 
 

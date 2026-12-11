@@ -35,6 +35,7 @@ namespace Combolands.Archipelago
             new[] { "Endless.", "Endless" },
             new[] { "Temple.", "Temple" },
             new[] { "Collection.", "Collections" },
+            new[] { "Score.", "Run score" },
             new[] { "Gold.", "Gold hoard" },
             new[] { "Hold.", "Stockpiles" },
             new[] { "Unlock.", "Arcane and Rogues" },
@@ -83,6 +84,7 @@ namespace Combolands.Archipelago
                 case "Endless.": return rest == "1" ? "Finish Metropolis (1 Endless stage)" : "Finish " + rest + " Endless stages";
                 case "Temple.": return "Build all four Temple wings";
                 case "Collection.": return rest == "Bookshelf" ? "Fill the Bookshelf" : "Fill the Jewellery Box";
+                case "Score.": return "Score " + rest + " or more in one run";
                 case "Hold.":
                 {
                     var parts = rest.Split('.');

@@ -40,6 +40,7 @@ EXPECTED_LOCATION_COUNTS = {
     "Unlock": 2,
     "Council": 15,
     "Hold": 9,
+    "Score": 5,
 }
 TOTAL_LOCATIONS = sum(EXPECTED_LOCATION_COUNTS.values())
 TOTAL_ITEMS = TOTAL_LOCATIONS  # exactly one item per location
@@ -95,6 +96,7 @@ def check_locations(data: ModuleType) -> str:
         "Unlock": "Unlock.",
         "Council": "Council.",
         "Hold": "Hold.",
+        "Score": "Score.",
     }
     for group, prefix in prefixes.items():
         found = sum(name.startswith(prefix) for name in locations)
@@ -186,6 +188,12 @@ def check_rules(data: ModuleType) -> str:
             f"{location}: wins must need one more difficulty item every two wins",
         )
         require(spec.rank_items <= data.RANK_UP_COUNT, f"{location}: needs more items than exist")
+
+    expected_ranks = [rules[location].rank_items for location in data.SCORE_LOCATIONS]
+    require(
+        expected_ranks == sorted(expected_ranks) and expected_ranks[-1] <= data.RANK_UP_COUNT,
+        "score checks must expect more difficulty as they rise, and no more than exists",
+    )
 
     for cache in data.CACHE_LOCATIONS:
         require(rules[cache].kind == data.RULE_ALWAYS, f"{cache}: caches are unconditional")
