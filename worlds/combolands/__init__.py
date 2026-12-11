@@ -91,6 +91,8 @@ class CombolandsWorld(World):
             "goal": self.options.goal.current_key,
             "rank_ups_required": data.RANK_UP_COUNT,
             "free_mechanics": list(data.free_mechanics(self.pool_names)),
+            # What each copy of a progressive guild item unlocks, in order (DESIGN.md 13, row 49).
+            "guild_steps": {"major": list(data.GUILD_STEPS), "neutral": list(data.NEUTRAL_STEPS)},
             # Every item this slot can receive, with counts, for the client's item tracker.
             "item_pool": dict(Counter(self.pool_names)),
         }

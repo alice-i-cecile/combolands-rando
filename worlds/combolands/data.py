@@ -51,8 +51,34 @@ after three Councillor items arrived (DESIGN.md 13, row 22)."""
 """Guilds unlocked from the start of a seed; they never appear as items (DESIGN.md 5)."""
 
 
+NEUTRAL = "Neutral"
+
+GUILD_STEPS: tuple[str, ...] = ("Guild", "T1", "H1", "T2", "T3", "H2", "T4")
+"""What each copy of ``Progressive <Guild>`` unlocks, in order: the guild, then its building tiers
+and heirloom halves. A seeded guild already has the first step, so its copies start at T1
+(DESIGN.md 13, row 49). Sent to the client in ``slot_data`` so the two can never disagree."""
+
+NEUTRAL_STEPS: tuple[str, ...] = ("T1", "T2", "H1", "T3", "T4", "H2", "T5", "T6")
+"""``Progressive Neutral``: Neutral is always held, so it has no guild step."""
+
+NEUTRAL_ITEM = f"Progressive {NEUTRAL}"
+
+
 def guild_item_name(guild: str) -> str:
-    return f"Guild.{guild}"
+    """The item whose first copy unlocks a guild (Arcane and Rogues are single items)."""
+    return f"Guild.{guild}" if guild in MINOR_GUILDS else f"Progressive {guild}"
+
+
+def guild_copies(guild: str, seeded: bool) -> int:
+    """How many copies of ``guild_item_name(guild)`` one seed ships."""
+    if guild in MINOR_GUILDS:
+        return 1
+    return len(GUILD_STEPS) - (1 if seeded else 0)
+
+
+def copies_for_step(guild: str, step: str, seeded: bool) -> int:
+    """Copies of a major guild's item needed to have received ``step``."""
+    return GUILD_STEPS.index(step) + 1 - (1 if seeded else 0)
 
 
 GUILD_ITEM_NAMES: tuple[str, ...] = tuple(guild_item_name(guild) for guild in GUILDS)
@@ -214,6 +240,8 @@ class RuleSpec:
     guilds: tuple[str, ...] = ()
     items: tuple[str, ...] = ()
     rank_items: int = 0
+    steps: tuple[tuple[str, str], ...] = ()
+    """(guild, step) pairs: enough copies of that guild's progressive item to have the step."""
     alternatives: tuple["RuleSpec", ...] = ()
 
 
@@ -286,8 +314,8 @@ def build_location_rules() -> dict[str, RuleSpec]:
     for location in ENDLESS_DEPTH_LOCATIONS:
         rules[location] = RuleSpec(RULE_ITEMS, items=(MECHANIC_ENDLESS,))
 
-    # All four wings are on Civic level 5, i.e. Buildings.Civic.T3 (measured 2026-12-11, row 33).
-    rules[TEMPLE_LOCATION] = RuleSpec(RULE_REQUIRES, guilds=("Civic",), items=("Buildings.Civic.T3",))
+    # All four wings are on Civic level 5, i.e. Civic building tier 3 (measured 2026-12-11, row 33).
+    rules[TEMPLE_LOCATION] = RuleSpec(RULE_REQUIRES, steps=(("Civic", "T3"),))
 
     # Measured (row 48): the Bookshelf, the Jewellery Box, the Uncommon Tome and nine gems are in
     # Neutral's starting heirlooms, which every run has. The Antiquarian (the heirloom councillor) is
@@ -334,20 +362,9 @@ SLOT_HEIRLOOM_ITEM = "Slot.Heirloom"
 # Items
 # ---------------------------------------------------------------------------
 
-# Building grants.  Four contiguous bundles per major guild, plus six for Neutral,
-# whose unlock track is the deepest in the game (14 levels).  7 * 4 + 6 = 34, which
-# is every building bundle, and every seed ships all of them (DESIGN.md 11.3, 13).
-BUILDING_BUNDLES: tuple[str, ...] = (
-    tuple(f"Buildings.{guild}.T{tier}" for guild in MAJOR_GUILDS for tier in range(1, 5))
-    + tuple(f"Buildings.Neutral.T{tier}" for tier in range(1, 7))
-)
-
-# Heirloom grants are bundled separately from buildings: two per major guild.
-HEIRLOOM_BUNDLES: tuple[str, ...] = tuple(
-    f"Heirlooms.{guild}.H{tier}" for guild in MAJOR_GUILDS + ("Neutral",) for tier in (1, 2)
-)
-"""Neutral included: its track is claimed like every other, so without these any heirloom on it
-could never unlock (DESIGN.md 13, row 40). The client logs each guild's heirloom count."""
+# Buildings and heirlooms are steps of the progressive guild items (GUILD_STEPS, NEUTRAL_STEPS),
+# not items of their own. A major guild's building track splits into four tiers, Neutral's into six;
+# every heirloom track splits into two halves (DESIGN.md 11.3 and 13, rows 40 and 49).
 
 ALL_COUNCILLORS: tuple[str, ...] = (
     "Admiral",
@@ -430,27 +447,31 @@ FIXED_ITEMS: tuple[str, ...] = (
 )
 """Shipped in every seed regardless of options, besides Rank Ups and guilds."""
 
-FIXED_ITEM_COUNT = RANK_UP_COUNT + len(GUILDS) - SEEDED_GUILD_COUNT + len(FIXED_ITEMS)
-"""Nine rank-ups, the six guild items that are not seeded, and ``FIXED_ITEMS``."""
+GUILD_POOL_COUNT = (
+    len(MAJOR_GUILDS) * len(GUILD_STEPS) - SEEDED_GUILD_COUNT + len(MINOR_GUILDS) + len(NEUTRAL_STEPS)
+)
+"""Every guild-item copy in a seed; constant, because seeding always removes three first steps."""
+
+FIXED_ITEM_COUNT = RANK_UP_COUNT + GUILD_POOL_COUNT + len(FIXED_ITEMS)
+"""Nine Progressive Difficulty, every guild-item copy, and ``FIXED_ITEMS``."""
 
 
 def content_item_names(seeded_councillors: Sequence[str] = ()) -> tuple[str, ...]:
-    """Every content unlock: all building and heirloom bundles, and every unseeded councillor.
+    """Every unseeded councillor. Buildings and heirlooms come through the guild items.
 
     Every seed ships all of them, so no content is ever locked for a whole seed (DESIGN.md 13,
     row 30, which retired ``item_bias``)."""
     seeded = frozenset(councillor_item_name(name) for name in seeded_councillors)
-    return (
-        BUILDING_BUNDLES
-        + HEIRLOOM_BUNDLES
-        + tuple(item for item in COUNCILLOR_ITEMS if item not in seeded)
-    )
+    return tuple(item for item in COUNCILLOR_ITEMS if item not in seeded)
 
 
 def guild_item_pool(seeded_guilds: Sequence[str]) -> tuple[str, ...]:
-    """The six guild items: the four unseeded majors, Arcane and Rogues."""
+    """Every copy of every guild item, Neutral's included."""
     seeded = frozenset(seeded_guilds)
-    return tuple(guild_item_name(guild) for guild in GUILDS if guild not in seeded)
+    names: list[str] = []
+    for guild in GUILDS:
+        names += [guild_item_name(guild)] * guild_copies(guild, guild in seeded)
+    return tuple(names) + (NEUTRAL_ITEM,) * len(NEUTRAL_STEPS)
 
 
 FILLER_ITEM = "Gold Purse"
@@ -493,8 +514,7 @@ def build_item_registry() -> dict[str, int]:
     names: tuple[str, ...] = (
         (RANK_UP_ITEM,)
         + GUILD_ITEM_NAMES
-        + BUILDING_BUNDLES
-        + HEIRLOOM_BUNDLES
+        + (NEUTRAL_ITEM,)
         + COUNCILLOR_ITEMS
         + MECHANIC_ITEMS
         + SLOT_ITEMS

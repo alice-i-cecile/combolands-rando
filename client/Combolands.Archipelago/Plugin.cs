@@ -257,6 +257,14 @@ namespace Combolands.Archipelago
                     Grants.SetSeededGuilds(slotData.SeededGuilds);
                 }
 
+                if (slotData != null && slotData.GuildSteps != null)
+                {
+                    List<string> steps;
+                    if (slotData.GuildSteps.TryGetValue("major", out steps) && steps != null) ApState.Data.GuildSteps = steps;
+                    if (slotData.GuildSteps.TryGetValue("neutral", out steps) && steps != null) ApState.Data.NeutralSteps = steps;
+                    ApState.Save();
+                }
+
                 if (slotData != null && slotData.FreeMechanics != null)
                 {
                     Grants.SetFreeMechanics(slotData.FreeMechanics);

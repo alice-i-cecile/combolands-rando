@@ -26,6 +26,7 @@ namespace Combolands.Archipelago
         internal const string GuildPrefix = "Guild.";
         internal const string BuildingsPrefix = "Buildings.";
         internal const string HeirloomsPrefix = "Heirlooms.";
+        internal const string ProgressivePrefix = "Progressive ";
         internal const string CouncillorPrefix = "Councillor.";
         internal const string MechanicPrefix = "Mechanic.";
         internal const string BlueprintPack = "Progressive Blueprint Pack";
@@ -66,6 +67,11 @@ namespace Combolands.Archipelago
         static readonly HashSet<string> _councillors = new HashSet<string>(StringComparer.Ordinal);
         static readonly HashSet<string> _mechanics = new HashSet<string>(StringComparer.Ordinal);
         static readonly List<string> _tierItems = new List<string>();
+        static readonly Dictionary<string, int> _guildCopies = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        // Fallbacks only; the world sends the real order in slot_data (DESIGN 13, row 49).
+        static readonly string[] DefaultGuildSteps = { "Guild", "T1", "H1", "T2", "T3", "H2", "T4" };
+        static readonly string[] DefaultNeutralSteps = { "T1", "T2", "H1", "T3", "T4", "H2", "T5", "T6" };
         static readonly HashSet<int> _buildingTags = new HashSet<int>();
         static readonly HashSet<int> _heirloomTags = new HashSet<int>();
         static readonly HashSet<string> _unknownItems = new HashSet<string>(StringComparer.Ordinal);
@@ -162,6 +168,7 @@ namespace Combolands.Archipelago
             _blueprintPackTier = 0;
             _heirloomPackTier = 0;
             _tierItems.Clear();
+            _guildCopies.Clear();
             _heirloomSlots = 0;
             _consumableSlots = 0;
             _shopIndividuals = 0;
@@ -204,6 +211,7 @@ namespace Combolands.Archipelago
 
             var received = ApState.Data.Received;
             for (var i = 0; i < received.Count; i++) Parse(received[i]);
+            ExpandGuildSteps();
 
             // Tag batches are resolved lazily, on the first predicate that needs them: a login can
             // replay dozens of items at once, and resolving every guild track per item would be a
@@ -285,6 +293,57 @@ namespace Combolands.Archipelago
             Log.Info("seeded councillors: [" + string.Join(", ", data.SeededCouncillors.ToArray()) + "]");
         }
 
+        internal static IList<string> StepsFor(string guild)
+        {
+            var neutral = string.Equals(guild, "Neutral", StringComparison.Ordinal);
+            var sent = neutral ? ApState.Data.NeutralSteps : ApState.Data.GuildSteps;
+            if (sent != null && sent.Count > 0) return sent;
+            return neutral ? DefaultNeutralSteps : DefaultGuildSteps;
+        }
+
+        /// <summary>Steps a guild starts with: a seeded guild already has its first (the guild itself).</summary>
+        internal static int StartingSteps(string guild)
+        {
+            return _seededGuilds.Contains(guild) ? 1 : 0;
+        }
+
+        internal static int GuildCopies(string guild)
+        {
+            int copies;
+            return _guildCopies.TryGetValue(guild, out copies) ? copies : 0;
+        }
+
+        /// <summary>"Buildings tier 2", "heirlooms, first half": what a step unlocks, for people.</summary>
+        internal static string StepLabel(string step)
+        {
+            if (step == "Guild") return "the guild";
+            if (step.Length > 1 && step[0] == 'T') return "buildings tier " + step.Substring(1);
+            if (step == "H1") return "heirlooms, first half";
+            if (step == "H2") return "heirlooms, second half";
+            return step;
+        }
+
+        /// <summary>
+        /// Turn progressive guild copies into the guild flag and tier bundles the rest of this class
+        /// already understands: copy n of "Progressive X" is step n of that guild's track.
+        /// </summary>
+        static void ExpandGuildSteps()
+        {
+            foreach (var pair in _guildCopies)
+            {
+                var guild = pair.Key;
+                var steps = StepsFor(guild);
+                var start = StartingSteps(guild);
+                for (var i = 0; i < pair.Value && start + i < steps.Count; i++)
+                {
+                    var step = steps[start + i];
+                    if (step == "Guild") _guilds.Add(guild);
+                    else if (step[0] == 'T') _tierItems.Add(BuildingsPrefix + guild + "." + step);
+                    else if (step[0] == 'H') _tierItems.Add(HeirloomsPrefix + guild + "." + step);
+                }
+            }
+        }
+
         static void Parse(string item)
         {
             if (string.IsNullOrEmpty(item)) return;
@@ -328,6 +387,11 @@ namespace Combolands.Archipelago
             if (string.Equals(item, BlueprintPack, StringComparison.Ordinal)) { _blueprintPackTier++; return; }
             if (string.Equals(item, HeirloomPack, StringComparison.Ordinal)) { _heirloomPackTier++; return; }
             if (string.Equals(item, GoldPurse.Item, StringComparison.Ordinal)) return; // paid by GoldPurse.Update
+            if (TryPrefix(item, ProgressivePrefix, out value))
+            {
+                _guildCopies[value] = GuildCopies(value) + 1;
+                return;
+            }
 
             if (string.Equals(item, SlotHeirloom, StringComparison.Ordinal)) { _heirloomSlots++; return; }
             if (string.Equals(item, SlotConsumable, StringComparison.Ordinal)) { _consumableSlots++; return; }
@@ -748,6 +812,13 @@ namespace Combolands.Archipelago
             if (TryPrefix(item, CouncillorPrefix, out value)) return "Councillor: " + value;
             if (TryPrefix(item, MechanicPrefix, out value)) return "Mechanic: " + value;
             if (string.Equals(item, GoldPurse.Item, StringComparison.Ordinal)) return "Gold Purse: +10 gold";
+            if (item.StartsWith(ProgressivePrefix, StringComparison.Ordinal) && item != RankUp && item != BlueprintPack && item != HeirloomPack)
+            {
+                var guild = item.Substring(ProgressivePrefix.Length);
+                var steps = StepsFor(guild);
+                var index = StartingSteps(guild) + GuildCopies(guild) - 1;
+                return guild + ": " + (index >= 0 && index < steps.Count ? StepLabel(steps[index]) : "upgraded") + " unlocked";
+            }
             if (string.Equals(item, HeirloomPack, StringComparison.Ordinal))
             {
                 return "Heirloom packs: " + (_heirloomPackTier >= 2 ? "Big" : "Small") + " unlocked";

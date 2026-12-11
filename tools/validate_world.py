@@ -201,6 +201,9 @@ def check_rules(data: ModuleType) -> str:
         for guild in spec.guilds:
             require(guild in data.GUILDS, f"{name}: unknown guild {guild!r}")
             require(data.guild_item_name(guild) in registry, f"{name}: no item for guild {guild!r}")
+        for guild, step in spec.steps:
+            require(guild in data.MAJOR_GUILDS, f"{name}: step rule on non-major guild {guild!r}")
+            require(step in data.GUILD_STEPS, f"{name}: unknown step {step!r}")
         for item in data.rule_items(spec):
             require(item in registry, f"{name}: rule requires unregistered item {item!r}")
 
@@ -209,12 +212,7 @@ def check_rules(data: ModuleType) -> str:
 
 def check_item_counts(data: ModuleType) -> str:
     content = len(data.content_item_names(data.COUNCILLOR_NAMES[: data.SEEDED_COUNCILLOR_COUNT]))
-    expected_content = (
-        len(data.BUILDING_BUNDLES)
-        + len(data.HEIRLOOM_BUNDLES)
-        + len(data.COUNCILLOR_ITEMS)
-        - data.SEEDED_COUNCILLOR_COUNT
-    )
+    expected_content = len(data.COUNCILLOR_ITEMS) - data.SEEDED_COUNCILLOR_COUNT
     require(content == expected_content, f"content items: {content}, expected {expected_content}")
     filler = TOTAL_ITEMS - data.FIXED_ITEM_COUNT - content
     require(filler >= 0, f"fixed {data.FIXED_ITEM_COUNT} + content {content} exceed the location count {TOTAL_ITEMS}")
@@ -251,15 +249,14 @@ def check_item_pools(data: ModuleType) -> str:
                 f"{context}: expected {data.RANK_UP_COUNT} Rank Up items",
             )
 
-            expected_guilds = {
-                data.guild_item_name(guild) for guild in data.GUILDS if guild not in seeded
-            }
-            guild_items = {name for name in pool if name.startswith("Guild.")}
-            require(len(guild_items) == 6, f"{context}: expected 6 guild items")
-            require(
-                guild_items == expected_guilds,
-                f"{context}: wrong guild items {sorted(guild_items)}",
-            )
+            # Every major guild ships one progressive item per step; a seeded guild already has the
+            # first step (the guild itself), so it ships one copy fewer (DESIGN.md 13, row 49).
+            for guild in data.GUILDS:
+                expected = data.guild_copies(guild, guild in seeded)
+                found = sum(name == data.guild_item_name(guild) for name in pool)
+                require(found == expected, f"{context}: {guild}: {found} copies, expected {expected}")
+            neutral = sum(name == data.NEUTRAL_ITEM for name in pool)
+            require(neutral == len(data.NEUTRAL_STEPS), f"{context}: {neutral} Neutral copies")
 
             missing = set(pool) - set(registry)
             require(not missing, f"{context}: unregistered item names {sorted(missing)}")

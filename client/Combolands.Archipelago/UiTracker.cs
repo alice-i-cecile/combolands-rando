@@ -137,8 +137,6 @@ namespace Combolands.Archipelago
                 Kind("Blueprint packs", "Progressive Blueprint Pack", null),
                 Kind("Heirloom packs", "Progressive Heirloom Pack", null),
                 Kind("Councillors", "Councillor.", null),
-                Kind("Buildings", "Buildings.", null),
-                Kind("Heirlooms", "Heirlooms.", null),
                 Kind("Gold Purses", "Gold Purse", null),
             };
 
@@ -151,8 +149,8 @@ namespace Combolands.Archipelago
                 var kind = kinds[k];
                 var group = new Group { Title = kind.Title, Lines = new List<string>() };
 
-                // Starting content first: the seed hands these out, so they count as found.
-                if (kind.Prefix == "Guild.") AddStarting(ref group, ApState.Data.SeededGuilds, "start");
+                // Guilds: each progressive item's progress and what comes next, then Arcane and Rogues.
+                if (kind.Prefix == "Guild.") AddGuildProgress(ref group, pool, received);
                 if (kind.Prefix == "Councillor.")
                 {
                     AddStarting(ref group, ApState.Data.SeededCouncillors, "start");
@@ -193,6 +191,39 @@ namespace Combolands.Archipelago
         static ItemKind Kind(string title, string prefix, string[] members)
         {
             return new ItemKind { Title = title, Prefix = prefix, Members = members };
+        }
+
+        /// <summary>"Industrial  3/7   next: buildings tier 2", one line per progressive guild item.</summary>
+        static void AddGuildProgress(ref Group group, Dictionary<string, int> pool, Dictionary<string, int> received)
+        {
+            var guilds = new List<string>();
+            foreach (var name in pool.Keys)
+            {
+                if (!name.StartsWith(Grants.ProgressivePrefix, StringComparison.Ordinal)) continue;
+                if (name == Grants.RankUp || name == Grants.BlueprintPack || name == Grants.HeirloomPack) continue;
+                guilds.Add(name.Substring(Grants.ProgressivePrefix.Length));
+            }
+            guilds.Sort(StringComparer.Ordinal);
+
+            for (var i = 0; i < guilds.Count; i++)
+            {
+                var guild = guilds[i];
+                var item = Grants.ProgressivePrefix + guild;
+                var total = pool[item];
+                int got;
+                received.TryGetValue(item, out got);
+                got = Math.Min(got, total);
+                group.Total += total;
+                group.Done += got;
+
+                var steps = Grants.StepsFor(guild);
+                var next = Grants.StartingSteps(guild) + got;
+                var seeded = Grants.StartingSteps(guild) > 0;
+                var line = Paint(guild + "  " + got + "/" + total, got >= total ? ItemColor : (got > 0 || seeded ? Color.white : MutedColor), got > 0 || seeded);
+                if (seeded) line += "   " + Paint("start", GoalColor, true);
+                if (got < total && next < steps.Count) line += "   " + Paint("next: " + Grants.StepLabel(steps[next]), MutedColor, false);
+                group.Lines.Add(line);
+            }
         }
 
         static void AddStarting(ref Group group, List<string> names, string tag)

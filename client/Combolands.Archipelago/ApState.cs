@@ -64,6 +64,12 @@ namespace Combolands.Archipelago
         /// <summary>Gold Purses already paid out; received beyond this are paid in the next live run.</summary>
         public int GoldPursesPaid;
 
+        /// <summary>What each copy of a major guild's progressive item unlocks, in order (slot_data).</summary>
+        public List<string> GuildSteps = new List<string>();
+
+        /// <summary>What each copy of Progressive Neutral unlocks, in order (slot_data).</summary>
+        public List<string> NeutralSteps = new List<string>();
+
         /// <summary>Location names already recorded; persisted before they are sent.</summary>
         public List<string> Checked = new List<string>();
     }

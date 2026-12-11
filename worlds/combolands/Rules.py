@@ -55,7 +55,14 @@ def make_rule(
             )
             items = tuple(name for name in spec.items if name in pool)
             needed = guilds + items
-            return lambda state: all(state.has(name, player) for name in needed)
+            steps = tuple(
+                (data.guild_item_name(guild), data.copies_for_step(guild, step, guild in seeded))
+                for guild, step in spec.steps
+            )
+            return lambda state: (
+                all(state.has(name, player) for name in needed)
+                and all(state.has(name, player, count) for name, count in steps)
+            )
         case data.RULE_ANY:
             options = tuple(make_rule(option, player, seeded_guilds, pool) for option in spec.alternatives)
             return lambda state: any(option(state) for option in options)
