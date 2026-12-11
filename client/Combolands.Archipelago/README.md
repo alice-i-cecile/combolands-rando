@@ -148,7 +148,7 @@ Changes take effect on the next launch.
 | `TierShuffle.cs` | the deterministic deal behind `shuffle_building_tiers` |
 | `PaintGate.cs` | one Paint unlock: paints stripped from the supply pool while locked |
 | `ExtraChecks.cs` | Endless depth, Temple, collections, gold hoards, Arcane/Rogues, councillor top tiers |
-| `GoldPurse.cs` | the filler item: +10 gold, paid by count in the next live run |
+| `Filler.cs` | filler items: gold, rerolls, removes, bans, potions, supplies, votes, extra weeks; paid by count in a live run |
 
 `GameApi.cs` exists so that porting to a game update is one diff against one file: no other file
 names a game symbol by string. The single compile-time game type in the whole plugin is

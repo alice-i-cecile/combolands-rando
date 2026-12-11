@@ -52,7 +52,15 @@ def create_all_items(world: CombolandsWorld) -> None:
         f"item pool has {len(item_names)} items for {len(data.LOCATION_ORDER)} locations"
     )
     assert all(name in ITEM_NAME_TO_ID for name in item_names), "unregistered item name in pool"
-    world.multiworld.itempool.extend(create_item(world, name) for name in item_names)
+    bundles = frozenset(data.PROGRESSIVE_MECHANICS.values())
+    seen: set[str] = set()
+    for name in item_names:
+        item = create_item(world, name)
+        # Only the copy that unlocks the mechanic matters to logic; later ones are filler bundles.
+        if name in bundles and name in seen:
+            item.classification = ItemClassification.filler
+        seen.add(name)
+        world.multiworld.itempool.append(item)
 
 
 def filler_item_name(world: CombolandsWorld) -> str:

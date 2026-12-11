@@ -61,8 +61,8 @@ namespace Combolands.Archipelago
         /// <summary>Locations the server counts as checked, including any collected or released. Display only.</summary>
         public List<string> ServerChecked = new List<string>();
 
-        /// <summary>Gold Purses already paid out; received beyond this are paid in the next live run.</summary>
-        public int GoldPursesPaid;
+        /// <summary>Filler already handed over, per kind; received beyond this is still owed.</summary>
+        public Dictionary<string, int> FillerPaid = new Dictionary<string, int>();
 
         /// <summary>Seed for the building-tier shuffle (slot_data); 0 means vanilla tiers.</summary>
         public uint BuildingTierSeed;
@@ -179,6 +179,7 @@ namespace Combolands.Archipelago
             if (_data.FreeMechanics == null) _data.FreeMechanics = new List<string>();
             if (_data.SeededCouncillors == null) _data.SeededCouncillors = new List<string>();
             if (_data.ItemPool == null) _data.ItemPool = new Dictionary<string, int>();
+            if (_data.FillerPaid == null) _data.FillerPaid = new Dictionary<string, int>();
             if (_data.AllLocations == null) _data.AllLocations = new List<string>();
             if (_data.ServerChecked == null) _data.ServerChecked = new List<string>();
             ServerCheckedSet.Clear();

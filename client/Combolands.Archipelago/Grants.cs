@@ -160,7 +160,8 @@ namespace Combolands.Archipelago
         internal static bool IsGuildItem(string item)
         {
             return item.StartsWith(ProgressivePrefix, StringComparison.Ordinal) &&
-                   item != RankUp && item != BlueprintPack && item != HeirloomPack && item != CouncillorPack;
+                   item != RankUp && item != BlueprintPack && item != HeirloomPack && item != CouncillorPack &&
+                   !Filler.IsFiller(item);
         }
 
         /// <summary>Heirloom pack sizes unlocked: 1 Small, 2 +Big.</summary>
@@ -407,7 +408,13 @@ namespace Combolands.Archipelago
             if (string.Equals(item, BlueprintPack, StringComparison.Ordinal)) { _blueprintPackTier++; return; }
             if (string.Equals(item, HeirloomPack, StringComparison.Ordinal)) { _heirloomPackTier++; return; }
             if (string.Equals(item, CouncillorPack, StringComparison.Ordinal)) { _councillorPackTier++; return; }
-            if (string.Equals(item, GoldPurse.Item, StringComparison.Ordinal)) return; // paid by GoldPurse.Update
+            if (Filler.IsFiller(item))
+            {
+                // The first copy of a progressive one is the unlock; the rest are paid by Filler.Update.
+                var unlocked = Filler.MechanicFor(item);
+                if (unlocked != null) _mechanics.Add(unlocked);
+                return;
+            }
             if (TryPrefix(item, ProgressivePrefix, out value))
             {
                 _guildCopies[value] = GuildCopies(value) + 1;
@@ -561,7 +568,7 @@ namespace Combolands.Archipelago
                 GameApi.ReadNameList(track.Config, Symbols.StartingMechanics, names);
                 // Anything this seed sends as an item stays an item: Neutral, which is always held, starts
                 // with Heirlooms, Blueprints, BuildingSupplies and GoldPerWeekEarly in vanilla (row 52).
-                for (var i = 0; i < names.Count; i++) if (!IsSeedItem(MechanicPrefix + names[i])) _baselineMechanics.Add(names[i]);
+                for (var i = 0; i < names.Count; i++) if (!IsSeedItem(Filler.ItemForMechanic(names[i]))) _baselineMechanics.Add(names[i]);
 
                 GameApi.ReadNameList(track.Config, Symbols.StartingCharacters, names);
                 for (var i = 0; i < names.Count; i++) if (!IsSeedItem(CouncillorPrefix + names[i])) _baselineCouncillors.Add(names[i]);
@@ -894,7 +901,7 @@ namespace Combolands.Archipelago
             if (TryPrefix(item, BuildingsPrefix, out value)) return "Buildings unlocked: " + DescribeTier(value);
             if (TryPrefix(item, CouncillorPrefix, out value)) return "Councillor: " + value;
             if (TryPrefix(item, MechanicPrefix, out value)) return "Mechanic: " + value;
-            if (string.Equals(item, GoldPurse.Item, StringComparison.Ordinal)) return "Gold Purse: +10 gold";
+            if (Filler.IsFiller(item)) return Filler.Describe(item);
             if (string.Equals(item, CouncillorPack, StringComparison.Ordinal))
             {
                 return "Councillor packs: " + (_councillorPackTier >= 2 ? "Big" : "Small") + " unlocked";

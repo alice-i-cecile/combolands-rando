@@ -128,26 +128,27 @@ namespace Combolands.Archipelago
                 received[list[i]] = n + 1;
             }
 
-            // Title, name prefix, and (for split groups) the exact members.
-            var draft = new[] { "Rerolls", "Removes", "Dismisses", "Skip" };
-            var consumables = new[] { "Potions", "Blueprints", "BuildingSupplies", "BasicPaints", "AdvancedPaints" };
-            var economy = new[] { "ShopRefresh", "GoldPerWeekEarly" };
-            var run = new[] { "Council", "Heirlooms", "Endless", "ChooseWhenToEndMilestone" };
+            // Title, then a name prefix or the exact members.
+            var draft = new[] { "Progressive Rerolls", "Progressive Removes", "Progressive Bans", "Mechanic.Skip" };
+            var consumables = new[] { "Progressive Potions", "Mechanic.Blueprints", "Progressive Supplies", "Mechanic.BasicPaints", "Mechanic.AdvancedPaints" };
+            var economy = new[] { "Mechanic.ShopRefresh", "Mechanic.GoldPerWeekEarly" };
+            var run = new[] { "Mechanic.Council", "Mechanic.Heirlooms", "Mechanic.Endless", "Mechanic.ChooseWhenToEndMilestone" };
+            var gifts = new[] { Filler.GoldPurse, Filler.CouncilFavour, Filler.ExtraWeek };
             var kinds = new[]
             {
                 Kind("Difficulty", "Progressive Difficulty", null),
                 Kind("Guilds", "Guild.", null),
-                Kind("Mechanics: draft", "Mechanic.", draft),
-                Kind("Mechanics: consumables", "Mechanic.", consumables),
-                Kind("Mechanics: shop and economy", "Mechanic.", economy),
-                Kind("Mechanics: run", "Mechanic.", run),
+                Kind("Mechanics: draft", "", draft),
+                Kind("Mechanics: consumables", "", consumables),
+                Kind("Mechanics: shop and economy", "", economy),
+                Kind("Mechanics: run", "", run),
                 Kind("Slots", "Slot.", null),
                 Kind("Shop slots", "ShopSlot.", null),
                 Kind("Blueprint packs", "Progressive Blueprint Pack", null),
                 Kind("Heirloom packs", "Progressive Heirloom Pack", null),
                 Kind("Councillor packs", "Progressive Councillor Pack", null),
                 Kind("Councillors", "Councillor.", null),
-                Kind("Gold Purses", "Gold Purse", null),
+                Kind("Gifts", "", gifts),
             };
 
             var names = new List<string>(pool.Keys);
@@ -172,7 +173,7 @@ namespace Combolands.Archipelago
                 {
                     var name = names[i];
                     if (!name.StartsWith(kind.Prefix, StringComparison.Ordinal)) continue;
-                    if (kind.Members != null && Array.IndexOf(kind.Members, name.Substring(kind.Prefix.Length)) < 0) continue;
+                    if (kind.Members != null && Array.IndexOf(kind.Members, name) < 0) continue;
 
                     var total = pool[name];
                     int got;
@@ -259,6 +260,8 @@ namespace Combolands.Archipelago
         static string ItemLabel(string name, string prefix)
         {
             if (name == prefix) return name;
+            if (name.StartsWith(Grants.MechanicPrefix, StringComparison.Ordinal)) return Spaced(name.Substring(Grants.MechanicPrefix.Length));
+            if (Filler.MechanicFor(name) != null) return name.Substring(Grants.ProgressivePrefix.Length);
             var rest = name.Substring(prefix.Length);
             return Spaced(rest.Replace(".", " "));
         }

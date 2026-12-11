@@ -17,6 +17,7 @@ from __future__ import annotations
 import importlib.util
 import itertools
 import re
+import random
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -155,13 +156,13 @@ def check_rules(data: ModuleType) -> str:
     require(
         quest_items
         == {
-            "RerollTimes": "Mechanic.Rerolls",
-            "RemoveBuildings": "Mechanic.Removes",
-            "DismissBuildings": "Mechanic.Dismisses",
+            "RerollTimes": "Progressive Rerolls",
+            "RemoveBuildings": "Progressive Removes",
+            "DismissBuildings": "Progressive Bans",
             "FinishEarly": "Mechanic.ChooseWhenToEndMilestone",
             "BuildBlueprints": "Mechanic.Blueprints",
-            "UseBuildingSupplies": "Mechanic.BuildingSupplies",
-            "UseSpells": "Mechanic.Potions",
+            "UseBuildingSupplies": "Progressive Supplies",
+            "UseSpells": "Progressive Potions",
         },
         "quest mechanic requirements do not match DESIGN.md 13 (rows 21-22)",
     )
@@ -235,7 +236,7 @@ def check_item_counts(data: ModuleType) -> str:
         not set(data.EARNED_COUNCILLORS) & set(data.COUNCILLOR_NAMES),
         "the Wizard and the Spymaster are earned, never items or seeded",
     )
-    return f"{data.FIXED_ITEM_COUNT} fixed + {content} content + {filler} {data.FILLER_ITEM} = {TOTAL_ITEMS}"
+    return f"{data.FIXED_ITEM_COUNT} fixed + {content} content + {filler} filler = {TOTAL_ITEMS}"
 
 
 def check_item_pools(data: ModuleType) -> str:
@@ -253,7 +254,7 @@ def check_item_pools(data: ModuleType) -> str:
         for index, seeded in enumerate(seeded_triples):
             # Councillor seeding is orthogonal to guild seeding; rotate through triples.
             councillors = councillor_triples[index % len(councillor_triples)]
-            pool = data.item_pool(seeded, councillors)
+            pool = data.item_pool(seeded, councillors, random.Random(index))
             pools += 1
             context = f"{goal}/{pairs_required}/{'-'.join(seeded)}"
             require(len(pool) == TOTAL_ITEMS, f"{context}: {len(pool)} items, expected {TOTAL_ITEMS}")

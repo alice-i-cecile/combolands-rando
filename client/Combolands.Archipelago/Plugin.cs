@@ -166,11 +166,11 @@ namespace Combolands.Archipelago
 
             try
             {
-                GoldPurse.Update();
+                Filler.Update();
             }
             catch (Exception e)
             {
-                Log.Once("purse:update", "Gold Purse delivery failed: " + e.Message);
+                Log.Once("purse:update", "filler delivery failed: " + e.Message);
             }
 
             try

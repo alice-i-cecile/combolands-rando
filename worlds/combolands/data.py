@@ -14,6 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from itertools import combinations
 from types import MappingProxyType
+from random import Random
 from typing import Sequence
 
 GAME_NAME = "Combolands"
@@ -284,18 +285,37 @@ def rule_items(spec: RuleSpec) -> frozenset[str]:
     return frozenset(found)
 
 
+PROGRESSIVE_MECHANICS = MappingProxyType(
+    {
+        "Rerolls": "Progressive Rerolls",
+        "Removes": "Progressive Removes",
+        "Dismisses": "Progressive Bans",
+        "Potions": "Progressive Potions",
+        "BuildingSupplies": "Progressive Supplies",
+    }
+)
+"""Mechanics whose first copy is the unlock and whose later copies are filler: 3 rerolls, 3 removes,
+2 bans, a random potion or a random building supply. One item, so a bundle can never arrive before
+the unlock it needs (DESIGN.md 13, row 62)."""
+
+
+def mechanic_item(name: str) -> str:
+    """The item that unlocks a mechanic."""
+    return PROGRESSIVE_MECHANICS.get(name, f"Mechanic.{name}")
+
+
 MECHANIC_ENDLESS = "Mechanic.Endless"
 MECHANIC_COUNCIL = "Mechanic.Council"
 """Quests only appear while the Council mechanic is unlocked, so every quest check needs it."""
 
 QUEST_MECHANIC_ITEM: tuple[tuple[str, str], ...] = (
-    ("RerollTimes", "Mechanic.Rerolls"),
-    ("RemoveBuildings", "Mechanic.Removes"),
-    ("DismissBuildings", "Mechanic.Dismisses"),
+    ("RerollTimes", mechanic_item("Rerolls")),
+    ("RemoveBuildings", mechanic_item("Removes")),
+    ("DismissBuildings", mechanic_item("Dismisses")),
     ("FinishEarly", "Mechanic.ChooseWhenToEndMilestone"),
     ("BuildBlueprints", "Mechanic.Blueprints"),
-    ("UseBuildingSupplies", "Mechanic.BuildingSupplies"),
-    ("UseSpells", "Mechanic.Potions"),
+    ("UseBuildingSupplies", mechanic_item("BuildingSupplies")),
+    ("UseSpells", mechanic_item("Potions")),
 )
 """Quest checks that need a second mechanic on top of Council, to be completable at all."""
 
@@ -388,7 +408,7 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
 
     for resource in HOLD_RESOURCES:
         for amount in HOLD_THRESHOLDS:
-            rules[f"Hold.{resource}.{amount}"] = RuleSpec(RULE_ITEMS, items=(f"Mechanic.{resource}",))
+            rules[f"Hold.{resource}.{amount}"] = RuleSpec(RULE_ITEMS, items=(mechanic_item(resource),))
 
     for score, rank_items in SCORE_RANK_ITEMS:
         rules[f"Score.{score}"] = RuleSpec(RULE_RANK_ITEMS, rank_items=rank_items)
@@ -440,34 +460,32 @@ def councillor_item_name(name: str) -> str:
     return f"Councillor.{name}"
 
 # The GameMechanicUnlock names.  Ranks is omitted: Archipelago owns the rank gate.
-MECHANIC_ITEMS: tuple[str, ...] = tuple(
-    f"Mechanic.{name}"
-    for name in (
-        # Every seed ships all of these (DESIGN.md 13, row 23). Absent: Shop (structural, always available), Gold (the run economy, always
-        # available) and Consumables (derived from Blueprints/BuildingSupplies/Potions, as in
-        # vanilla). Rerolls, Removes, ShopRefresh and BasicPaints are not game mechanics: the client
-        # enforces them. AdvancedPaints is vanilla's RainbowPaint and GhostPaint together
-        # (DESIGN.md 13, row 53).
-        "Potions",
-        "Blueprints",
-        "ChooseWhenToEndMilestone",
-        "Endless",
-        "Council",
-        "Rerolls",
-        "Removes",
-        "Dismisses",
-        "Heirlooms",
-        "BuildingSupplies",
-        # Gold is deliberately absent: it is the run economy itself (gold income, the gold
-        # counter, shop purchases), so the client treats it as always available. Gating it
-        # made the shop useless and EarnGold uncompletable (rehearsal, 2026-12-11).
-        "GoldPerWeekEarly",
-        "Skip",
-        "BasicPaints",
-        "AdvancedPaints",
-        "ShopRefresh",
-    )
+MECHANIC_NAMES: tuple[str, ...] = (
+    # Every seed ships all of these (DESIGN.md 13, row 23). Absent: Shop (structural, always available), Gold (the run economy, always
+    # available) and Consumables (derived from Blueprints/BuildingSupplies/Potions, as in
+    # vanilla). Rerolls, Removes, ShopRefresh and BasicPaints are not game mechanics: the client
+    # enforces them. AdvancedPaints is vanilla's RainbowPaint and GhostPaint together
+    # (DESIGN.md 13, row 53).
+    "Potions",
+    "Blueprints",
+    "ChooseWhenToEndMilestone",
+    "Endless",
+    "Council",
+    "Rerolls",
+    "Removes",
+    "Dismisses",
+    "Heirlooms",
+    "BuildingSupplies",
+    # Gold is deliberately absent: it is the run economy itself (gold income, the gold
+    # counter, shop purchases), so the client treats it as always available. Gating it
+    # made the shop useless and EarnGold uncompletable (rehearsal, 2026-12-11).
+    "GoldPerWeekEarly",
+    "Skip",
+    "BasicPaints",
+    "AdvancedPaints",
+    "ShopRefresh",
 )
+MECHANIC_ITEMS: tuple[str, ...] = tuple(mechanic_item(name) for name in MECHANIC_NAMES)
 
 SLOT_ITEMS: tuple[str, ...] = ("Slot.Heirloom",) * 5 + ("Slot.Consumable",) * 2
 """Shipped in every seed. Runs start with 1 heirloom and 1 consumable slot; finding all of these
@@ -528,10 +546,34 @@ def guild_item_pool(seeded_guilds: Sequence[str]) -> tuple[str, ...]:
 
 
 FILLER_ITEM = "Gold Purse"
-"""+10 gold. Pads the pool up to the location count (DESIGN.md 13, row 39)."""
+"""+10 gold; also what core gets if it needs a spare item (DESIGN.md 13, row 39)."""
+
+FILLER_WEIGHTS = MappingProxyType(
+    {
+        FILLER_ITEM: 7,
+        PROGRESSIVE_MECHANICS["Rerolls"]: 3,
+        PROGRESSIVE_MECHANICS["Removes"]: 3,
+        PROGRESSIVE_MECHANICS["Dismisses"]: 2,
+        PROGRESSIVE_MECHANICS["Potions"]: 3,
+        PROGRESSIVE_MECHANICS["BuildingSupplies"]: 3,
+        "Council Favour": 4,
+        "Extra Week": 1,
+    }
+)
+"""What pads the pool up to the location count, and how often. Council Favour is a vote for a random
+councillor the player has; Extra Week adds one to the current stage (row 62)."""
 
 
-def item_pool(seeded_guilds: Sequence[str], seeded_councillors: Sequence[str] = ()) -> tuple[str, ...]:
+def filler_items(count: int, rng: Random | None = None) -> tuple[str, ...]:
+    """``count`` weighted filler items, or plain Gold Purses without an ``rng``."""
+    if rng is None:
+        return (FILLER_ITEM,) * count
+    return tuple(rng.choices(tuple(FILLER_WEIGHTS), tuple(FILLER_WEIGHTS.values()), k=count))
+
+
+def item_pool(
+    seeded_guilds: Sequence[str], seeded_councillors: Sequence[str] = (), rng: Random | None = None
+) -> tuple[str, ...]:
     """The complete item pool for one seed: exactly one item per location, padded with filler."""
     real = (
         (RANK_UP_ITEM,) * RANK_UP_COUNT
@@ -541,7 +583,7 @@ def item_pool(seeded_guilds: Sequence[str], seeded_councillors: Sequence[str] = 
     )
     padding = len(LOCATION_ORDER) - len(real)
     assert padding >= 0, f"{len(real)} items for {len(LOCATION_ORDER)} locations: add locations"
-    return real + (FILLER_ITEM,) * padding
+    return real + filler_items(padding, rng)
 
 
 def free_mechanics(pool: Sequence[str]) -> tuple[str, ...]:
@@ -554,8 +596,7 @@ def free_mechanics(pool: Sequence[str]) -> tuple[str, ...]:
     the client must treat these as available from the start (DESIGN.md 19.9, rule 9).
     """
     in_pool = frozenset(pool)
-    prefix = "Mechanic."
-    return tuple(item[len(prefix):] for item in MECHANIC_ITEMS if item not in in_pool)
+    return tuple(name for name in MECHANIC_NAMES if mechanic_item(name) not in in_pool)
 
 
 def build_item_registry() -> dict[str, int]:
@@ -575,7 +616,7 @@ def build_item_registry() -> dict[str, int]:
         + BLUEPRINT_PACK_ITEMS
         + HEIRLOOM_PACK_ITEMS
         + COUNCILLOR_PACK_ITEMS
-        + (FILLER_ITEM,)
+        + tuple(FILLER_WEIGHTS)
     )
     return {name: index for index, name in enumerate(dict.fromkeys(names), start=1)}
 

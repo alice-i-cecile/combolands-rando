@@ -279,7 +279,8 @@ namespace Combolands.Archipelago
         /// <summary>An unlock arriving mid-run shows its button straight away.</summary>
         internal static void OnItem(string item)
         {
-            if (item != "Mechanic." + Rerolls && item != "Mechanic." + Removes && item != "Mechanic.Dismisses") return;
+            var mechanic = Filler.MechanicFor(item);
+            if (mechanic != Rerolls && mechanic != Removes && mechanic != "Dismisses") return;
             GameApi.InvokeByName(GameApi.FindSingleton(Symbols.ConsumablesPanel), Symbols.RefreshSpecialConsumablesUI, true, true, true);
         }
 

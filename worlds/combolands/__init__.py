@@ -59,7 +59,7 @@ class CombolandsWorld(World):
 
         councillors = frozenset(self.random.sample(data.COUNCILLOR_NAMES, data.SEEDED_COUNCILLOR_COUNT))
         self.seeded_councillors = tuple(name for name in data.COUNCILLOR_NAMES if name in councillors)
-        self.pool_names = data.item_pool(self.seeded_guilds, self.seeded_councillors)
+        self.pool_names = data.item_pool(self.seeded_guilds, self.seeded_councillors, self.random)
 
         self.building_tier_seed = (
             self.random.randint(1, 2**31 - 1) if self.options.shuffle_building_tiers else 0

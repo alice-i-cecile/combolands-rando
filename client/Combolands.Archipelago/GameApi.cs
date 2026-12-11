@@ -153,6 +153,13 @@ namespace Combolands.Archipelago
         internal const string RemovesButton = "_removesButton";                           // ConsumablesPanel field
         internal const string DismissesButton = "_dismissesButton";                       // ConsumablesPanel field
         internal const string ConsumablesDivider = "_divider";                            // ConsumablesPanel field, GameObject
+        internal const string InteractionController = "InteractionController";            // Interaction
+        internal const string CurrentInteractionState = "CurrentInteractionState";        // InteractionController
+        internal const string SelectingBuilding = "SelectingBuilding";                    // the idle "pick a building" state
+        internal const string AddExtraWeek = "AddExtraWeek";                              // GameController
+        internal const string AddConsumable = "AddConsumable";                            // ConsumablesPanel (GameTag, int)
+        internal const string GetSpellSingle = "GetSpellSingle";                          // ConsumablesPool (GameTag[])
+        internal const string GetBuildingSupplySingle = "GetBuildingSupplySingle";        // ConsumablesPool (GameTag[])
         internal const string GetPaintRoll = "GetPaintRoll";                              // ConsumablesPool (int, GameTag[])
         internal const string ConsumablesPool = "ConsumablesPool";                        // GameState, SerializedMonoSingleton
         internal const string GetAllUnlockedCharacters = "get_GetAllUnlockedCharacters";  // UnlockStateController, HashSet<CouncilCharacter>
