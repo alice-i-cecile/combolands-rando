@@ -148,6 +148,12 @@ WIN_COUNT = 16
 WIN_COUNT_LOCATIONS: tuple[str, ...] = tuple(f"Wins.{count}" for count in range(1, WIN_COUNT + 1))
 """The 1st..16th victory in this slot, any pair, any rank (DESIGN.md 13, rows 24 and 37)."""
 
+
+def win_rank_items(count: int) -> int:
+    """Difficulty items logic expects before the ``count``th win: 0, 0, 1, 1, 2, 2, ... 7, 7."""
+    return (count - 1) // 2
+
+
 EARLY_WIN_COUNT = 2
 LATE_LOCATIONS: frozenset[str] = frozenset(
     WIN_COUNT_LOCATIONS[EARLY_WIN_COUNT:] + ("Gold.Hold.100",)
@@ -324,9 +330,11 @@ def build_location_rules() -> dict[str, RuleSpec]:
     rules[CLEAR_ALL_PAIRS_LOCATION] = RuleSpec(RULE_ALL_PAIRS)
     rules[CLEAR_ALL_PAIRS_RANK10_LOCATION] = RuleSpec(RULE_ALL_PAIRS_RANK10)
 
-    # Any seeded pair can win at the starting rank, so the win ladder needs nothing.
-    for location in WIN_COUNT_LOCATIONS:
-        rules[location] = RuleSpec(RULE_ALWAYS)
+    # Any seeded pair can win at the starting rank, so nothing is strictly needed. Pacing only: later
+    # wins expect more difficulty items, so a key item cannot hide on the 16th win while logic calls
+    # it reachable from the start (DESIGN.md 13, row 56).
+    for count, location in enumerate(WIN_COUNT_LOCATIONS, start=1):
+        rules[location] = RuleSpec(RULE_RANK_ITEMS, rank_items=win_rank_items(count))
 
     for location in ENDLESS_DEPTH_LOCATIONS:
         rules[location] = RuleSpec(RULE_ITEMS, items=(MECHANIC_ENDLESS,))

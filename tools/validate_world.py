@@ -179,8 +179,13 @@ def check_rules(data: ModuleType) -> str:
             f"Faction.{guild}: must need Guild.{guild}",
         )
 
-    for location in data.WIN_COUNT_LOCATIONS:
-        require(rules[location].kind == data.RULE_ALWAYS, f"{location}: the win ladder is unconditional")
+    for count, location in enumerate(data.WIN_COUNT_LOCATIONS, start=1):
+        spec = rules[location]
+        require(
+            spec.kind == data.RULE_RANK_ITEMS and spec.rank_items == (count - 1) // 2,
+            f"{location}: wins must need one more difficulty item every two wins",
+        )
+        require(spec.rank_items <= data.RANK_UP_COUNT, f"{location}: needs more items than exist")
 
     for cache in data.CACHE_LOCATIONS:
         require(rules[cache].kind == data.RULE_ALWAYS, f"{cache}: caches are unconditional")
