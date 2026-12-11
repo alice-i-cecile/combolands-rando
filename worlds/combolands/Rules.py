@@ -29,7 +29,9 @@ def _all_pairs_reached(state: CollectionState, player: int) -> bool:
     return all(state.can_reach(pair, "Location", player) for pair in data.PAIR_LOCATIONS)
 
 
-def make_rule(spec: data.RuleSpec, player: int, seeded_guilds: tuple[str, ...]) -> AccessRule:
+def make_rule(
+    spec: data.RuleSpec, player: int, seeded_guilds: tuple[str, ...], pool: frozenset[str]
+) -> AccessRule:
     seeded = frozenset(seeded_guilds)
 
     match spec.kind:
@@ -41,9 +43,22 @@ def make_rule(spec: data.RuleSpec, player: int, seeded_guilds: tuple[str, ...]) 
             )
             return lambda state: all(state.has(name, player) for name in required)
         case data.RULE_ITEMS:
-            return lambda state: all(state.has(name, player) for name in spec.items)
+            # An item this seed never sends is free from the start (slot_data.free_mechanics),
+            # so it is not a requirement here either.
+            items = tuple(name for name in spec.items if name in pool)
+            return lambda state: all(state.has(name, player) for name in items)
         case data.RULE_RANK_ITEMS:
             return lambda state: has_rank_items(state, player, spec.rank_items)
+        case data.RULE_REQUIRES:
+            guilds = tuple(
+                data.guild_item_name(guild) for guild in spec.guilds if guild not in seeded
+            )
+            items = tuple(name for name in spec.items if name in pool)
+            needed = guilds + items
+            return lambda state: all(state.has(name, player) for name in needed)
+        case data.RULE_ANY:
+            options = tuple(make_rule(option, player, seeded_guilds, pool) for option in spec.alternatives)
+            return lambda state: any(option(state) for option in options)
         case data.RULE_ALL_PAIRS:
             return lambda state: _all_pairs_reached(state, player)
         case data.RULE_ALL_PAIRS_RANK10:
@@ -59,8 +74,9 @@ def set_rules(world: CombolandsWorld) -> None:
     run = world.multiworld.get_region(RUN_REGION, world.player)
     location_names = {location.name for location in run.locations}
     assert set(specs) == location_names, "every location must get exactly one rule"
+    pool = frozenset(world.pool_names)
     for location in run.locations:
-        world.set_rule(location, make_rule(specs[location.name], world.player, world.seeded_guilds))
+        world.set_rule(location, make_rule(specs[location.name], world.player, world.seeded_guilds, pool))
 
 
 def set_completion_condition(world: CombolandsWorld) -> None:

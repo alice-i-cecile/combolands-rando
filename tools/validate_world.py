@@ -28,16 +28,20 @@ EXPECTED_LOCATION_COUNTS = {
     "Pair": 21,
     "Rank": 10,
     "Milestone": 9,
-    "MilestoneAtRank": 9,
     "Quest": 12,
     "Faction": 9,
     "Cache": 10,
-    "Endless": 1,
+    "Endless": 6,
     "Clear": 2,
+    "Wins": 16,
+    "Temple": 1,
+    "Collection": 2,
+    "Gold": 5,
+    "Unlock": 2,
+    "Council": 15,
 }
-TOTAL_LOCATIONS = 83
-TOTAL_ITEMS = 83
-EXPECTED_BIAS_TOTAL = 68
+TOTAL_LOCATIONS = sum(EXPECTED_LOCATION_COUNTS.values())
+TOTAL_ITEMS = TOTAL_LOCATIONS  # exactly one item per location
 GOALS = ("rank10", "pairs")
 PAIRS_REQUIRED_CHOICES = (5, 10, 21)
 
@@ -71,19 +75,24 @@ def load_data_module() -> ModuleType:
 
 def check_locations(data: ModuleType) -> str:
     locations = data.LOCATION_ORDER
-    require(len(locations) == TOTAL_LOCATIONS, f"expected 83 locations, found {len(locations)}")
+    require(len(locations) == TOTAL_LOCATIONS, f"expected {TOTAL_LOCATIONS} locations, found {len(locations)}")
     require(len(set(locations)) == len(locations), "duplicate location name")
 
     prefixes = {
         "Pair": "Pair.",
         "Rank": "Rank.",
         "Milestone": "Milestone.",
-        "MilestoneAtRank": "MilestoneAtRank.",
         "Quest": "Quest.",
         "Faction": "Faction.",
         "Cache": "Cache.Shop.",
         "Endless": "Endless.",
         "Clear": "Clear.",
+        "Wins": "Wins.",
+        "Temple": "Temple.",
+        "Collection": "Collection.",
+        "Gold": "Gold.",
+        "Unlock": "Unlock.",
+        "Council": "Council.",
     }
     for group, prefix in prefixes.items():
         found = sum(name.startswith(prefix) for name in locations)
@@ -138,29 +147,28 @@ def check_rules(data: ModuleType) -> str:
             f"Milestone.{milestone}: milestone checks are unconditional",
         )
 
-    milestone_at_rank = [rules[f"MilestoneAtRank.{name}"].rank_items for name in data.MILESTONES]
-    require(
-        milestone_at_rank == list(range(1, 10)),
-        f"MilestoneAtRank must escalate 2..10, got requirements {milestone_at_rank}",
-    )
-
     quest_items = dict(data.QUEST_MECHANIC_ITEM)
     require(
         quest_items
         == {
-            "UseSpells": "Mechanic.Potions",
-            "BuildBlueprints": "Mechanic.Blueprints",
+            "RerollTimes": "Mechanic.Rerolls",
+            "RemoveBuildings": "Mechanic.Removes",
+            "DismissBuildings": "Mechanic.Dismisses",
             "FinishEarly": "Mechanic.ChooseWhenToEndMilestone",
+            "BuildBlueprints": "Mechanic.Blueprints",
+            "UseBuildingSupplies": "Mechanic.BuildingSupplies",
+            "UseSpells": "Mechanic.Potions",
         },
-        "quest mechanic requirements do not match DESIGN.md 11.1",
+        "quest mechanic requirements do not match DESIGN.md 13 (rows 21-22)",
     )
     for quest in data.QUEST_TYPES:
         spec = rules[f"Quest.{quest}"]
         required_item = quest_items.get(quest)
-        if required_item is None:
-            require(spec.kind == data.RULE_ALWAYS, f"Quest.{quest}: should be unconditional")
-        else:
-            require(spec.items == (required_item,), f"Quest.{quest}: should need {required_item}")
+        expected = (data.MECHANIC_COUNCIL, required_item) if required_item else (data.MECHANIC_COUNCIL,)
+        require(
+            spec.kind == data.RULE_ITEMS and spec.items == expected,
+            f"Quest.{quest}: should need {expected}",
+        )
 
     for guild in data.GUILDS:
         require(
@@ -168,6 +176,9 @@ def check_rules(data: ModuleType) -> str:
             and rules[f"Faction.{guild}"].guilds == (guild,),
             f"Faction.{guild}: must need Guild.{guild}",
         )
+
+    for location in data.WIN_COUNT_LOCATIONS:
+        require(rules[location].kind == data.RULE_ALWAYS, f"{location}: the win ladder is unconditional")
 
     for cache in data.CACHE_LOCATIONS:
         require(rules[cache].kind == data.RULE_ALWAYS, f"{cache}: caches are unconditional")
@@ -190,69 +201,50 @@ def check_rules(data: ModuleType) -> str:
         for guild in spec.guilds:
             require(guild in data.GUILDS, f"{name}: unknown guild {guild!r}")
             require(data.guild_item_name(guild) in registry, f"{name}: no item for guild {guild!r}")
-        for item in spec.items:
+        for item in data.rule_items(spec):
             require(item in registry, f"{name}: rule requires unregistered item {item!r}")
 
     return f"{len(rules)} rules, one per location, {len(kinds)} rule kinds"
 
 
-def check_item_bias(data: ModuleType) -> tuple[dict[str, int], str]:
-    require(set(data.ITEM_BIAS) == {"content", "balanced", "systemic"}, "unexpected item_bias presets")
+def check_item_counts(data: ModuleType) -> str:
+    content = len(data.content_item_names(data.COUNCILLOR_NAMES[: data.SEEDED_COUNCILLOR_COUNT]))
+    expected_content = (
+        len(data.BUILDING_BUNDLES)
+        + len(data.HEIRLOOM_BUNDLES)
+        + len(data.COUNCILLOR_ITEMS)
+        - data.SEEDED_COUNCILLOR_COUNT
+    )
+    require(content == expected_content, f"content items: {content}, expected {expected_content}")
+    filler = TOTAL_ITEMS - data.FIXED_ITEM_COUNT - content
+    require(filler >= 0, f"fixed {data.FIXED_ITEM_COUNT} + content {content} exceed the location count {TOTAL_ITEMS}")
+    council = tuple(name.split(".", 1)[1] for name in data.LOCATION_ORDER if name.startswith(data.COUNCIL_TIER_PREFIX))
+    require(council == data.ALL_COUNCILLORS, "Council.<Name> locations must list ALL_COUNCILLORS in order")
     require(
-        data.BIAS_ITEM_COUNT == EXPECTED_BIAS_TOTAL,
-        f"BIAS_ITEM_COUNT is {data.BIAS_ITEM_COUNT}, expected {EXPECTED_BIAS_TOTAL}",
+        not set(data.EARNED_COUNCILLORS) & set(data.COUNCILLOR_NAMES),
+        "the Wizard and the Spymaster are earned, never items or seeded",
     )
-    caps = {
-        "buildings": len(data.BUILDING_BUNDLES),
-        "heirlooms": len(data.HEIRLOOM_BUNDLES),
-        "councillors": len(data.COUNCILLOR_ITEMS),
-        "mechanics": len(data.MECHANIC_ITEMS),
-    }
-    for bias, allocation in data.ITEM_BIAS.items():
-        require(
-            sum(allocation.values()) == EXPECTED_BIAS_TOTAL,
-            f"{bias}: preset sums to {sum(allocation.values())}, expected {EXPECTED_BIAS_TOTAL}",
-        )
-        produced = len(data.bias_item_names(bias))
-        require(
-            produced == EXPECTED_BIAS_TOTAL,
-            f"{bias}: produced {produced} items, expected {EXPECTED_BIAS_TOTAL}",
-        )
-        for bucket, capacity in caps.items():
-            require(
-                allocation[bucket] <= capacity,
-                f"{bias}: wants {allocation[bucket]} {bucket} items, only {capacity} exist",
-            )
-
-    require(
-        data.FIXED_ITEM_COUNT == 15,
-        f"fixed items (rank + guild) must be 15, found {data.FIXED_ITEM_COUNT}",
-    )
-    require(
-        data.FIXED_ITEM_COUNT + EXPECTED_BIAS_TOTAL == TOTAL_ITEMS,
-        "fixed + bias items must equal the location count",
-    )
-    summary = ", ".join(
-        f"{bias} {sum(allocation.values())}" for bias, allocation in data.ITEM_BIAS.items()
-    )
-    return dict(caps), summary
+    return f"{data.FIXED_ITEM_COUNT} fixed + {content} content + {filler} {data.FILLER_ITEM} = {TOTAL_ITEMS}"
 
 
 def check_item_pools(data: ModuleType) -> str:
     registry = data.build_item_registry()
     seeded_triples = list(itertools.combinations(data.MAJOR_GUILDS, data.SEEDED_GUILD_COUNT))
     require(len(seeded_triples) == 35, "expected 35 three-guild starting combinations")
+    councillor_triples = list(
+        itertools.combinations(data.COUNCILLOR_NAMES, data.SEEDED_COUNCILLOR_COUNT)
+    )
 
     pools = 0
     combinations = 0
-    for bias, goal, pairs_required in itertools.product(
-        data.ITEM_BIAS, GOALS, PAIRS_REQUIRED_CHOICES
-    ):
+    for goal, pairs_required in itertools.product(GOALS, PAIRS_REQUIRED_CHOICES):
         combinations += 1
-        for seeded in seeded_triples:
-            pool = data.item_pool(bias, seeded)
+        for index, seeded in enumerate(seeded_triples):
+            # Councillor seeding is orthogonal to guild seeding; rotate through triples.
+            councillors = councillor_triples[index % len(councillor_triples)]
+            pool = data.item_pool(seeded, councillors)
             pools += 1
-            context = f"{bias}/{goal}/{pairs_required}/{'-'.join(seeded)}"
+            context = f"{goal}/{pairs_required}/{'-'.join(seeded)}"
             require(len(pool) == TOTAL_ITEMS, f"{context}: {len(pool)} items, expected {TOTAL_ITEMS}")
             require(
                 sum(name == data.RANK_UP_ITEM for name in pool) == data.RANK_UP_COUNT,
@@ -272,13 +264,20 @@ def check_item_pools(data: ModuleType) -> str:
             missing = set(pool) - set(registry)
             require(not missing, f"{context}: unregistered item names {sorted(missing)}")
 
-            logical_items = set(data.LOGIC_REQUIRED_MECHANICS)
-            absent = sorted(logical_items - set(pool))
-            require(not absent, f"{context}: logic requires {absent} but the pool lacks them")
+            seeded_items = {data.councillor_item_name(name) for name in councillors}
+            require(
+                not seeded_items & set(pool),
+                f"{context}: seeded councillors {sorted(seeded_items & set(pool))} are also items",
+            )
 
-    require(combinations == 18, f"expected 18 option combinations, checked {combinations}")
+            # Every seed ships every mechanic (DESIGN.md 13, row 23), so none is ever free.
+            missing_mechanics = sorted(set(data.MECHANIC_ITEMS) - set(pool))
+            require(not missing_mechanics, f"{context}: mechanics missing from the pool {missing_mechanics}")
+            require(not data.free_mechanics(pool), f"{context}: free mechanics should be empty")
+
+    require(combinations == 6, f"expected 6 option combinations, checked {combinations}")
     return (
-        f"{combinations}/18 option combinations x {len(seeded_triples)}/35 seeded triples"
+        f"{combinations}/6 option combinations x {len(seeded_triples)}/35 seeded triples"
         f" -> {TOTAL_ITEMS} items ({pools} pools)"
     )
 
@@ -327,11 +326,10 @@ def main() -> int:
     print("Combolands world validation")
 
     try:
-        caps, bias_summary = check_item_bias(data)
         results = (
             ("locations", check_locations(data)),
             ("rules", check_rules(data)),
-            ("item bias", f"{bias_summary} (68 each; capacity {caps})"),
+            ("item counts", check_item_counts(data)),
             ("item pools", check_item_pools(data)),
             ("registries", check_registries(data)),
             ("game ids", check_no_numeric_game_ids(data)),

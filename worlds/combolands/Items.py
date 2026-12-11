@@ -1,7 +1,7 @@
-"""The 83 Combolands items.
+"""The 91 Combolands items.
 
-Nine fungible ``Rank Up`` items, the six guild unlocks that are not seeded, and the
-68 unlocks allocated by the ``item_bias`` preset (DESIGN.md 7).
+Nine fungible ``Rank Up`` items, the six guild unlocks that are not seeded, the fixed
+mechanic/slot/shop/pack items, and every content unlock (DESIGN.md 13).
 """
 
 from __future__ import annotations
@@ -23,6 +23,8 @@ _PROGRESSION_ITEMS = frozenset(
         data.RANK_UP_ITEM,
         *data.GUILD_ITEM_NAMES,
         *data.LOGIC_REQUIRED_MECHANICS,
+        # Anything any access rule can depend on, or the fill would not count it.
+        *(item for spec in data.build_location_rules().values() for item in data.rule_items(spec)),
     )
 )
 """Items the goal needs.  Content unlocks are filler by design: nothing in the goal
@@ -44,8 +46,7 @@ def create_item(world: CombolandsWorld, name: str) -> CombolandsItem:
 
 
 def create_all_items(world: CombolandsWorld) -> None:
-    bias = world.options.item_bias.current_key
-    item_names = data.item_pool(bias, world.seeded_guilds)
+    item_names = world.pool_names
     # The item budget is arithmetic, not taste: every location must hold exactly one item.
     assert len(item_names) == len(data.LOCATION_ORDER), (
         f"item pool has {len(item_names)} items for {len(data.LOCATION_ORDER)} locations"
@@ -55,5 +56,5 @@ def create_all_items(world: CombolandsWorld) -> None:
 
 
 def filler_item_name(world: CombolandsWorld) -> str:
-    """A repeatable content unlock, used if core removes an item from the pool."""
-    return world.random.choice(data.BUILDING_BUNDLES)
+    """Used if core (or another world's plando) needs filler from this world."""
+    return data.FILLER_ITEM

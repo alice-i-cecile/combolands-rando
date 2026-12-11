@@ -11,6 +11,7 @@ in the pool and how hard the game gets (DESIGN.md 1).
 
 from __future__ import annotations
 
+from collections import Counter
 from typing import Any, Mapping
 
 from worlds.AutoWorld import World
@@ -40,12 +41,22 @@ class CombolandsWorld(World):
     seeded_guilds: tuple[str, ...]
     """The three major guilds unlocked from the start of this seed."""
 
+    seeded_councillors: tuple[str, ...]
+    """The three councillors unlocked from the start of this seed (bare names)."""
+
+    pool_names: tuple[str, ...]
+    """This seed's item pool by name; rules drop requirements on items it lacks."""
+
     required_pairs: tuple[str, ...]
     """The pair locations the ``pairs`` goal requires; empty for ``rank10``."""
 
     def generate_early(self) -> None:
         chosen = frozenset(self.random.sample(data.MAJOR_GUILDS, data.SEEDED_GUILD_COUNT))
         self.seeded_guilds = tuple(guild for guild in data.MAJOR_GUILDS if guild in chosen)
+
+        councillors = frozenset(self.random.sample(data.COUNCILLOR_NAMES, data.SEEDED_COUNCILLOR_COUNT))
+        self.seeded_councillors = tuple(name for name in data.COUNCILLOR_NAMES if name in councillors)
+        self.pool_names = data.item_pool(self.seeded_guilds, self.seeded_councillors)
 
         if self.options.goal.value == Goal.option_pairs:
             pair_count = self.options.pairs_required.value
@@ -75,9 +86,13 @@ class CombolandsWorld(World):
             "protocol": data.PROTOCOL_VERSION,
             "game_build": data.GAME_BUILD,
             "seeded_guilds": list(self.seeded_guilds),
+            "seeded_councillors": list(self.seeded_councillors),
             "required_pairs": list(self.required_pairs),
             "goal": self.options.goal.current_key,
             "rank_ups_required": data.RANK_UP_COUNT,
+            "free_mechanics": list(data.free_mechanics(self.pool_names)),
+            # Every item this slot can receive, with counts, for the client's item tracker.
+            "item_pool": dict(Counter(self.pool_names)),
         }
 
 

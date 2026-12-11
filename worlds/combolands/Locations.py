@@ -1,4 +1,4 @@
-"""The 83 Combolands check locations, all inside the ``Run`` region."""
+"""The 91 Combolands check locations, all inside the ``Run`` region."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ LOCATION_NAME_TO_ID: dict[str, int] = data.build_location_registry()
 assert len(LOCATION_NAME_TO_ID) == len(data.LOCATION_ORDER), "location registry is incomplete"
 assert len(set(LOCATION_NAME_TO_ID.values())) == len(LOCATION_NAME_TO_ID), "duplicate location id"
 
-_EXCLUDED_LOCATIONS = frozenset(data.CACHE_LOCATIONS)
+_EXCLUDED_LOCATIONS = frozenset(data.CACHE_LOCATIONS + data.GOLD_EXCLUDED_LOCATIONS)
 """Shop caches are genuinely missable, so they must never hold a progression item.
 
 Marking them EXCLUDED keeps the fill algorithm from placing anything goal-critical

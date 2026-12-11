@@ -44,6 +44,10 @@ GUILDS: tuple[str, ...] = tuple(sorted(MAJOR_GUILDS + MINOR_GUILDS))
 """All nine guilds that have a ``Faction.<G>`` check and a ``Guild.<G>`` item."""
 
 SEEDED_GUILD_COUNT = 3
+SEEDED_COUNCILLOR_COUNT = 3
+"""Councillors unlocked from the start of every seed. Vanilla starts with none, but quests
+draw three unlocked councillors per round, so without these the quest checks could only open
+after three Councillor items arrived (DESIGN.md 13, row 22)."""
 """Guilds unlocked from the start of a seed; they never appear as items (DESIGN.md 5)."""
 
 
@@ -68,7 +72,8 @@ PAIR_LOCATIONS: tuple[str, ...] = tuple(
 # ---------------------------------------------------------------------------
 
 MAX_RANK = 10
-RANK_UP_ITEM = "Rank Up"
+RANK_UP_ITEM = "Progressive Difficulty"
+"""Raises the highest selectable rank by one (DESIGN.md 13, row 44; was "Rank Up")."""
 RANK_UP_COUNT = 9
 """Nine rank items reach rank 10; rank 1 is the starting state (DESIGN.md 5)."""
 
@@ -87,17 +92,7 @@ MILESTONES: tuple[str, ...] = (
     "Metropolis",
 )
 
-MILESTONE_AT_RANK_REQUIREMENT: tuple[int, ...] = tuple(range(2, MAX_RANK + 1))
-"""Required rank per milestone, index-aligned with ``MILESTONES``.
-
-Escalating rather than flat so the nine checks spread across the climb instead of
-all firing on the first rank-5 win (DESIGN.md 6).
-"""
-
 MILESTONE_LOCATIONS: tuple[str, ...] = tuple(f"Milestone.{name}" for name in MILESTONES)
-MILESTONE_AT_RANK_LOCATIONS: tuple[str, ...] = tuple(
-    f"MilestoneAtRank.{name}" for name in MILESTONES
-)
 
 # The twelve CouncilQuestType values, in the game's own order, excluding None.
 QUEST_TYPES: tuple[str, ...] = (
@@ -122,6 +117,32 @@ CACHE_LOCATIONS: tuple[str, ...] = tuple(
 
 FACTION_LOCATIONS: tuple[str, ...] = tuple(f"Faction.{guild}" for guild in GUILDS)
 
+WIN_COUNT = 16
+WIN_COUNT_LOCATIONS: tuple[str, ...] = tuple(f"Wins.{count}" for count in range(1, WIN_COUNT + 1))
+"""The 1st..16th victory in this slot, any pair, any rank (DESIGN.md 13, rows 24 and 37)."""
+
+ENDLESS_DEPTHS: tuple[int, ...] = (1, 3, 5, 10, 15)
+ENDLESS_DEPTH_LOCATIONS: tuple[str, ...] = tuple(f"Endless.{depth}" for depth in ENDLESS_DEPTHS)
+"""Reach Endless I/III/V/X/XV; XV is the game's own second win screen (DESIGN.md 13, row 32)."""
+
+TEMPLE_LOCATION = "Temple.Complete"
+"""The Temple's South Wing, last of North -> East -> West -> South, is built (row 33)."""
+
+COLLECTION_LOCATIONS: tuple[str, ...] = ("Collection.Bookshelf", "Collection.JewelleryBox")
+"""A full Bookshelf / Jewellery Box is unequipped and transforms (row 34)."""
+
+GOLD_THRESHOLDS: tuple[int, ...] = (30, 60, 100, 200, 500)
+GOLD_LOCATIONS: tuple[str, ...] = tuple(f"Gold.Hold.{amount}" for amount in GOLD_THRESHOLDS)
+GOLD_EXCLUDED_LOCATIONS: tuple[str, ...] = ("Gold.Hold.200", "Gold.Hold.500")
+"""Hold that much gold at once (row 35). The top two are excluded until real numbers are seen."""
+
+UNLOCK_LOCATIONS: tuple[str, ...] = ("Unlock.Arcane", "Unlock.Rogues")
+
+COUNCIL_TIER_PREFIX = "Council."
+"""``Council.<Name>``: take that councillor to their top tier in a run (DESIGN.md 13, row 38).
+Built from ``ALL_COUNCILLORS`` in ``LOCATION_ORDER``, which is defined after the item tables."""
+"""The first Wizard / Spymaster vote in any run: vanilla's unlock trigger (row 36)."""
+
 ENDLESS_LOCATION = "Endless.Reach"
 CLEAR_ALL_PAIRS_LOCATION = "Clear.AllPairs"
 CLEAR_ALL_PAIRS_RANK10_LOCATION = "Clear.AllPairsRank10"
@@ -135,13 +156,22 @@ LOCATION_ORDER: tuple[str, ...] = (
     PAIR_LOCATIONS
     + RANK_LOCATIONS
     + MILESTONE_LOCATIONS
-    + MILESTONE_AT_RANK_LOCATIONS
     + tuple(f"Quest.{quest}" for quest in QUEST_TYPES)
     + FACTION_LOCATIONS
     + CACHE_LOCATIONS
     + SPECIAL_LOCATIONS
+    + WIN_COUNT_LOCATIONS
+    + ENDLESS_DEPTH_LOCATIONS
+    + (TEMPLE_LOCATION,)
+    + COLLECTION_LOCATIONS
+    + GOLD_LOCATIONS
+    + UNLOCK_LOCATIONS
+    + tuple(f"{COUNCIL_TIER_PREFIX}{name}" for name in (
+        "Admiral", "Antiquarian", "Artist", "Druid", "Farmer", "Fool", "Inventor", "Merchant",
+        "Politician", "Ranger", "Sensei", "Spymaster", "Tycoon", "Wizard", "Witch",
+    ))
 )
-"""The 83 locations in canonical order.  Append-only: location ids are positional."""
+"""Every location in canonical order.  Append-only: location ids are positional."""
 
 # ---------------------------------------------------------------------------
 # Access rules, as data
@@ -153,9 +183,22 @@ RULE_ITEMS = "items"
 RULE_RANK_ITEMS = "rank_items"
 RULE_ALL_PAIRS = "all_pairs"
 RULE_ALL_PAIRS_RANK10 = "all_pairs_rank10"
+RULE_REQUIRES = "requires"
+"""Every listed guild (seeded ones are free) and every listed item."""
+RULE_ANY = "any"
+"""At least one of ``alternatives`` holds."""
 
 RULE_KINDS: frozenset[str] = frozenset(
-    {RULE_ALWAYS, RULE_GUILDS, RULE_ITEMS, RULE_RANK_ITEMS, RULE_ALL_PAIRS, RULE_ALL_PAIRS_RANK10}
+    {
+        RULE_ALWAYS,
+        RULE_GUILDS,
+        RULE_ITEMS,
+        RULE_RANK_ITEMS,
+        RULE_ALL_PAIRS,
+        RULE_ALL_PAIRS_RANK10,
+        RULE_REQUIRES,
+        RULE_ANY,
+    }
 )
 
 
@@ -171,24 +214,39 @@ class RuleSpec:
     guilds: tuple[str, ...] = ()
     items: tuple[str, ...] = ()
     rank_items: int = 0
+    alternatives: tuple["RuleSpec", ...] = ()
+
+
+def rule_items(spec: RuleSpec) -> frozenset[str]:
+    """Every item a rule can depend on, through any alternative."""
+    found = set(spec.items)
+    for alternative in spec.alternatives:
+        found |= rule_items(alternative)
+    return frozenset(found)
 
 
 MECHANIC_ENDLESS = "Mechanic.Endless"
+MECHANIC_COUNCIL = "Mechanic.Council"
+"""Quests only appear while the Council mechanic is unlocked, so every quest check needs it."""
 
 QUEST_MECHANIC_ITEM: tuple[tuple[str, str], ...] = (
+    ("RerollTimes", "Mechanic.Rerolls"),
+    ("RemoveBuildings", "Mechanic.Removes"),
+    ("DismissBuildings", "Mechanic.Dismisses"),
     ("FinishEarly", "Mechanic.ChooseWhenToEndMilestone"),
     ("BuildBlueprints", "Mechanic.Blueprints"),
+    ("UseBuildingSupplies", "Mechanic.BuildingSupplies"),
     ("UseSpells", "Mechanic.Potions"),
 )
-"""The three quest checks that need a mechanic item, giving mechanics real logic weight."""
+"""Quest checks that need a second mechanic on top of Council, to be completable at all."""
 
-LOGIC_REQUIRED_MECHANICS: tuple[str, ...] = (
-    "Mechanic.Potions",
-    "Mechanic.Blueprints",
-    "Mechanic.ChooseWhenToEndMilestone",
-    MECHANIC_ENDLESS,
+LOGIC_REQUIRED_MECHANICS: tuple[str, ...] = tuple(
+    dict.fromkeys((MECHANIC_COUNCIL, MECHANIC_ENDLESS, *(item for _, item in QUEST_MECHANIC_ITEM)))
 )
-"""Mechanics referenced by access rules, so every ``item_bias`` preset must include them."""
+"""Mechanics referenced by access rules; progression items whenever a pool contains them.
+
+A preset need not ship all of them: a mechanic missing from a seed's pool is free from the
+start (``free_mechanics``), so ``Rules.make_rule`` drops it from the requirement."""
 
 
 def build_location_rules() -> dict[str, RuleSpec]:
@@ -206,14 +264,10 @@ def build_location_rules() -> dict[str, RuleSpec]:
     for name in MILESTONES:
         rules[f"Milestone.{name}"] = RuleSpec(RULE_ALWAYS)
 
-    for name, required_rank in zip(MILESTONES, MILESTONE_AT_RANK_REQUIREMENT):
-        rules[f"MilestoneAtRank.{name}"] = RuleSpec(RULE_RANK_ITEMS, rank_items=required_rank - 1)
-
     for quest in QUEST_TYPES:
         required_item = quest_requirements.get(quest)
-        rules[f"Quest.{quest}"] = (
-            RuleSpec(RULE_ITEMS, items=(required_item,)) if required_item else RuleSpec(RULE_ALWAYS)
-        )
+        items = (MECHANIC_COUNCIL, required_item) if required_item else (MECHANIC_COUNCIL,)
+        rules[f"Quest.{quest}"] = RuleSpec(RULE_ITEMS, items=items)
 
     for guild in GUILDS:
         rules[f"Faction.{guild}"] = RuleSpec(RULE_GUILDS, guilds=(guild,))
@@ -224,7 +278,42 @@ def build_location_rules() -> dict[str, RuleSpec]:
     rules[ENDLESS_LOCATION] = RuleSpec(RULE_ITEMS, items=(MECHANIC_ENDLESS,))
     rules[CLEAR_ALL_PAIRS_LOCATION] = RuleSpec(RULE_ALL_PAIRS)
     rules[CLEAR_ALL_PAIRS_RANK10_LOCATION] = RuleSpec(RULE_ALL_PAIRS_RANK10)
+
+    # Any seeded pair can win at the starting rank, so the win ladder needs nothing.
+    for location in WIN_COUNT_LOCATIONS:
+        rules[location] = RuleSpec(RULE_ALWAYS)
+
+    for location in ENDLESS_DEPTH_LOCATIONS:
+        rules[location] = RuleSpec(RULE_ITEMS, items=(MECHANIC_ENDLESS,))
+
+    # All four wings are on Civic level 5, i.e. Buildings.Civic.T3 (measured 2026-12-11, row 33).
+    rules[TEMPLE_LOCATION] = RuleSpec(RULE_REQUIRES, guilds=("Civic",), items=("Buildings.Civic.T3",))
+
+    # Conservative: which bundles hold books, gems and the containers is only known at runtime.
+    collection = RuleSpec(RULE_ITEMS, items=(MECHANIC_HEIRLOOMS, SLOT_HEIRLOOM_ITEM, *HEIRLOOM_BUNDLES))
+    for location in COLLECTION_LOCATIONS:
+        rules[location] = collection
+
+    for location in GOLD_LOCATIONS:
+        rules[location] = RuleSpec(RULE_ALWAYS)
+
+    # The vanilla routes to the first Wizard / Spymaster vote (rows 36 and 41): Lost Crown (the
+    # Jewellery Box's reward) gives a Wizard favour; the Witch's quest offers a Spymaster favour.
+    earned = {
+        "Wizard": RuleSpec(RULE_ITEMS, items=(MECHANIC_COUNCIL, *collection.items)),
+        "Spymaster": RuleSpec(RULE_ITEMS, items=(MECHANIC_COUNCIL, councillor_item_name("Witch"))),
+    }
+    rules["Unlock.Arcane"] = earned["Wizard"]
+    rules["Unlock.Rogues"] = earned["Spymaster"]
+    for name in ALL_COUNCILLORS:
+        rules[f"{COUNCIL_TIER_PREFIX}{name}"] = earned.get(name) or RuleSpec(
+            RULE_ITEMS, items=(MECHANIC_COUNCIL, councillor_item_name(name))
+        )
     return rules
+
+
+MECHANIC_HEIRLOOMS = "Mechanic.Heirlooms"
+SLOT_HEIRLOOM_ITEM = "Slot.Heirloom"
 
 
 # ---------------------------------------------------------------------------
@@ -233,7 +322,7 @@ def build_location_rules() -> dict[str, RuleSpec]:
 
 # Building grants.  Four contiguous bundles per major guild, plus six for Neutral,
 # whose unlock track is the deepest in the game (14 levels).  7 * 4 + 6 = 34, which
-# is exactly what the ``content`` bias spends (DESIGN.md 7 and 11.3).
+# is every building bundle, and every seed ships all of them (DESIGN.md 11.3, 13).
 BUILDING_BUNDLES: tuple[str, ...] = (
     tuple(f"Buildings.{guild}.T{tier}" for guild in MAJOR_GUILDS for tier in range(1, 5))
     + tuple(f"Buildings.Neutral.T{tier}" for tier in range(1, 7))
@@ -241,14 +330,14 @@ BUILDING_BUNDLES: tuple[str, ...] = (
 
 # Heirloom grants are bundled separately from buildings: two per major guild.
 HEIRLOOM_BUNDLES: tuple[str, ...] = tuple(
-    f"Heirlooms.{guild}.H{tier}" for guild in MAJOR_GUILDS for tier in (1, 2)
+    f"Heirlooms.{guild}.H{tier}" for guild in MAJOR_GUILDS + ("Neutral",) for tier in (1, 2)
 )
+"""Neutral included: its track is claimed like every other, so without these any heirloom on it
+could never unlock (DESIGN.md 13, row 40). The client logs each guild's heirloom count."""
 
-COUNCILLOR_ITEMS: tuple[str, ...] = tuple(
-    f"Councillor.{name}"
-    for name in (
-        "Admiral",
-        "Antiquarian",
+ALL_COUNCILLORS: tuple[str, ...] = (
+    "Admiral",
+    "Antiquarian",
         "Artist",
         "Druid",
         "Farmer",
@@ -262,114 +351,85 @@ COUNCILLOR_ITEMS: tuple[str, ...] = tuple(
         "Tycoon",
         "Wizard",
         "Witch",
-    )
 )
+"""Every council character; each has a ``Council.<Name>`` top-tier check."""
+
+EARNED_COUNCILLORS: tuple[str, ...] = ("Wizard", "Spymaster")
+"""Never items and never seeded: the first vote unlocks them, as in vanilla. The client grants them
+for good once ``Unlock.Arcane`` / ``Unlock.Rogues`` is checked (DESIGN.md 13, row 41)."""
+
+COUNCILLOR_NAMES: tuple[str, ...] = tuple(name for name in ALL_COUNCILLORS if name not in EARNED_COUNCILLORS)
+"""Councillors that are items (or seeded)."""
+
+COUNCILLOR_ITEMS: tuple[str, ...] = tuple(f"Councillor.{name}" for name in COUNCILLOR_NAMES)
+
+
+def councillor_item_name(name: str) -> str:
+    return f"Councillor.{name}"
 
 # The GameMechanicUnlock names.  Ranks is omitted: Archipelago owns the rank gate.
 MECHANIC_ITEMS: tuple[str, ...] = tuple(
     f"Mechanic.{name}"
     for name in (
-        # The four that access rules depend on come first so that every bias, including
-        # the leanest, keeps generation satisfiable.
+        # Every seed ships all of these (DESIGN.md 13, row 23). Absent: Shop (structural, always available), Gold (the run economy, always
+        # available) and Consumables (derived from Blueprints/BuildingSupplies/Potions, as in
+        # vanilla). Rerolls, Removes, ShopRefresh and Paint are not game mechanics: the client
+        # enforces them. Paint replaces vanilla's RainbowPaint and GhostPaint (DESIGN.md 13, row 42).
         "Potions",
         "Blueprints",
         "ChooseWhenToEndMilestone",
         "Endless",
-        "Shop",
         "Council",
+        "Rerolls",
+        "Removes",
         "Dismisses",
         "Heirlooms",
-        "Consumables",
         "BuildingSupplies",
-        "Gold",
+        # Gold is deliberately absent: it is the run economy itself (gold income, the gold
+        # counter, shop purchases), so the client treats it as always available. Gating it
+        # made the shop useless and EarnGold uncompletable (rehearsal, 2026-12-11).
         "GoldPerWeekEarly",
         "Skip",
-        "RainbowPaint",
-        "GhostPaint",
+        "Paint",
+        "ShopRefresh",
     )
 )
 
-SLOT_ITEMS: tuple[str, ...] = ("Slot.Heirloom", "Slot.Consumable")
-SHOP_SLOT_ITEMS: tuple[str, ...] = ("ShopSlot.Individual", "ShopSlot.Pack")
+SLOT_ITEMS: tuple[str, ...] = ("Slot.Heirloom",) * 5 + ("Slot.Consumable",) * 2
+"""Shipped in every seed. Runs start with 1 heirloom and 1 consumable slot; finding all of these
+restores vanilla's 6 and 3 (DESIGN.md 13, row 26)."""
+SHOP_SLOT_ITEMS: tuple[str, ...] = ("ShopSlot.Individual",) * 2 + ("ShopSlot.Pack",) * 2
+"""Shipped in every seed. Each visit shows vanilla's shop minus the shop-slot items not yet found,
+so finding all four restores the vanilla shop (DESIGN.md 13, row 29)."""
 
-# Pack kinds.  Legendary is deliberately absent: its roll weight is 0 in vanilla, so the
-# grant would be dead on arrival (SCOUTING.md 2).
-PACK_KINDS: tuple[str, ...] = (
-    "PackKind.Common",
-    "PackKind.Uncommon",
-    "PackKind.Rare",
-    "PackKind.Masterwork",
-    "PackKind.Heirloom",
-    "PackKind.Councillor",
+BLUEPRINT_PACK_ITEM = "Progressive Blueprint Pack"
+BLUEPRINT_PACK_ITEMS: tuple[str, ...] = (BLUEPRINT_PACK_ITEM,) * 4
+"""Shipped in every seed: Common, then Uncommon, Rare and Masterwork blueprint packs, on top of
+Mechanic.Blueprints (DESIGN.md 13, row 28). Other pack kinds are gated by their mechanics alone."""
+
+HEIRLOOM_PACK_ITEM = "Progressive Heirloom Pack"
+HEIRLOOM_PACK_ITEMS: tuple[str, ...] = (HEIRLOOM_PACK_ITEM,) * 2
+"""Small, then Big heirloom packs, on top of Mechanic.Heirlooms (DESIGN.md 13, row 43)."""
+
+FIXED_ITEMS: tuple[str, ...] = (
+    MECHANIC_ITEMS + SLOT_ITEMS + SHOP_SLOT_ITEMS + BLUEPRINT_PACK_ITEMS + HEIRLOOM_PACK_ITEMS
 )
+"""Shipped in every seed regardless of options, besides Rank Ups and guilds."""
 
-POTION_KINDS: tuple[str, ...] = ("PotionKind.Paint", "PotionKind.Spell", "PotionKind.Blueprint")
-
-ITEM_BIAS = MappingProxyType(
-    {
-        "content": MappingProxyType(
-            {
-                "buildings": 34,
-                "heirlooms": 14,
-                "councillors": 3,
-                "mechanics": 6,
-                "slots": 4,
-                "shop": 2,
-                "packs": 2,
-                "potions": 3,
-            }
-        ),
-        "balanced": MappingProxyType(
-            {
-                "buildings": 24,
-                "heirlooms": 10,
-                "councillors": 8,
-                "mechanics": 10,
-                "slots": 6,
-                "shop": 3,
-                "packs": 4,
-                "potions": 3,
-            }
-        ),
-        "systemic": MappingProxyType(
-            {
-                "buildings": 10,
-                "heirlooms": 6,
-                "councillors": 15,
-                "mechanics": 14,
-                "slots": 8,
-                "shop": 6,
-                "packs": 6,
-                "potions": 3,
-            }
-        ),
-    }
-)
-"""Non-fixed item budget per preset.  Each preset sums to 68 (DESIGN.md 7)."""
-
-BIAS_ITEM_COUNT = 68
-"""Unlocks allocated by the ``item_bias`` preset; each preset spends exactly this."""
-
-FIXED_ITEM_COUNT = RANK_UP_COUNT + len(GUILDS) - SEEDED_GUILD_COUNT
-"""Nine rank-ups plus the six guild items that are not seeded."""
+FIXED_ITEM_COUNT = RANK_UP_COUNT + len(GUILDS) - SEEDED_GUILD_COUNT + len(FIXED_ITEMS)
+"""Nine rank-ups, the six guild items that are not seeded, and ``FIXED_ITEMS``."""
 
 
-def _cycle(names: Sequence[str], count: int) -> tuple[str, ...]:
-    return tuple(names[index % len(names)] for index in range(count))
+def content_item_names(seeded_councillors: Sequence[str] = ()) -> tuple[str, ...]:
+    """Every content unlock: all building and heirloom bundles, and every unseeded councillor.
 
-
-def bias_item_names(bias: str) -> tuple[str, ...]:
-    """The 68 preset-allocated item names for one ``item_bias``."""
-    allocation = ITEM_BIAS[bias]
+    Every seed ships all of them, so no content is ever locked for a whole seed (DESIGN.md 13,
+    row 30, which retired ``item_bias``)."""
+    seeded = frozenset(councillor_item_name(name) for name in seeded_councillors)
     return (
-        *BUILDING_BUNDLES[: allocation["buildings"]],
-        *HEIRLOOM_BUNDLES[: allocation["heirlooms"]],
-        *COUNCILLOR_ITEMS[: allocation["councillors"]],
-        *MECHANIC_ITEMS[: allocation["mechanics"]],
-        *_cycle(SLOT_ITEMS, allocation["slots"]),
-        *_cycle(SHOP_SLOT_ITEMS, allocation["shop"]),
-        *PACK_KINDS[: allocation["packs"]],
-        *POTION_KINDS[: allocation["potions"]],
+        BUILDING_BUNDLES
+        + HEIRLOOM_BUNDLES
+        + tuple(item for item in COUNCILLOR_ITEMS if item not in seeded)
     )
 
 
@@ -379,9 +439,35 @@ def guild_item_pool(seeded_guilds: Sequence[str]) -> tuple[str, ...]:
     return tuple(guild_item_name(guild) for guild in GUILDS if guild not in seeded)
 
 
-def item_pool(bias: str, seeded_guilds: Sequence[str]) -> tuple[str, ...]:
-    """The complete 83-item pool for one seed."""
-    return (RANK_UP_ITEM,) * RANK_UP_COUNT + guild_item_pool(seeded_guilds) + bias_item_names(bias)
+FILLER_ITEM = "Gold Purse"
+"""+10 gold. Pads the pool up to the location count (DESIGN.md 13, row 39)."""
+
+
+def item_pool(seeded_guilds: Sequence[str], seeded_councillors: Sequence[str] = ()) -> tuple[str, ...]:
+    """The complete item pool for one seed: exactly one item per location, padded with filler."""
+    real = (
+        (RANK_UP_ITEM,) * RANK_UP_COUNT
+        + guild_item_pool(seeded_guilds)
+        + FIXED_ITEMS
+        + content_item_names(seeded_councillors)
+    )
+    padding = len(LOCATION_ORDER) - len(real)
+    assert padding >= 0, f"{len(real)} items for {len(LOCATION_ORDER)} locations: add locations"
+    return real + (FILLER_ITEM,) * padding
+
+
+def free_mechanics(pool: Sequence[str]) -> tuple[str, ...]:
+    """Mechanics this seed never sends, by bare name, for ``slot_data``.
+
+    Every seed now ships every mechanic, so this is normally empty; it remains as a safety net so
+    a future pool change can never lock a mechanic for a whole seed. Historically ``item_bias``
+    took only the first N mechanic items, so the rest were not in the
+    pool at all. Gating a mechanic that no item can grant locks it for the whole seed, so
+    the client must treat these as available from the start (DESIGN.md 19.9, rule 9).
+    """
+    in_pool = frozenset(pool)
+    prefix = "Mechanic."
+    return tuple(item[len(prefix):] for item in MECHANIC_ITEMS if item not in in_pool)
 
 
 def build_item_registry() -> dict[str, int]:
@@ -399,8 +485,9 @@ def build_item_registry() -> dict[str, int]:
         + MECHANIC_ITEMS
         + SLOT_ITEMS
         + SHOP_SLOT_ITEMS
-        + PACK_KINDS
-        + POTION_KINDS
+        + BLUEPRINT_PACK_ITEMS
+        + HEIRLOOM_PACK_ITEMS
+        + (FILLER_ITEM,)
     )
     return {name: index for index, name in enumerate(dict.fromkeys(names), start=1)}
 

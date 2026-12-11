@@ -36,22 +36,7 @@ class PairsRequired(Choice):
     default = option_21
 
 
-class ItemBias(Choice):
-    """How the 68 non-fixed item slots are split between content and system unlocks.
-
-    One fixed location list, three item-pool presets, so logic is identical across
-    biases and only the pool varies (DESIGN.md 7).
-    """
-
-    display_name = "Item Bias"
-    option_content = 0
-    option_balanced = 1
-    option_systemic = 2
-    default = option_balanced
-
-
 @dataclass
 class CombolandsOptions(PerGameCommonOptions):
     goal: Goal
     pairs_required: PairsRequired
-    item_bias: ItemBias
