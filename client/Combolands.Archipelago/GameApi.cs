@@ -71,6 +71,8 @@ namespace Combolands.Archipelago
         internal const string StartingBuildings = "StartingBuildings";                     // GuildUnlockConfig
         internal const string StartingHeirlooms = "StartingHeirlooms";                     // GuildUnlockConfig
         internal const string TagsToUnlockInvisibly = "TagsToUnlockInvisibly";             // GuildUnlockConfig
+        internal const string StartingMechanics = "StartingMechanics";                     // GuildUnlockConfig, List<GameMechanicUnlock>
+        internal const string StartingCharacters = "StartingCharacters";                   // GuildUnlockConfig, List<CouncilCharacter>
 
         // ---- draft pool (DESIGN 16.2: a content grant must refresh the pool) ----
         internal const string RefreshPool = "RefreshPool";                               // BuildingPool
@@ -97,6 +99,68 @@ namespace Combolands.Archipelago
         internal const string CreateShopSingle = "CreateShopSingle";                       // UI.ShopPanel
         internal const string InstantiatePack = "InstantiatePack";                         // UI.ShopPanel
         internal const string ShopExterior = "ShopExterior";                              // UI.Shop
+        internal const string StateSaver = "StateSaver";                                  // IO, static class
+        internal const string GetSavePath = "get_PATH";                                   // StateSaver, private static string
+        internal const string LoadSavedUnlockState = "LoadSavedUnlockState";              // StateSaver (UnlockState blank)
+        internal const string HasSavedUnlockState = "HasSavedUnlockState";                // StateSaver, static bool
+        internal const string TutorialState = "TutorialState";                            // UnlockState property
+        internal const string DebugUnlockAll = "DebugUnlockAll";                          // TutorialState
+        internal const string OverallStatsTracker = "OverallStatsTracker";                // UnlockState property
+        internal const string SetHasPlayedAtLeastOnce = "SetHasPlayedAtLeastOnce";        // OverallStatsTracker
+        internal const string RunsStarted = "RunsStarted";                                // OverallStatsTracker, int, private set
+        internal const string ChangeRerolls = "ChangeRerolls";                            // ScoreController (int, GamePiece, bool)
+        internal const string ChangeRemoves = "ChangeRemoves";                            // ScoreController (int, GamePiece, bool)
+        internal const string QuestReward = "QuestReward";                                // Quests
+        internal const string RewardType = "RewardType";                                  // QuestReward field, CouncilQuestRewardType
+        internal const string RewardAmount = "RewardAmount";                              // QuestReward field, int
+        internal const string SmallGoldReward = "SmallGold";                              // CouncilQuestRewardType
+        internal const string SkipBuildingPanel = "SkipBuildingPanel";                    // UI
+        internal const string ShouldShow = "ShouldShow";                                  // SkipBuildingPanel
+        internal const string SkipObjectType = "_skipObjectType";                         // SkipBuildingPanel, NumberObjectType
+        internal const string SpecialConsumablesPurchaseButton = "SpecialConsumablesPurchaseButton"; // UI.Shop
+        internal const string ShopButtonItemType = "_itemType";                           // SpecialConsumablesPurchaseButton, GameItemType
+        internal const string Press = "Press";                                            // SpecialConsumablesPurchaseButton
+        internal const string HeirloomsPanel = "HeirloomsPanel";                          // UI
+        internal const string ConsumablesPanel = "ConsumablesPanel";                      // UI
+        internal const string StartingSlotCount = "_startingSlotCount";                   // both panels, readonly int
+        internal const string UnityStart = "Start";                                       // both panels, reads _startingSlotCount
+        internal const string AddHeirloomSlot = "AddSlot";                                // HeirloomsPanel
+        internal const string CreateConsumableSlot = "CreateConsumableSlot";              // ConsumablesPanel (bool forceRebuild)
+        internal const string PackManager = "PackManager";                                // GameState.Packs
+        internal const string GetRandomShopPack = "GetRandomShopPack";                    // PackManager
+        internal const string GetRandomShopSkipPack = "GetRandomShopSkipPack";            // PackManager
+        internal const string GetRandomQuestRewardPackSmall = "GetRandomQuestRewardPackSmall"; // PackManager
+        internal const string GetRandomQuestRewardPackMed = "GetRandomQuestRewardPackMed";     // PackManager
+        internal const string GetRandomQuestRewardPackBig = "GetRandomQuestRewardPackBig";     // PackManager
+        internal const string AddPack = "AddPack";                                        // PackManager (ref ChooseBag, PackConfiguration)
+        internal const string PackType = "PackType";                                      // PackConfiguration, GameItemType
+        internal const string PackContentsType = "ContentsType";                          // PackConfiguration, GameItemType
+        internal const string PackSpecificRarities = "SpecificRarities";                  // PackConfiguration, Rarity[]
+        internal const string ShopNumIndividuals = "numIndividuals";                      // ShopConfig
+        internal const string ShopNumPacks = "numPacks";                                  // ShopConfig
+        internal const string ShopVisitsReq = "visitsReq";                                // ShopConfig
+        internal const string EndlessIndex = "EndlessIndex";                              // MilestoneManager, int
+        internal const string CouncilQuestController = "CouncilQuestController";          // Quests
+        internal const string CreateBuilding = "CreateBuilding";                          // CouncilQuestController (Building), every placement
+        internal const string Bookshelf = "Bookshelf";                                    // Entities.ItemBehaviours
+        internal const string JewelleryBox = "JewelleryBox";                              // Entities.ItemBehaviours
+        internal const string Trigger = "Trigger";                                        // _ItemBehaviour (.., .., .., TriggerType, ..)
+        internal const string BookshelfPanel = "BookshelfPanel";                          // HeirloomsPanel property
+        internal const string JewelleryBoxPanel = "JewelryBoxPanel";                      // HeirloomsPanel property (game spelling)
+        internal const string CouncilFavour = "CouncilFavour";                            // GameState
+        internal const string GetPaintRoll = "GetPaintRoll";                              // ConsumablesPool (int, GameTag[])
+        internal const string ConsumablesPool = "ConsumablesPool";                        // GameState, SerializedMonoSingleton
+        internal const string GetVotesFor = "GetVotesFor";                                // CouncilFavour (CouncilCharacter)
+        internal const string GamePieceDataHolder = "GamePieceDataHolder";                // ScriptableObjectSingleton
+        internal const string GetCouncilDataFor = "GetCouncilDataFor";                    // GamePieceDataHolder (CouncilCharacter)
+        internal const string EffectStrings = "EffectStrings";                            // CouncilCharacterData, List<LocalizedString>
+        internal const string AddVoteFor = "AddVoteFor";                                  // CouncilFavour (CouncilCharacter)
+        internal const string ShopRefreshButton = "_refreshButton";                       // ShopPanel field, Button
+        internal const string AudioController = "AudioController";                        // Audio
+        internal const string PlaySound = "PlaySound";                                    // AudioController (EffectSoundBank)
+        internal const string LockedGainSound = "StatDown";                               // AudioController property, EffectSoundBank
+        internal const string CategoryBanner = "CategoryBanner";                          // UI.StartingSelectScreen
+        internal const string SetUpUnlocksSlider = "SetUpUnlocksSlider";                  // CategoryBanner (float, int)
         internal const string IsShown = "IsShown";                                        // UI.Shop.ShopExterior
         internal const string Money = "Money";                                            // ScoreController
         internal const string ChangeMoney = "ChangeMoney";                                // ScoreController
@@ -552,6 +616,67 @@ namespace Combolands.Archipelago
                 if (!TryInt(tag, out id)) continue;
                 if (id >= HeirloomTagMinId) heirloomTagIds.Add(id);
                 else buildingTagIds.Add(id);
+            }
+        }
+
+        /// <summary>Read an enum-list member (StartingMechanics, StartingCharacters) as enum names.</summary>
+        internal static void ReadNameList(object config, string memberName, List<string> names)
+        {
+            names.Clear();
+            if (config == null) return;
+
+            foreach (var element in AsEnumerable(Member(config, memberName)))
+            {
+                var name = NameOf(element);
+                if (!string.IsNullOrEmpty(name)) names.Add(name);
+            }
+        }
+
+        /// <summary>StateSaver.HasSavedUnlockState(), which resolves through the (patched) save path.</summary>
+        internal static bool HasSavedUnlockState()
+        {
+            var type = FindType(Symbols.StateSaver);
+            if (type == null) return false;
+            var method = type.GetMethod(Symbols.HasSavedUnlockState, AllMembers, null, Type.EmptyTypes, null);
+            return method != null && (bool)method.Invoke(null, null);
+        }
+
+        /// <summary>Call an instance method by name and argument count; false if there is no such method.</summary>
+        internal static bool InvokeByName(object instance, string methodName, params object[] args)
+        {
+            if (instance == null) return false;
+            var count = args == null ? 0 : args.Length;
+            foreach (var method in instance.GetType().GetMethods(AllMembers))
+            {
+                if (method.Name != methodName || method.IsStatic || method.GetParameters().Length != count) continue;
+                method.Invoke(instance, args);
+                return true;
+            }
+            Log.Once("invoke:" + methodName, instance.GetType().Name + "." + methodName + " not found.");
+            return false;
+        }
+
+        /// <summary>Play one of the game's named sounds (an EffectSoundBank property on AudioController).</summary>
+        internal static void PlaySound(string soundName)
+        {
+            try
+            {
+                var controller = FindSingleton(Symbols.AudioController);
+                var bank = Member(controller, soundName);
+                if (controller == null || bank == null) return;
+
+                foreach (var method in controller.GetType().GetMethods(AllMembers))
+                {
+                    if (method.Name != Symbols.PlaySound) continue;
+                    var parameters = method.GetParameters();
+                    if (parameters.Length != 1 || !parameters[0].ParameterType.IsInstanceOfType(bank)) continue;
+                    method.Invoke(controller, new[] { bank });
+                    return;
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Once("sound:" + soundName, "could not play sound '" + soundName + "': " + e.Message);
             }
         }
 

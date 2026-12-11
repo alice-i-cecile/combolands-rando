@@ -27,6 +27,15 @@ namespace Combolands.Archipelago
         [JsonProperty("seeded_guilds")] public List<string> SeededGuilds { get; set; }
 
         [JsonProperty("rank_ups_required")] public int RankUpsRequired { get; set; }
+
+        /// <summary>Mechanics no item in this seed grants; available from the start.</summary>
+        [JsonProperty("free_mechanics")] public List<string> FreeMechanics { get; set; }
+
+        /// <summary>Councillors unlocked from the start of this seed.</summary>
+        [JsonProperty("seeded_councillors")] public List<string> SeededCouncillors { get; set; }
+
+        /// <summary>Every item this slot can receive, with counts (for the item tracker).</summary>
+        [JsonProperty("item_pool")] public Dictionary<string, int> ItemPool { get; set; }
     }
 
     /// <summary>
@@ -310,8 +319,37 @@ namespace Combolands.Archipelago
                 Log.Warn("could not parse slot_data (" + e.Message + "); using design defaults.");
             }
 
+            // The location catalogue, for the check tracker. Names resolve on this thread (the session
+            // owns the data package); the sidecar is written on the main thread.
+            List<string> allLocations = null;
+            List<string> serverChecked = null;
+            try
+            {
+                allLocations = new List<string>();
+                foreach (var id in session.Locations.AllLocations)
+                {
+                    var name = session.Locations.GetLocationNameFromId(id, GameApi.GameName);
+                    if (!string.IsNullOrEmpty(name)) allLocations.Add(name);
+                }
+                serverChecked = new List<string>();
+                foreach (var id in session.Locations.AllLocationsChecked)
+                {
+                    var name = session.Locations.GetLocationNameFromId(id, GameApi.GameName);
+                    if (!string.IsNullOrEmpty(name)) serverChecked.Add(name);
+                }
+            }
+            catch (Exception e)
+            {
+                Log.Warn("could not read the location list for the tracker: " + e.Message);
+            }
+
             var captured = slotData;
-            MainThread.Post(() => Plugin.OnConnected(captured));
+            MainThread.Post(() =>
+            {
+                Plugin.OnConnected(captured);
+                ApState.SetLocationCatalogue(allLocations, serverChecked);
+                if (captured != null) ApState.SetItemPool(captured.ItemPool);
+            });
         }
 
         void Serve(ArchipelagoSession session)

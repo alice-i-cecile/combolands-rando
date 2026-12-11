@@ -1,0 +1,246 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
+using UnityEngine;
+
+namespace Combolands.Archipelago
+{
+    /// <summary>
+    /// Checks added on 2026-12-11 (DESIGN 13, rows 32-36): Endless depth, the Temple, the two
+    /// collections, gold hoarding, and the first Wizard / Spymaster vote.
+    /// </summary>
+    internal static class ExtraChecks
+    {
+        static readonly int[] EndlessDepths = { 1, 3, 5, 10, 15 };
+        static readonly int[] GoldThresholds = { 30, 60, 100, 200, 500 };
+
+        const string TempleLocation = "Temple.Complete";
+        const string TempleLastWing = "TempleSouthWing";
+        const string BookshelfLocation = "Collection.Bookshelf";
+        const string JewelleryBoxLocation = "Collection.JewelleryBox";
+
+        static int _peakGold;
+
+        internal static void Install(Harmony harmony)
+        {
+            GameApi.PatchGroup(harmony, typeof(Patch_CreateBuilding), "temple -> temple check");
+            GameApi.PatchGroup(harmony, typeof(Patch_Bookshelf), "bookshelf -> collection check");
+            GameApi.PatchGroup(harmony, typeof(Patch_JewelleryBox), "jewellery box -> collection check");
+            GameApi.PatchGroup(harmony, typeof(Patch_ChangeMoney), "gold held -> gold checks");
+            GameApi.PatchGroup(harmony, typeof(Patch_AddVote), "first Wizard/Spymaster vote -> unlock checks");
+        }
+
+        /// <summary>Endless I, III, V, X, XV: at-least, so a deep endless credits every shallower rung.</summary>
+        internal static void OnMilestoneAdvanced()
+        {
+            int depth;
+            if (!GameApi.TryInt(GameApi.Member(GameApi.FindSingleton(Symbols.MilestoneManager), Symbols.EndlessIndex), out depth)) return;
+            for (var i = 0; i < EndlessDepths.Length; i++)
+            {
+                if (depth >= EndlessDepths[i]) Hooks.Emit(Ids.EndlessDepth(EndlessDepths[i]));
+            }
+        }
+
+        /// <summary>Called at run start: report the last run's peak gold (for tuning row 35), then reset.</summary>
+        internal static void OnRunBoundary()
+        {
+            if (_peakGold > 0) Log.Info("peak gold held last run: " + _peakGold + ".");
+            _peakGold = 0;
+        }
+
+        static void OnGold(int money)
+        {
+            if (money > _peakGold) _peakGold = money;
+            for (var i = 0; i < GoldThresholds.Length; i++)
+            {
+                if (money >= GoldThresholds[i]) Hooks.Emit("Gold.Hold." + GoldThresholds[i]);
+            }
+        }
+
+        [HarmonyPatch]
+        static class Patch_CreateBuilding
+        {
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                return GameApi.Require(Symbols.CouncilQuestController, Symbols.CreateBuilding);
+            }
+
+            [HarmonyPostfix]
+            static void Postfix(object[] __args)
+            {
+                try
+                {
+                    if (__args == null || __args.Length == 0 || __args[0] == null) return;
+                    var tag = GameApi.NameOf(Traverse.Create(__args[0]).Property("Tag").GetValue());
+                    if (tag == TempleLastWing) Hooks.Emit(TempleLocation);
+                }
+                catch (Exception e)
+                {
+                    Log.Once("temple:hook", "temple hook failed: " + e.Message);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The container's own override only. GameApi.Require walks base classes, which here would
+        /// also patch _ItemBehaviour.Trigger and so every heirloom in the game.
+        /// </summary>
+        static IEnumerable<MethodBase> DeclaredOnly(string typeName, string methodName)
+        {
+            var type = GameApi.FindType(typeName);
+            if (type == null) throw new MissingMemberException("Combolands type '" + typeName + "' not found.");
+            var found = new List<MethodBase>();
+            foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            {
+                if (method.Name == methodName && !method.IsAbstract) found.Add(method);
+            }
+            if (found.Count == 0) throw new MissingMemberException(typeName + "." + methodName + " is not declared on the type.");
+            return found;
+        }
+
+        /// <summary>A full container that is unequipped transforms; that moment is the check.</summary>
+        static void OnContainerTrigger(object[] args, string panelMember, string location)
+        {
+            if (args == null || args.Length < 4 || GameApi.NameOf(args[3]) != "OnUnequip") return;
+
+            var heirlooms = GameApi.FindSingleton(Symbols.HeirloomsPanel);
+            var panel = GameApi.Member(heirlooms, panelMember);
+            if (panel == null) return;
+
+            var hasSpace = panel.GetType().GetMethod("HasSpace", Type.EmptyTypes);
+            if (hasSpace != null && !(bool)hasSpace.Invoke(panel, null)) Hooks.Emit(location);
+        }
+
+        [HarmonyPatch]
+        static class Patch_Bookshelf
+        {
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                return DeclaredOnly(Symbols.Bookshelf, Symbols.Trigger);
+            }
+
+            // Prefix: the container empties itself during the trigger.
+            [HarmonyPrefix]
+            static void Prefix(object[] __args)
+            {
+                try
+                {
+                    OnContainerTrigger(__args, Symbols.BookshelfPanel, BookshelfLocation);
+                }
+                catch (Exception e)
+                {
+                    Log.Once("bookshelf:hook", "bookshelf hook failed: " + e.Message);
+                }
+            }
+        }
+
+        [HarmonyPatch]
+        static class Patch_JewelleryBox
+        {
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                return DeclaredOnly(Symbols.JewelleryBox, Symbols.Trigger);
+            }
+
+            [HarmonyPrefix]
+            static void Prefix(object[] __args)
+            {
+                try
+                {
+                    OnContainerTrigger(__args, Symbols.JewelleryBoxPanel, JewelleryBoxLocation);
+                }
+                catch (Exception e)
+                {
+                    Log.Once("jewellery:hook", "jewellery box hook failed: " + e.Message);
+                }
+            }
+        }
+
+        [HarmonyPatch]
+        static class Patch_ChangeMoney
+        {
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                return GameApi.Require(Symbols.ScoreController, Symbols.ChangeMoney);
+            }
+
+            [HarmonyPostfix]
+            static void Postfix(object __instance)
+            {
+                try
+                {
+                    int money;
+                    if (GameApi.TryInt(GameApi.Member(__instance, Symbols.Money), out money)) OnGold(money);
+                }
+                catch (Exception e)
+                {
+                    Log.Once("gold:hook", "gold hook failed: " + e.Message);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Council.&lt;Name&gt; (row 38): tier n needs n votes, and a councillor has one tier per effect
+        /// line, exactly as the council hover lists them. Read from the game, never hardcoded.
+        /// </summary>
+        static void CheckTopTier(object favour, object character, string name)
+        {
+            if (favour == null || character == null || string.IsNullOrEmpty(name)) return;
+
+            int votes;
+            var getVotes = favour.GetType().GetMethod(Symbols.GetVotesFor, new[] { character.GetType() });
+            if (getVotes == null || !GameApi.TryInt(getVotes.Invoke(favour, new[] { character }), out votes)) return;
+
+            var holder = GameApi.FindSingleton(Symbols.GamePieceDataHolder);
+            var getData = holder == null ? null : holder.GetType().GetMethod(Symbols.GetCouncilDataFor, new[] { character.GetType() });
+            var data = getData == null ? null : getData.Invoke(holder, new[] { character });
+            var effects = GameApi.Member(data, Symbols.EffectStrings) as System.Collections.ICollection;
+            if (effects == null || effects.Count == 0)
+            {
+                Log.Once("council:tiers:" + name, "could not read " + name + "'s tiers; its top-tier check waits.");
+                return;
+            }
+
+            if (votes >= effects.Count) Hooks.Emit("Council." + name);
+        }
+
+        [HarmonyPatch]
+        static class Patch_AddVote
+        {
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                // AddVoteFor is overloaded (GameTag, CouncilCharacter); the GameTag one forwards here.
+                foreach (var method in GameApi.Require(Symbols.CouncilFavour, Symbols.AddVoteFor))
+                {
+                    var parameters = ((MethodInfo)method).GetParameters();
+                    if (parameters.Length == 1 && parameters[0].ParameterType.Name == "CouncilCharacter") yield return method;
+                }
+            }
+
+            [HarmonyPostfix]
+            static void Postfix(object __instance, object[] __args)
+            {
+                try
+                {
+                    var character = __args != null && __args.Length > 0 ? __args[0] : null;
+                    var name = GameApi.NameOf(character);
+                    if (name == "Wizard" || name == "Spymaster")
+                    {
+                        var unlock = name == "Wizard" ? "Unlock.Arcane" : "Unlock.Rogues";
+                        var first = !ApState.IsDone(unlock);
+                        Hooks.Emit(unlock);
+                        // That check unlocks the councillor for good; let their favours roll from now on.
+                        if (first) GameApi.InvokeByName(GameApi.FindSingleton(Symbols.ConsumablesPool), Symbols.RefreshPool);
+                    }
+
+                    CheckTopTier(__instance, character, name);
+                }
+                catch (Exception e)
+                {
+                    Log.Once("vote:hook", "vote hook failed: " + e.Message);
+                }
+            }
+        }
+    }
+}

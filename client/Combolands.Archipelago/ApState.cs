@@ -46,6 +46,24 @@ namespace Combolands.Archipelago
         /// <summary>Guilds this seed hands out for free (slot_data), so an offline restart keeps them.</summary>
         public List<string> SeededGuilds = new List<string>();
 
+        /// <summary>Mechanics the seed never sends (slot_data), so an offline restart keeps them.</summary>
+        public List<string> FreeMechanics = new List<string>();
+
+        /// <summary>Councillors this seed hands out for free (slot_data), so an offline restart keeps them.</summary>
+        public List<string> SeededCouncillors = new List<string>();
+
+        /// <summary>Every item this slot can receive, with counts (slot_data). Display only.</summary>
+        public Dictionary<string, int> ItemPool = new Dictionary<string, int>();
+
+        /// <summary>Every location of this slot, by name (from the server at login). Display only.</summary>
+        public List<string> AllLocations = new List<string>();
+
+        /// <summary>Locations the server counts as checked, including any collected or released. Display only.</summary>
+        public List<string> ServerChecked = new List<string>();
+
+        /// <summary>Gold Purses already paid out; received beyond this are paid in the next live run.</summary>
+        public int GoldPursesPaid;
+
         /// <summary>Location names already recorded; persisted before they are sent.</summary>
         public List<string> Checked = new List<string>();
     }
@@ -60,6 +78,7 @@ namespace Combolands.Archipelago
         const string SaveFileName = "Unlocks.save";
 
         static readonly HashSet<string> CheckedSet = new HashSet<string>(StringComparer.Ordinal);
+        static readonly HashSet<string> ServerCheckedSet = new HashSet<string>(StringComparer.Ordinal);
 
         static ApSaveData _data = new ApSaveData();
         static string _filePath;
@@ -148,6 +167,13 @@ namespace Combolands.Archipelago
             if (_data.Received == null) _data.Received = new List<string>();
             if (_data.Checked == null) _data.Checked = new List<string>();
             if (_data.SeededGuilds == null) _data.SeededGuilds = new List<string>();
+            if (_data.FreeMechanics == null) _data.FreeMechanics = new List<string>();
+            if (_data.SeededCouncillors == null) _data.SeededCouncillors = new List<string>();
+            if (_data.ItemPool == null) _data.ItemPool = new Dictionary<string, int>();
+            if (_data.AllLocations == null) _data.AllLocations = new List<string>();
+            if (_data.ServerChecked == null) _data.ServerChecked = new List<string>();
+            ServerCheckedSet.Clear();
+            for (var i = 0; i < _data.ServerChecked.Count; i++) ServerCheckedSet.Add(_data.ServerChecked[i]);
             if (_data.Slot == null) _data.Slot = "";
 
             CheckedSet.Clear();
@@ -250,6 +276,33 @@ namespace Combolands.Archipelago
             {
                 Log.Once("save:" + e.GetType().Name, "could not write " + _filePath + ": " + e.Message);
             }
+        }
+
+        /// <summary>Checked by this client or counted as checked by the server (collect/release). Display only.</summary>
+        internal static bool IsDone(string location)
+        {
+            return CheckedSet.Contains(location) || ServerCheckedSet.Contains(location);
+        }
+
+        /// <summary>Store the slot's item pool from slot_data, for the item tracker.</summary>
+        internal static void SetItemPool(Dictionary<string, int> pool)
+        {
+            if (pool == null) return;
+            _data.ItemPool = new Dictionary<string, int>(pool);
+            Save();
+        }
+
+        /// <summary>Store the slot's location list and the server's checked set, for the check tracker.</summary>
+        internal static void SetLocationCatalogue(List<string> all, List<string> serverChecked)
+        {
+            if (all != null && all.Count > 0) _data.AllLocations = all;
+            if (serverChecked != null)
+            {
+                _data.ServerChecked = serverChecked;
+                ServerCheckedSet.Clear();
+                for (var i = 0; i < serverChecked.Count; i++) ServerCheckedSet.Add(serverChecked[i]);
+            }
+            Save();
         }
 
         internal static bool IsChecked(string location)

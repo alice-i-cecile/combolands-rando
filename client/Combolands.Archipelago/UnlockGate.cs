@@ -41,7 +41,15 @@ namespace Combolands.Archipelago
             GameApi.PatchGroup(harmony, typeof(Patch_SuppressAddToUnlockedMidRun), "suppress: GameController.AddToUnlockedMidRun");
 
             GameApi.PatchGroup(harmony, typeof(Patch_HighestAccessibleRank), "rank ladder: HighestAccessibleRank");
+            GameApi.PatchGroup(harmony, typeof(Patch_LockedGuildBanner), "guild picker: locked-banner text");
         }
+
+        /// <summary>
+        /// Text shown on a locked guild's banner in the picker while AP is authoritative. Vanilla shows
+        /// the profile's own unlock condition ("Earn 0 more gold to unlock"), which AP ignores, so it
+        /// read as a bug. Kept short: the banner fits about three short lines.
+        /// </summary>
+        internal const string LockedGuildText = "Find this guild in the multiworld";
 
         // ---- helpers ----
 
@@ -73,7 +81,7 @@ namespace Combolands.Archipelago
             if (!ApRuntime.Authoritative) return;
             int tagId;
             if (!TryTagId(args, out tagId)) return;
-            result = Grants.HeirloomGranted(tagId);
+            result = Grants.HeirloomGranted(tagId, result);
         }
 
         internal static void OnIsMechanicUnlocked(object[] args, ref bool result)
@@ -116,7 +124,7 @@ namespace Combolands.Archipelago
             if (tagId < 0) return;
 
             result = tagId >= GameApi.HeirloomTagMinId
-                ? Grants.HeirloomGranted(tagId)
+                ? Grants.HeirloomGranted(tagId, result)
                 : Grants.BuildingGranted(tagId);
         }
 
@@ -150,6 +158,34 @@ namespace Combolands.Archipelago
         }
 
         // ---- patch classes: one per symbol, installed individually ----
+
+        [HarmonyPatch]
+        static class Patch_LockedGuildBanner
+        {
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                return GameApi.Require(Symbols.CategoryBanner, Symbols.SetUpUnlocksSlider);
+            }
+
+            // Replaces the vanilla body while authoritative. Vanilla's version also throws an
+            // ArgumentNullException for banners whose condition string is null (seen in every run).
+            [HarmonyPrefix]
+            static bool Prefix(object __instance)
+            {
+                if (!ApRuntime.Authoritative) return true;
+                try
+                {
+                    var banner = Traverse.Create(__instance);
+                    banner.Field("_unlockProgressSlider").Property("value").SetValue(0f);
+                    banner.Field("_unlockConditionText").Property("text").SetValue(LockedGuildText);
+                }
+                catch (Exception e)
+                {
+                    Log.Once("banner:text", "could not replace the locked-guild banner text: " + e.Message);
+                }
+                return false;
+            }
+        }
 
         [HarmonyPatch]
         static class Patch_IsBuildingUnlocked

@@ -88,9 +88,15 @@ namespace Combolands.Archipelago
                 }
 
                 _harmony = new Harmony(PluginGuid);
+                Profile.Install(_harmony, configuredSlot);
                 UnlockGate.Install(_harmony);
                 Hooks.Install(_harmony);
                 Achievements.Install(_harmony);
+                RerollLock.Install(_harmony);
+                Slots.Install(_harmony);
+                ShopGate.Install(_harmony);
+                ExtraChecks.Install(_harmony);
+                PaintGate.Install(_harmony);
 
                 SceneManager.sceneLoaded += OnSceneLoaded;
                 Ui.Init();
@@ -156,6 +162,15 @@ namespace Combolands.Archipelago
             catch (Exception e)
             {
                 Log.Once("debug:milestone", "debug milestone key failed: " + e.Message);
+            }
+
+            try
+            {
+                GoldPurse.Update();
+            }
+            catch (Exception e)
+            {
+                Log.Once("purse:update", "Gold Purse delivery failed: " + e.Message);
             }
 
             try
@@ -242,6 +257,16 @@ namespace Combolands.Archipelago
                     Grants.SetSeededGuilds(slotData.SeededGuilds);
                 }
 
+                if (slotData != null && slotData.FreeMechanics != null)
+                {
+                    Grants.SetFreeMechanics(slotData.FreeMechanics);
+                }
+
+                if (slotData != null && slotData.SeededCouncillors != null)
+                {
+                    Grants.SetSeededCouncillors(slotData.SeededCouncillors);
+                }
+
                 Goal.Configure(slotData);
 
                 Grants.InvalidateTagCache();
@@ -291,6 +316,8 @@ namespace Combolands.Archipelago
                 // The pool must see new content on the next draft (DESIGN 16.2); Update() does the
                 // rebuild once per frame so a replay of forty items is one refresh, not forty.
                 if (contentChanged) _poolRefreshPending = true;
+
+                Slots.OnSlotItem(item);
             }
             catch (Exception e)
             {

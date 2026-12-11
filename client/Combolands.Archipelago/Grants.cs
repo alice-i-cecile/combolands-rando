@@ -12,31 +12,28 @@ namespace Combolands.Archipelago
     /// derived set from <c>Received</c> from scratch, so a corrupt sidecar is a non-event and
     /// "what the client thinks you have" can never drift from "what the server sent".
     ///
-    /// Item ids follow DESIGN 11.2: "Rank Up", "Guild.&lt;Name&gt;", "Buildings.&lt;G&gt;.&lt;Tn&gt;",
+    /// Item ids follow DESIGN 11.2: "Progressive Difficulty", "Guild.&lt;Name&gt;", "Buildings.&lt;G&gt;.&lt;Tn&gt;",
     /// "Heirlooms.&lt;G&gt;.&lt;Tn&gt;", "Councillor.&lt;Name&gt;", "Mechanic.&lt;Name&gt;",
     /// "Slot.Heirloom", "Slot.Consumable", "ShopSlot.Individual", "ShopSlot.Pack",
-    /// "PackKind.&lt;Kind&gt;", "PotionKind.&lt;Family&gt;", "Utility.Reroll|Remove|Dismiss".
+    /// "Progressive Blueprint Pack".
     /// An unrecognised id is logged once and ignored; it never throws.
     ///
     /// Main thread only: every Harmony patch that reads this runs on the Unity main thread.
     /// </summary>
     internal static class Grants
     {
-        internal const string RankUp = "Rank Up";
+        internal const string RankUp = "Progressive Difficulty";
         internal const string GuildPrefix = "Guild.";
         internal const string BuildingsPrefix = "Buildings.";
         internal const string HeirloomsPrefix = "Heirlooms.";
         internal const string CouncillorPrefix = "Councillor.";
         internal const string MechanicPrefix = "Mechanic.";
-        internal const string PackKindPrefix = "PackKind.";
-        internal const string PotionKindPrefix = "PotionKind.";
+        internal const string BlueprintPack = "Progressive Blueprint Pack";
+        internal const string HeirloomPack = "Progressive Heirloom Pack";
         internal const string SlotHeirloom = "Slot.Heirloom";
         internal const string SlotConsumable = "Slot.Consumable";
         internal const string ShopSlotIndividual = "ShopSlot.Individual";
         internal const string ShopSlotPack = "ShopSlot.Pack";
-        internal const string UtilityReroll = "Utility.Reroll";
-        internal const string UtilityRemove = "Utility.Remove";
-        internal const string UtilityDismiss = "Utility.Dismiss";
 
         /// <summary>The seven selectable factions. Arcane and Rogues are guilds but never a starting pick.</summary>
         internal static readonly string[] MajorGuilds =
@@ -52,7 +49,15 @@ namespace Combolands.Archipelago
         /// seed (SCOUTING risk 2). "Mechanic.Shop"/"Mechanic.Ranks" items are therefore accepted and
         /// logged as redundant rather than being load-bearing.
         /// </summary>
-        static readonly string[] AlwaysAvailableMechanics = { "Shop", "Ranks" };
+        static readonly string[] AlwaysAvailableMechanics = { "Shop", "Ranks", "Gold" };
+
+        /// <summary>
+        /// The mechanics DropChancesAndPrices.GetRandomShopCard draws card types from. If none is
+        /// available its ChooseBag is empty and ShopPanel.Populate throws, which breaks the shop
+        /// (found in the 2026-12-11 rehearsal). <see cref="ShopFloorMechanic"/> is the floor.
+        /// </summary>
+        static readonly string[] ShopCardMechanics = { "Blueprints", "Heirlooms", "BuildingSupplies", "Potions", "Council" };
+        const string ShopFloorMechanic = "Heirlooms";
 
         // ---- derived state, all recomputed by Rebuild ----
         static int _rankUps;
@@ -60,8 +65,6 @@ namespace Combolands.Archipelago
         static readonly HashSet<string> _seededGuilds = new HashSet<string>(StringComparer.Ordinal);
         static readonly HashSet<string> _councillors = new HashSet<string>(StringComparer.Ordinal);
         static readonly HashSet<string> _mechanics = new HashSet<string>(StringComparer.Ordinal);
-        static readonly HashSet<string> _packKinds = new HashSet<string>(StringComparer.Ordinal);
-        static readonly HashSet<string> _potionKinds = new HashSet<string>(StringComparer.Ordinal);
         static readonly List<string> _tierItems = new List<string>();
         static readonly HashSet<int> _buildingTags = new HashSet<int>();
         static readonly HashSet<int> _heirloomTags = new HashSet<int>();
@@ -71,12 +74,15 @@ namespace Combolands.Archipelago
         static int _consumableSlots;
         static int _shopIndividuals;
         static int _shopPacks;
-        static int _rerolls;
-        static int _removes;
-        static int _dismisses;
+        static int _blueprintPackTier;
+        static int _heirloomPackTier;
 
         static bool _tagsResolved;
         static bool _claimedResolved;
+        static readonly HashSet<string> _freeMechanics = new HashSet<string>(StringComparer.Ordinal);
+        static readonly HashSet<string> _seededCouncillors = new HashSet<string>(StringComparer.Ordinal);
+        static readonly HashSet<string> _baselineMechanics = new HashSet<string>(StringComparer.Ordinal);
+        static readonly HashSet<string> _baselineCouncillors = new HashSet<string>(StringComparer.Ordinal);
         static readonly HashSet<int> _claimedBuildings = new HashSet<int>();
         static readonly HashSet<int> _claimedHeirlooms = new HashSet<int>();
         static int _contentVersion;
@@ -110,12 +116,36 @@ namespace Combolands.Archipelago
             }
         }
 
-        internal static string CounterSummary()
+        internal static int HeirloomSlots
         {
-            return "slots +" + _heirloomSlots + "/+" + _consumableSlots +
-                   ", shop +" + _shopIndividuals + "/+" + _shopPacks +
-                   ", utility +" + _rerolls + "/+" + _removes + "/+" + _dismisses +
-                   ", packs " + _packKinds.Count + ", potions " + _potionKinds.Count;
+            get { return _heirloomSlots; }
+        }
+
+        internal static int ConsumableSlots
+        {
+            get { return _consumableSlots; }
+        }
+
+        internal static int ShopIndividualSlots
+        {
+            get { return _shopIndividuals; }
+        }
+
+        internal static int ShopPackSlots
+        {
+            get { return _shopPacks; }
+        }
+
+        /// <summary>Blueprint pack rarities unlocked: 1 Common, 2 +Uncommon, 3 +Rare, 4 +Masterwork.</summary>
+        internal static int BlueprintPackTier
+        {
+            get { return _blueprintPackTier; }
+        }
+
+        /// <summary>Heirloom pack sizes unlocked: 1 Small, 2 +Big.</summary>
+        internal static int HeirloomPackTier
+        {
+            get { return _heirloomPackTier; }
         }
 
         /// <summary>
@@ -129,16 +159,13 @@ namespace Combolands.Archipelago
             _seededGuilds.Clear();
             _councillors.Clear();
             _mechanics.Clear();
-            _packKinds.Clear();
-            _potionKinds.Clear();
+            _blueprintPackTier = 0;
+            _heirloomPackTier = 0;
             _tierItems.Clear();
             _heirloomSlots = 0;
             _consumableSlots = 0;
             _shopIndividuals = 0;
             _shopPacks = 0;
-            _rerolls = 0;
-            _removes = 0;
-            _dismisses = 0;
             _tagsResolved = false;
             _claimedResolved = false;
             _claimedBuildings.Clear();
@@ -152,6 +179,26 @@ namespace Combolands.Archipelago
                 for (var i = 0; i < seeded.Count; i++)
                 {
                     if (!string.IsNullOrEmpty(seeded[i])) _seededGuilds.Add(seeded[i]);
+                }
+            }
+
+            _seededCouncillors.Clear();
+            var councillors = ApState.Data.SeededCouncillors;
+            if (councillors != null)
+            {
+                for (var i = 0; i < councillors.Count; i++)
+                {
+                    if (!string.IsNullOrEmpty(councillors[i])) _seededCouncillors.Add(councillors[i]);
+                }
+            }
+
+            _freeMechanics.Clear();
+            var free = ApState.Data.FreeMechanics;
+            if (free != null)
+            {
+                for (var i = 0; i < free.Count; i++)
+                {
+                    if (!string.IsNullOrEmpty(free[i])) _freeMechanics.Add(free[i]);
                 }
             }
 
@@ -194,6 +241,50 @@ namespace Combolands.Archipelago
             Rebuild();
         }
 
+        /// <summary>
+        /// Mechanics this seed never sends (slot_data <c>free_mechanics</c>). No item can grant them,
+        /// so gating them would lock them for the whole seed: they are available from the start.
+        /// </summary>
+        internal static void SetFreeMechanics(IEnumerable<string> mechanics)
+        {
+            var data = ApState.Data;
+            data.FreeMechanics.Clear();
+            if (mechanics != null)
+            {
+                foreach (var mechanic in mechanics)
+                {
+                    if (!string.IsNullOrEmpty(mechanic)) data.FreeMechanics.Add(mechanic);
+                }
+            }
+
+            ApState.Save();
+            _fingerprint = "";
+            Rebuild();
+            Log.Info("free mechanics (never sent by this seed): [" + string.Join(", ", data.FreeMechanics.ToArray()) + "]");
+        }
+
+        /// <summary>
+        /// Councillors the seed hands out for free (slot_data <c>seeded_councillors</c>). Vanilla
+        /// starts with none, but quests need three (DESIGN 13, row 22).
+        /// </summary>
+        internal static void SetSeededCouncillors(IEnumerable<string> councillors)
+        {
+            var data = ApState.Data;
+            data.SeededCouncillors.Clear();
+            if (councillors != null)
+            {
+                foreach (var councillor in councillors)
+                {
+                    if (!string.IsNullOrEmpty(councillor)) data.SeededCouncillors.Add(councillor);
+                }
+            }
+
+            ApState.Save();
+            _fingerprint = "";
+            Rebuild();
+            Log.Info("seeded councillors: [" + string.Join(", ", data.SeededCouncillors.ToArray()) + "]");
+        }
+
         static void Parse(string item)
         {
             if (string.IsNullOrEmpty(item)) return;
@@ -234,24 +325,14 @@ namespace Combolands.Archipelago
                 _mechanics.Add(value);
                 return;
             }
-            if (TryPrefix(item, PackKindPrefix, out value))
-            {
-                _packKinds.Add(value);
-                return;
-            }
-            if (TryPrefix(item, PotionKindPrefix, out value))
-            {
-                _potionKinds.Add(value);
-                return;
-            }
+            if (string.Equals(item, BlueprintPack, StringComparison.Ordinal)) { _blueprintPackTier++; return; }
+            if (string.Equals(item, HeirloomPack, StringComparison.Ordinal)) { _heirloomPackTier++; return; }
+            if (string.Equals(item, GoldPurse.Item, StringComparison.Ordinal)) return; // paid by GoldPurse.Update
 
             if (string.Equals(item, SlotHeirloom, StringComparison.Ordinal)) { _heirloomSlots++; return; }
             if (string.Equals(item, SlotConsumable, StringComparison.Ordinal)) { _consumableSlots++; return; }
             if (string.Equals(item, ShopSlotIndividual, StringComparison.Ordinal)) { _shopIndividuals++; return; }
             if (string.Equals(item, ShopSlotPack, StringComparison.Ordinal)) { _shopPacks++; return; }
-            if (string.Equals(item, UtilityReroll, StringComparison.Ordinal)) { _rerolls++; return; }
-            if (string.Equals(item, UtilityRemove, StringComparison.Ordinal)) { _removes++; return; }
-            if (string.Equals(item, UtilityDismiss, StringComparison.Ordinal)) { _dismisses++; return; }
 
             if (_unknownItems.Add(item))
             {
@@ -309,7 +390,7 @@ namespace Combolands.Archipelago
                 var target = heirlooms ? _heirloomTags : _buildingTags;
                 var before = target.Count;
 
-                foreach (var position in TierPositions(track.Count, tier))
+                foreach (var position in BundlePositions(track.Count, guild, heirlooms, tier))
                 {
                     if (!GameApi.GetGuildLevelTags(guild, position, buildingIds, heirloomIds)) continue;
 
@@ -331,17 +412,22 @@ namespace Combolands.Archipelago
         ///
         ///  1. CLAIM every tag any guild can unlock. A tag outside that set is not ours to gate, so it
         ///     keeps vanilla behaviour instead of becoming permanently unobtainable.
-        ///  2. GRANT the baseline content of guilds the player actually has: StartingBuildings,
-        ///     StartingHeirlooms and TagsToUnlockInvisibly. Without this the draft pool is empty at
-        ///     seed start, because tier 1 is an item and the player begins with none.
+        ///  2. GRANT the baseline content of guilds the player actually has, exactly as vanilla's
+        ///     UnlockState does when a guild unlocks: StartingBuildings, StartingHeirlooms,
+        ///     TagsToUnlockInvisibly, StartingMechanics and StartingCharacters. Without this the draft
+        ///     pool is empty at seed start (tier 1 is an item), and without the last two the shop has
+        ///     no card types and the council no members.
         /// </summary>
         static void ResolveBaseline()
         {
             if (_claimedResolved) return;
             _claimedResolved = true;
+            _baselineMechanics.Clear();
+            _baselineCouncillors.Clear();
 
             var buildingIds = new List<int>();
             var heirloomIds = new List<int>();
+            var names = new List<string>();
 
             for (var g = 0; g < GameApi.AllGuildNames.Length; g++)
             {
@@ -349,12 +435,17 @@ namespace Combolands.Archipelago
                 var track = GameApi.GetGuildTrack(guild);
                 if (track == null || !track.Valid) continue;
 
+                var trackHeirlooms = 0;
                 for (var position = 0; position < track.Count; position++)
                 {
                     if (!GameApi.GetGuildLevelTags(guild, position, buildingIds, heirloomIds)) continue;
+                    trackHeirlooms += heirloomIds.Count;
                     for (var i = 0; i < buildingIds.Count; i++) _claimedBuildings.Add(buildingIds[i]);
                     for (var i = 0; i < heirloomIds.Count; i++) _claimedHeirlooms.Add(heirloomIds[i]);
+                    LogPlacements(guild, track.Count, position, buildingIds, false);
+                    LogPlacements(guild, track.Count, position, heirloomIds, true);
                 }
+                Log.Once("track:" + guild, "track: " + guild + " has " + track.Count + " level(s) and " + trackHeirlooms + " heirloom(s).");
 
                 // Baseline is granted only for guilds the player actually has.
                 if (!GuildGranted(guild)) continue;
@@ -366,7 +457,33 @@ namespace Combolands.Archipelago
                 GameApi.ReadTagList(track.Config, Symbols.TagsToUnlockInvisibly, buildingIds, heirloomIds);
                 for (var i = 0; i < buildingIds.Count; i++) { _claimedBuildings.Add(buildingIds[i]); _buildingTags.Add(buildingIds[i]); }
                 for (var i = 0; i < heirloomIds.Count; i++) { _claimedHeirlooms.Add(heirloomIds[i]); _heirloomTags.Add(heirloomIds[i]); }
+
+                GameApi.ReadNameList(track.Config, Symbols.StartingMechanics, names);
+                for (var i = 0; i < names.Count; i++) _baselineMechanics.Add(names[i]);
+
+                GameApi.ReadNameList(track.Config, Symbols.StartingCharacters, names);
+                for (var i = 0; i < names.Count; i++) _baselineCouncillors.Add(names[i]);
             }
+
+            // Where do the collection pieces come from? Not from any level (no placement line), so check
+            // the baseline lists and the final answer the gate gives (DESIGN 13, row 34).
+            var tagType = GameApi.FindType("GameTag");
+            if (tagType != null)
+            {
+                foreach (var piece in new[] { "Bookshelf", "JewelleryBox", "BookAgri", "GemEmerald", "LostCrown", "BookOfTheSevenGuilds" })
+                {
+                    object value;
+                    try { value = Enum.Parse(tagType, piece); }
+                    catch (Exception) { continue; }
+                    var id = Convert.ToInt32(value);
+                    Log.Once("piece:" + piece, "piece: " + piece + " claimed=" + _claimedHeirlooms.Contains(id) +
+                                               " granted=" + _heirloomTags.Contains(id));
+                }
+            }
+
+            var baseline = "baseline: mechanics [" + string.Join(", ", new List<string>(_baselineMechanics).ToArray()) +
+                           "], councillors [" + string.Join(", ", new List<string>(_baselineCouncillors).ToArray()) + "]";
+            Log.Once("baseline:" + baseline, baseline);
         }
 
         /// <summary>
@@ -393,6 +510,60 @@ namespace Combolands.Archipelago
             for (var position = edges[tier - 1]; position < edges[tier]; position++) yield return position;
         }
 
+        /// <summary>
+        /// Log where the content behind the conservative rules actually lives (DESIGN 13, rows 33-34),
+        /// so the Temple and collection rules can be tightened from real data.
+        /// </summary>
+        static void LogPlacements(string guild, int count, int position, List<int> tagIds, bool heirlooms)
+        {
+            var tagType = GameApi.FindType("GameTag");
+            if (tagType == null) return;
+            for (var i = 0; i < tagIds.Count; i++)
+            {
+                var name = Enum.GetName(tagType, tagIds[i]);
+                if (name == null) continue;
+                var interesting = name.StartsWith("Temple", StringComparison.Ordinal) || name.StartsWith("Book", StringComparison.Ordinal) ||
+                                  name.StartsWith("Gem", StringComparison.Ordinal) || name == "Bookshelf" || name == "JewelleryBox" ||
+                                  name == "LostCrown" || name == "UncommonTome" || name == "Abacus";
+                if (!interesting) continue;
+
+                var bundle = 0;
+                for (var b = 1; b <= BundleCount(guild, heirlooms) && bundle == 0; b++)
+                {
+                    foreach (var p in BundlePositions(count, guild, heirlooms, b))
+                    {
+                        if (p == position) { bundle = b; break; }
+                    }
+                }
+                Log.Once("placement:" + name, "placement: " + name + " is on " + guild + " level " + position + " (" +
+                                              (heirlooms ? "Heirlooms." + guild + ".H" : "Buildings." + guild + ".T") + bundle + ").");
+            }
+        }
+
+        /// <summary>Bundles per guild track: 4 building tiers (6 for Neutral, the deepest track), 2 heirloom halves.</summary>
+        static int BundleCount(string guild, bool heirlooms)
+        {
+            if (heirlooms) return 2;
+            return string.Equals(guild, "Neutral", StringComparison.Ordinal) ? 6 : 4;
+        }
+
+        /// <summary>Track positions a bundle covers, for any bundle count.</summary>
+        static IEnumerable<int> BundlePositions(int count, string guild, bool heirlooms, int bundle)
+        {
+            var bundles = BundleCount(guild, heirlooms);
+            if (bundles == 4)
+            {
+                // The DESIGN 11.3 split, weighted towards later levels.
+                foreach (var position in TierPositions(count, bundle)) yield return position;
+                yield break;
+            }
+
+            // Even split otherwise: heirloom halves, Neutral's six.
+            var start = (int)Math.Round(count * (bundle - 1) / (double)bundles, MidpointRounding.AwayFromZero);
+            var end = (int)Math.Round(count * bundle / (double)bundles, MidpointRounding.AwayFromZero);
+            for (var position = start; position < end && position < count; position++) yield return position;
+        }
+
         static bool TryParseTier(string item, string prefix, out string guild, out int tier)
         {
             guild = null;
@@ -406,11 +577,13 @@ namespace Combolands.Archipelago
 
             guild = remainder.Substring(0, dot);
             var tierText = remainder.Substring(dot + 1);
-            if (tierText.Length < 2 || (tierText[0] != 'T' && tierText[0] != 't')) return false;
+            // Buildings use T1..T4 (T1..T6 for Neutral); heirlooms use H1..H2 (worlds/combolands/data.py).
+            var letter = prefix == HeirloomsPrefix ? 'H' : 'T';
+            if (tierText.Length < 2 || char.ToUpperInvariant(tierText[0]) != letter) return false;
 
             int parsed;
             if (!int.TryParse(tierText.Substring(1), out parsed)) return false;
-            if (parsed < 1 || parsed > 4) return false;
+            if (parsed < 1 || parsed > BundleCount(guild, prefix == HeirloomsPrefix)) return false;
 
             tier = parsed;
             return true;
@@ -433,11 +606,16 @@ namespace Combolands.Archipelago
             return !_claimedBuildings.Contains(tagId);
         }
 
-        internal static bool HeirloomGranted(int tagId)
+        /// <summary>
+        /// A claimed heirloom is AP's to grant. An unclaimed one keeps vanilla's answer: vanilla only
+        /// unlocks heirlooms through guild tracks, so an heirloom on no track is content the game keeps
+        /// switched off (ToyBoat, unlocalised and with an empty tooltip, in the 2026-12-11 rehearsal).
+        /// </summary>
+        internal static bool HeirloomGranted(int tagId, bool vanilla)
         {
             ResolveTags();
             if (_heirloomTags.Contains(tagId)) return true;
-            return !_claimedHeirlooms.Contains(tagId);
+            return !_claimedHeirlooms.Contains(tagId) && vanilla;
         }
 
         internal static bool GuildGranted(string guild)
@@ -450,12 +628,58 @@ namespace Combolands.Archipelago
         {
             if (string.IsNullOrEmpty(mechanic)) return false;
             if (Array.IndexOf(AlwaysAvailableMechanics, mechanic) >= 0) return true;
-            return _mechanics.Contains(mechanic);
+            if (HasMechanic(mechanic)) return true;
+
+            // Shop floor: the shop must always have at least one card type, or it throws on entry.
+            if (string.Equals(mechanic, ShopFloorMechanic, StringComparison.Ordinal) && !AnyShopCardMechanic())
+            {
+                Log.Once("shop:floor", "no shop card mechanic is available; allowing " + ShopFloorMechanic +
+                                       " so the shop can be populated.");
+                return true;
+            }
+
+            return false;
+        }
+
+        static bool HasMechanic(string mechanic)
+        {
+            // Vanilla's two special paints are one Paint unlock under AP (DESIGN 13, row 42).
+            if (string.Equals(mechanic, "RainbowPaint", StringComparison.Ordinal) ||
+                string.Equals(mechanic, "GhostPaint", StringComparison.Ordinal))
+            {
+                return HasMechanic("Paint");
+            }
+
+            // Always on under AP: runs start with one consumable slot (DESIGN 13, row 26), and vanilla's
+            // derivation (any of Blueprints/BuildingSupplies/Potions) hid the panel and that slot until
+            // one arrived. Council favours are consumables too, so the slot is useful early.
+            if (string.Equals(mechanic, "Consumables", StringComparison.Ordinal)) return true;
+
+            ResolveTags();
+            return _mechanics.Contains(mechanic) || _freeMechanics.Contains(mechanic) || _baselineMechanics.Contains(mechanic);
+        }
+
+        static bool AnyShopCardMechanic()
+        {
+            for (var i = 0; i < ShopCardMechanics.Length; i++)
+            {
+                if (HasMechanic(ShopCardMechanics[i])) return true;
+            }
+            return false;
         }
 
         internal static bool CouncillorGranted(string councillor)
         {
-            return !string.IsNullOrEmpty(councillor) && _councillors.Contains(councillor);
+            if (string.IsNullOrEmpty(councillor)) return false;
+
+            // Earned, never items: the first vote's check is the permanent unlock, as in vanilla
+            // (DESIGN 13, row 41).
+            if (string.Equals(councillor, "Wizard", StringComparison.Ordinal)) return ApState.IsDone("Unlock.Arcane");
+            if (string.Equals(councillor, "Spymaster", StringComparison.Ordinal)) return ApState.IsDone("Unlock.Rogues");
+
+            ResolveTags();
+            return _councillors.Contains(councillor) || _seededCouncillors.Contains(councillor) ||
+                   _baselineCouncillors.Contains(councillor);
         }
 
         internal static bool IsMajorGuild(string guild)
@@ -474,7 +698,12 @@ namespace Combolands.Archipelago
         internal static string Describe(string item)
         {
             if (string.IsNullOrEmpty(item)) return null;
-            if (string.Equals(item, RankUp, StringComparison.Ordinal)) return "Rank Up — applies from the next run";
+            if (string.Equals(item, RankUp, StringComparison.Ordinal))
+            {
+                // Say what it unlocked, not when: the rank selector shows it from the next run start.
+                var rank = Math.Min(1 + _rankUps, 10);
+                return "Progressive Difficulty: " + (Progression.ProgressionRank)rank + " (rank " + rank + ") now selectable";
+            }
 
             string value;
             if (TryPrefix(item, GuildPrefix, out value)) return "Guild unlocked: " + value;
@@ -482,16 +711,22 @@ namespace Combolands.Archipelago
             if (TryPrefix(item, BuildingsPrefix, out value)) return "Buildings unlocked: " + DescribeTier(value);
             if (TryPrefix(item, CouncillorPrefix, out value)) return "Councillor: " + value;
             if (TryPrefix(item, MechanicPrefix, out value)) return "Mechanic: " + value;
-            if (TryPrefix(item, PackKindPrefix, out value)) return "Shop pack unlocked: " + value;
-            if (TryPrefix(item, PotionKindPrefix, out value)) return "Potion family unlocked: " + value;
+            if (string.Equals(item, GoldPurse.Item, StringComparison.Ordinal)) return "Gold Purse: +10 gold";
+            if (string.Equals(item, HeirloomPack, StringComparison.Ordinal))
+            {
+                return "Heirloom packs: " + (_heirloomPackTier >= 2 ? "Big" : "Small") + " unlocked";
+            }
+            if (string.Equals(item, BlueprintPack, StringComparison.Ordinal))
+            {
+                var tiers = new[] { "Common", "Uncommon", "Rare", "Masterwork" };
+                var tier = Math.Max(1, Math.Min(_blueprintPackTier, tiers.Length));
+                return "Blueprint packs: " + tiers[tier - 1] + " unlocked";
+            }
 
             if (string.Equals(item, SlotHeirloom, StringComparison.Ordinal)) return "Heirloom slot +1";
             if (string.Equals(item, SlotConsumable, StringComparison.Ordinal)) return "Consumable slot +1";
             if (string.Equals(item, ShopSlotIndividual, StringComparison.Ordinal)) return "Shop slot +1";
             if (string.Equals(item, ShopSlotPack, StringComparison.Ordinal)) return "Shop pack slot +1";
-            if (string.Equals(item, UtilityReroll, StringComparison.Ordinal)) return "Reroll +1";
-            if (string.Equals(item, UtilityRemove, StringComparison.Ordinal)) return "Remove +1";
-            if (string.Equals(item, UtilityDismiss, StringComparison.Ordinal)) return "Dismiss +1";
 
             return "Unknown item: " + item;
         }

@@ -8,13 +8,12 @@ namespace Combolands.Archipelago
     /// IMGUI overlay: connection state, goal progress and item toasts.
     ///
     /// Deliverable rule from DESIGN 16.2: <b>every</b> item toasts. Silence is how players fail to
-    /// notice they received something, and a Rank Up in particular must say that it applies from the
-    /// next run, because the current run's difficulty is already fixed.
+    /// notice they received something. A Rank Up names the rank it makes selectable.
     ///
     /// IMGUI rather than a uGUI patch on purpose: it needs no prefab, no asset, and no knowledge of
     /// the game's UI hierarchy, so it cannot break the game's own menus.
     /// </summary>
-    internal static class Ui
+    internal static partial class Ui
     {
         internal static readonly Color ItemColor = new Color(0.72f, 0.88f, 1f);
         internal static readonly Color RankUpColor = new Color(1f, 0.85f, 0.4f);
@@ -35,22 +34,63 @@ namespace Combolands.Archipelago
         }
 
         static readonly List<ToastEntry> Toasts = new List<ToastEntry>();
+
+        struct Floater
+        {
+            internal string Text;
+            internal Vector2 Origin;
+            internal float Born;
+        }
+
+        static readonly List<Floater> Floaters = new List<Floater>();
+        const float FloaterSeconds = 1.6f;
+        const float FloaterRise = 70f;
+        static readonly Color LockedColor = new Color(1f, 0.35f, 0.3f);
         static readonly List<string> RecentItems = new List<string>();
 
-        static Rect _window = new Rect(24f, 24f, 460f, 300f);
-        static Rect _shopOffer = new Rect(24f, 360f, 300f, 130f);
+        // Height 0: GUILayout.Window grows a window to fit its content but never shrinks it, so the
+        // height is reset every frame (see Draw) and the window always hugs what it shows.
+        static Rect _window = new Rect(24f, 24f, WindowWidth, 0f);
+        static Rect _shopOffer = new Rect(24f, 360f, 300f, 0f);
+        const float WindowWidth = 340f;
+        const float TabWidth = 440f;
+        const float CollapsedWidth = 300f;
         const int ShopOfferWindowId = 0x0C0B;
-        static bool _visible = true;
+        static bool _collapsed;
+        static int _tab;
+        static readonly string[] Tabs = { "Summary", "Checks", "Items" };
+        static GUIStyle _groupStyle;
+        static GUIStyle _smallButtonStyle;
+        static GUIStyle _scrollbarStyle;
+        static GUIStyle _scrollbarThumbStyle;
+
+        static Texture2D Solid(Color color)
+        {
+            var texture = new Texture2D(1, 1);
+            texture.SetPixel(0, 0, color);
+            texture.Apply();
+            return texture;
+        }
         static bool _stylesReady;
         static bool _inputUnavailable;
         static GUIStyle _toastStyle;
         static Texture2D _toastBackground;
+        static GUIStyle _windowStyle;
+        static GUIStyle _floaterStyle;
+        static GUIStyle _textStyle;
+        static GUIStyle _headingStyle;
+        static GUIStyle _mutedStyle;
+        static Texture2D _windowBackground;
+
+        static readonly Color GoodColor = new Color(0.5f, 0.95f, 0.55f);
+        static readonly Color WarnColor = new Color(1f, 0.72f, 0.35f);
+        static readonly Color MutedColor = new Color(0.68f, 0.7f, 0.75f);
 
         internal static void Init()
         {
             Toasts.Clear();
             RecentItems.Clear();
-            _visible = true;
+            _collapsed = false;
         }
 
         /// <summary>Announce an item. Every received item must go through here (DESIGN 16.2).</summary>
@@ -78,7 +118,7 @@ namespace Combolands.Archipelago
             {
                 try
                 {
-                    if (Input.GetKeyDown(ToggleKey)) _visible = !_visible;
+                    if (Input.GetKeyDown(ToggleKey)) _collapsed = !_collapsed;
                 }
                 catch (Exception)
                 {
@@ -108,12 +148,27 @@ namespace Combolands.Archipelago
         {
             EnsureStyles();
             DrawToasts();
+            DrawFloaters();
             DrawShopOffer();
 
-            if (_visible)
             {
-                _window = GUILayout.Window(WindowId, _window, DrawWindow, "Combolands Archipelago");
+                _window.height = 0f;
+                _window = ClampToScreen(GUILayout.Window(WindowId, _window, DrawWindow,
+                    "Archipelago", _windowStyle, GUILayout.Width(_collapsed ? CollapsedWidth : (_tab == 0 ? WindowWidth : TabWidth))));
             }
+        }
+
+        /// <summary>
+        /// Keep a draggable window grabbable. GUI.DragWindow has no bounds, so a window dragged past
+        /// the screen edge stays there and F8 toggles something invisible. At least <c>Grip</c> pixels
+        /// of the title bar always stay on screen.
+        /// </summary>
+        static Rect ClampToScreen(Rect rect)
+        {
+            const float Grip = 48f;
+            rect.x = Mathf.Clamp(rect.x, Grip - rect.width, Screen.width - Grip);
+            rect.y = Mathf.Clamp(rect.y, 0f, Screen.height - Grip);
+            return rect;
         }
 
         static void EnsureStyles()
@@ -129,6 +184,88 @@ namespace Combolands.Archipelago
             _toastStyle.fontSize = 14;
             _toastStyle.alignment = TextAnchor.MiddleLeft;
             _toastStyle.padding = new RectOffset(8, 8, 2, 2);
+
+            _windowBackground = new Texture2D(1, 1);
+            _windowBackground.SetPixel(0, 0, new Color(0.07f, 0.08f, 0.1f, 0.94f));
+            _windowBackground.Apply();
+
+            // Opaque dark panel instead of the default translucent skin, which washed the text out.
+            _windowStyle = new GUIStyle(GUI.skin.window);
+            _windowStyle.normal.background = _windowBackground;
+            _windowStyle.onNormal.background = _windowBackground;
+            _windowStyle.normal.textColor = Color.white;
+            _windowStyle.onNormal.textColor = Color.white;
+            _windowStyle.fontSize = 14;
+            _windowStyle.fontStyle = FontStyle.Bold;
+            _windowStyle.alignment = TextAnchor.UpperLeft;
+            _windowStyle.padding = new RectOffset(10, 10, 26, 8);
+            _windowStyle.contentOffset = new Vector2(0f, -20f);
+
+            _textStyle = new GUIStyle(GUI.skin.label);
+            _textStyle.normal.textColor = Color.white;
+            _textStyle.fontSize = 15;
+            _textStyle.richText = true;
+            _textStyle.wordWrap = true;
+            _textStyle.margin = new RectOffset(0, 0, 1, 1);
+            _textStyle.padding = new RectOffset(0, 0, 0, 0);
+
+            _headingStyle = new GUIStyle(_textStyle);
+            _headingStyle.fontStyle = FontStyle.Bold;
+            _headingStyle.normal.textColor = MutedColor;
+            _headingStyle.fontSize = 12;
+            _headingStyle.margin = new RectOffset(0, 0, 6, 1);
+
+            _floaterStyle = new GUIStyle(GUI.skin.label);
+            _floaterStyle.normal.textColor = Color.white;
+            _floaterStyle.fontSize = 16;
+            _floaterStyle.fontStyle = FontStyle.Bold;
+            _floaterStyle.alignment = TextAnchor.MiddleCenter;
+
+            _groupStyle = new GUIStyle(_textStyle);
+            _groupStyle.hover.textColor = new Color(1f, 0.92f, 0.6f);
+            _groupStyle.active.textColor = _groupStyle.hover.textColor;
+            _groupStyle.margin = new RectOffset(0, 0, 4, 2);
+
+            // Flat buttons: Unity's stock skin is bevelled grey, which looked dated next to the panel.
+            var tabIdle = Solid(new Color(0.14f, 0.15f, 0.18f, 1f));
+            var tabHover = Solid(new Color(0.22f, 0.24f, 0.29f, 1f));
+            var tabOn = Solid(new Color(0.24f, 0.42f, 0.72f, 1f));
+            var tabOnHover = Solid(new Color(0.30f, 0.50f, 0.82f, 1f));
+
+            _smallButtonStyle = new GUIStyle(GUI.skin.label);
+            _smallButtonStyle.fontSize = 14;
+            _smallButtonStyle.fontStyle = FontStyle.Bold;
+            _smallButtonStyle.alignment = TextAnchor.MiddleCenter;
+            _smallButtonStyle.padding = new RectOffset(10, 10, 5, 6);
+            _smallButtonStyle.margin = new RectOffset(0, 4, 4, 4);
+            _smallButtonStyle.normal.background = tabIdle;
+            _smallButtonStyle.normal.textColor = MutedColor;
+            _smallButtonStyle.hover.background = tabHover;
+            _smallButtonStyle.hover.textColor = Color.white;
+            _smallButtonStyle.active.background = tabOn;
+            _smallButtonStyle.active.textColor = Color.white;
+            _smallButtonStyle.onNormal.background = tabOn;
+            _smallButtonStyle.onNormal.textColor = Color.white;
+            _smallButtonStyle.onHover.background = tabOnHover;
+            _smallButtonStyle.onHover.textColor = Color.white;
+            _smallButtonStyle.onActive.background = tabOn;
+            _smallButtonStyle.onActive.textColor = Color.white;
+
+            // Flat, thin scrollbar to match.
+            _scrollbarStyle = new GUIStyle(GUI.skin.verticalScrollbar);
+            _scrollbarStyle.name = GUI.skin.verticalScrollbar.name;
+            _scrollbarStyle.normal.background = Solid(new Color(0.10f, 0.11f, 0.13f, 1f));
+            _scrollbarStyle.fixedWidth = 8f;
+            _scrollbarStyle.border = new RectOffset(0, 0, 0, 0);
+            _scrollbarStyle.margin = new RectOffset(4, 0, 0, 0);
+            _scrollbarThumbStyle = new GUIStyle(GUI.skin.verticalScrollbarThumb);
+            _scrollbarThumbStyle.normal.background = Solid(new Color(0.35f, 0.38f, 0.45f, 1f));
+            _scrollbarThumbStyle.fixedWidth = 8f;
+            _scrollbarThumbStyle.border = new RectOffset(0, 0, 0, 0);
+
+            _mutedStyle = new GUIStyle(_textStyle);
+            _mutedStyle.normal.textColor = MutedColor;
+            _mutedStyle.fontSize = 13;
 
             _stylesReady = true;
         }
@@ -148,8 +285,9 @@ namespace Combolands.Archipelago
                 int gold;
                 var hasGold = GameApi.TryGetMoney(out gold);
 
-                _shopOffer = GUILayout.Window(ShopOfferWindowId, _shopOffer, DrawShopOfferWindow,
-                    "Archipelago Cache");
+                _shopOffer.height = 0f;
+                _shopOffer = ClampToScreen(GUILayout.Window(ShopOfferWindowId, _shopOffer, DrawShopOfferWindow,
+                    "Archipelago Cache", _windowStyle, GUILayout.Width(300f)));
             }
             catch (Exception e)
             {
@@ -160,16 +298,73 @@ namespace Combolands.Archipelago
 
         static void DrawShopOfferWindow(int id)
         {
-            GUILayout.Label("A cache from the multiworld.");
+            GUILayout.Label("A cache from the multiworld.", _textStyle);
             int gold;
             GameApi.TryGetMoney(out gold);
-            GUILayout.Label("Price " + Hooks.OfferedCachePrice + " gold   (you have " + gold + ")");
+            GUILayout.Label("<b>" + Hooks.OfferedCachePrice + " gold</b>   (you have " + gold + ")", _textStyle);
             if (GUILayout.Button("Buy cache"))
             {
                 Hooks.BuyOfferedCache();
             }
-            GUILayout.Label("Or walk away — it may be offered again.");
+            GUILayout.Label("Or walk away. It may be offered again.", _mutedStyle);
             GUI.DragWindow();
+        }
+
+        /// <summary>
+        /// A dropped reroll/remove gain: a red marker that rises and fades from where the gain came
+        /// from (the building or heirloom), or from the cursor when it has no source (milestone
+        /// rewards are clicked through, so the cursor is where the player is looking).
+        /// </summary>
+        internal static void LockedGain(string text, Component source)
+        {
+            try
+            {
+                Vector2 origin;
+                var camera = Camera.main;
+                if (source != null && camera != null)
+                {
+                    var screen = camera.WorldToScreenPoint(source.transform.position);
+                    origin = new Vector2(screen.x, Screen.height - screen.y);
+                }
+                else
+                {
+                    var mouse = Input.mousePosition;
+                    origin = new Vector2(mouse.x, Screen.height - mouse.y);
+                }
+
+                Floaters.Add(new Floater { Text = "\u00D7 " + text, Origin = origin, Born = Time.unscaledTime });
+                while (Floaters.Count > 12) Floaters.RemoveAt(0);
+            }
+            catch (Exception e)
+            {
+                Log.Once("ui:floater", "could not show the locked-gain marker: " + e.Message);
+            }
+        }
+
+        static void DrawFloaters()
+        {
+            if (Floaters.Count == 0) return;
+
+            var now = Time.unscaledTime;
+            for (var i = Floaters.Count - 1; i >= 0; i--)
+            {
+                var floater = Floaters[i];
+                var age = (now - floater.Born) / FloaterSeconds;
+                if (age >= 1f)
+                {
+                    Floaters.RemoveAt(i);
+                    continue;
+                }
+
+                var alpha = age < 0.6f ? 1f : 1f - (age - 0.6f) / 0.4f;
+                var rect = new Rect(floater.Origin.x - 90f, floater.Origin.y - 20f - age * FloaterRise, 180f, 28f);
+
+                GUI.color = new Color(0f, 0f, 0f, alpha * 0.75f);
+                GUI.DrawTexture(rect, _toastBackground);
+                GUI.color = new Color(LockedColor.r, LockedColor.g, LockedColor.b, alpha);
+                GUI.Label(rect, floater.Text, _floaterStyle);
+            }
+            GUI.color = Color.white;
         }
 
         static void DrawToasts()
@@ -198,37 +393,99 @@ namespace Combolands.Archipelago
 
         static void DrawWindow(int id)
         {
-            GUILayout.Label("Server: " + Plugin.ServerText + "    Slot: " + Plugin.SlotText);
-            GUILayout.Label("Status: " + ApRuntime.Status + (ApRuntime.Connected ? " (connected)" : " (offline)"));
+            // Header: status on the left, collapse toggle on the right (F8 does the same).
+            GUILayout.BeginHorizontal();
+            var status = ApRuntime.Connected
+                ? Paint("Connected", GoodColor, true) + " as " + Bold(Plugin.SlotText)
+                : Paint("Offline", WarnColor, true) + "  " + Plugin.ServerText;
+            GUILayout.Label(status, _textStyle);
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button(_collapsed ? "+" : "\u2013", _smallButtonStyle, GUILayout.Width(30f))) _collapsed = !_collapsed;
+            GUILayout.EndHorizontal();
 
-            if (ApRuntime.Authoritative)
+            if (!ApRuntime.Authoritative)
             {
-                GUILayout.Label("Goal: " + Goal.ProgressText());
-                GUILayout.Label("Items " + ApState.ReceivedCount +
-                                "   Checks " + ApState.CheckedCount +
-                                "   Rank Ups " + Grants.RankUps + "/" + Goal.RankUpsRequired);
-                GUILayout.Label("Content: " + Grants.BuildingTagCount + " building tags, " +
-                                Grants.HeirloomTagCount + " heirloom tags");
-                GUILayout.Label(Grants.CounterSummary());
-            }
-            else
-            {
-                GUILayout.Label("Not authoritative yet: the game is running vanilla.");
+                if (!_collapsed) GUILayout.Label("Not active yet: the game is running vanilla.", _mutedStyle);
+                GUI.DragWindow();
+                return;
             }
 
-            GUILayout.Label("State file: " + Plugin.StatePath);
+            if (_collapsed)
+            {
+                GUILayout.Label(GoalLine(), _textStyle);
+                GUI.DragWindow();
+                return;
+            }
+
+            if (!ApRuntime.Connected) GUILayout.Label(ApRuntime.Status, _mutedStyle);
+
+            _tab = GUILayout.Toolbar(_tab, Tabs, _smallButtonStyle);
+            switch (_tab)
+            {
+                case 1:
+                    DrawChecksTab();
+                    break;
+                case 2:
+                    DrawItemsTab();
+                    break;
+                default:
+                    DrawSummaryTab();
+                    break;
+            }
+
+            GUILayout.Label(ToggleKey + " collapses this window", _mutedStyle);
+            GUI.DragWindow();
+        }
+
+        static string GoalLine()
+        {
+            var pairs = Goal.RequiredPairList();
+            var pairsDone = 0;
+            for (var i = 0; i < pairs.Count; i++)
+            {
+                if (ApState.IsChecked(pairs[i])) pairsDone++;
+            }
+            var rankDone = ApState.IsChecked(Goal.MaxRankLocation);
+            var line = pairs.Count > 0 ? Progress("Pairs", pairsDone, pairs.Count) + "     " : "";
+            return line + "Rank 10 win  " + (rankDone ? Paint("done", GoodColor, true) : Bold("not yet"));
+        }
+
+        static void DrawSummaryTab()
+        {
+            GUILayout.Label("GOAL", _headingStyle);
+            GUILayout.Label(GoalLine(), _textStyle);
+
+            GUILayout.Label("PROGRESS", _headingStyle);
+            var maxRank = Math.Min(1 + Grants.RankUps, 10);
+            GUILayout.Label("Max difficulty  " + Bold((Progression.ProgressionRank)maxRank + " (" + maxRank + "/10)"), _textStyle);
+            GUILayout.Label("Checks " + Bold(ApState.CheckedCount.ToString()) +
+                            "     Items " + Bold(ApState.ReceivedCount.ToString()), _textStyle);
 
             if (RecentItems.Count > 0)
             {
-                GUILayout.Space(4f);
-                GUILayout.Label("Recent items:");
-                for (var i = 0; i < RecentItems.Count; i++) GUILayout.Label("  " + RecentItems[i]);
+                GUILayout.Label("RECENT ITEMS", _headingStyle);
+                for (var i = 0; i < RecentItems.Count; i++)
+                {
+                    GUILayout.Label(Paint(RecentItems[i], ItemColor, false), _textStyle);
+                }
             }
+        }
 
-            GUILayout.Space(4f);
-            if (GUILayout.Button("Hide (" + ToggleKey + ")")) _visible = false;
+        static string Progress(string label, int done, int total)
+        {
+            var value = done + "/" + total;
+            return label + "  " + (total > 0 && done >= total ? Paint(value, GoodColor, true) : Bold(value));
+        }
 
-            GUI.DragWindow();
+        static string Bold(string text)
+        {
+            return "<b>" + text + "</b>";
+        }
+
+        static string Paint(string text, Color color, bool bold)
+        {
+            var painted = "<color=#" + ColorUtility.ToHtmlStringRGB(color) + ">" + text + "</color>";
+            return bold ? Bold(painted) : painted;
         }
     }
 }

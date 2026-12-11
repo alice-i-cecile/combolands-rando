@@ -1,0 +1,203 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
+
+namespace Combolands.Archipelago
+{
+    /// <summary>
+    /// Packs and shop size (DESIGN 13, rows 28-29).
+    ///
+    /// <b>Packs.</b> Every pack bag (shop, skip-shop, quest reward) is filled through
+    /// PackManager.AddPack. A prefix refuses a pack whose contents are locked: its mechanic for every
+    /// kind (vanilla only checks this in the shop and skip-shop bags, not quest rewards), plus the
+    /// blueprint pack's rarity tier and the heirloom pack's size from the progressive pack items.
+    ///
+    /// <b>Shop size.</b> Each visit shows vanilla's ShopConfig count minus the shop-slot items not yet
+    /// found: at least one single card, and packs down to zero. A prefix on ShopPanel.Populate hands
+    /// the game a reduced copy of that visit's config; the table itself is never touched. If no pack
+    /// can roll at all, the visit has no pack slots rather than crashing on an empty bag.
+    /// </summary>
+    internal static class ShopGate
+    {
+        /// <summary>Shop-slot items of each kind shipped per seed (worlds/combolands/data.py).</summary>
+        const int ShopSlotItemsPerKind = 2;
+
+        static readonly string[] BlueprintRarities = { "Common", "Uncommon", "Rare", "Masterwork" };
+
+        internal static void Install(Harmony harmony)
+        {
+            GameApi.PatchGroup(harmony, typeof(Patch_AddPack), "packs: gate by mechanic and blueprint tier");
+            GameApi.PatchGroup(harmony, typeof(Patch_ShopSize), "shop: slots from ShopSlot items");
+            GameApi.PatchGroup(harmony, typeof(Patch_EmptyPackBag), "packs: never crash on an empty bag");
+        }
+
+        static string MechanicFor(string contentsType)
+        {
+            switch (contentsType)
+            {
+                case "Blueprint": return "Blueprints";
+                case "Heirloom": return "Heirlooms";
+                case "CouncilVote": return "Council";
+                case "Potion": return "Potions";
+                case "BuildingUpgrade": return "BuildingSupplies";
+                default: return null;
+            }
+        }
+
+        /// <summary>Whether a pack configuration may roll under the current unlocks.</summary>
+        internal static bool PackAllowed(object packConfig)
+        {
+            if (!ApRuntime.Authoritative || packConfig == null) return true;
+
+            var config = Traverse.Create(packConfig);
+            var contents = GameApi.NameOf(config.Field(Symbols.PackContentsType).GetValue());
+            var mechanic = MechanicFor(contents);
+            if (mechanic != null && !Grants.MechanicGranted(mechanic)) return false;
+
+            if (contents == "Heirloom")
+            {
+                var packType = GameApi.NameOf(config.Field(Symbols.PackType).GetValue());
+                var needed = packType == "SmallHeirloomPack" ? 1 : packType == "LargeHeirloomPack" ? 2 : 0;
+                if (needed > Grants.HeirloomPackTier) return false;
+            }
+
+            if (contents == "Blueprint")
+            {
+                var rarities = config.Field(Symbols.PackSpecificRarities).GetValue() as Array;
+                if (rarities != null && rarities.Length == 1)
+                {
+                    var tier = Array.IndexOf(BlueprintRarities, GameApi.NameOf(rarities.GetValue(0))) + 1;
+                    if (tier > 0 && tier > Grants.BlueprintPackTier) return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Whether any shop pack can roll: mirrors PackManager.GetRandomShopPack's bag under our gates.
+        /// </summary>
+        internal static bool AnyShopPackAvailable()
+        {
+            return (Grants.MechanicGranted("Blueprints") && Grants.BlueprintPackTier > 0) ||
+                   (Grants.MechanicGranted("Heirlooms") && Grants.HeirloomPackTier > 0) ||
+                   Grants.MechanicGranted("Council") ||
+                   Grants.MechanicGranted("Potions") ||
+                   Grants.MechanicGranted("BuildingSupplies");
+        }
+
+        /// <summary>Set while a draw is retried with the gates off; see Patch_EmptyPackBag.</summary>
+        static bool _bypass;
+
+        [HarmonyPatch]
+        static class Patch_AddPack
+        {
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                return GameApi.Require(Symbols.PackManager, Symbols.AddPack);
+            }
+
+            [HarmonyPrefix]
+            static bool Prefix(object[] __args)
+            {
+                try
+                {
+                    return _bypass || __args == null || __args.Length < 2 || PackAllowed(__args[1]);
+                }
+                catch (Exception e)
+                {
+                    Log.Once("packs:gate", "pack gate failed, allowing the pack: " + e.Message);
+                    return true;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Every PackManager draw builds a bag and calls Choose(), which throws on an empty bag. Our
+        /// gates can empty a bag in rare unlock combinations (a quest's big pack with only Council and
+        /// three councillors, say). Rather than crash the shop or the quest, retry that one draw with
+        /// the gates off: a vanilla pack is a far smaller wrong than a broken screen.
+        /// </summary>
+        [HarmonyPatch]
+        static class Patch_EmptyPackBag
+        {
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                var found = new List<MethodBase>();
+                foreach (var name in new[]
+                         {
+                             Symbols.GetRandomShopPack, Symbols.GetRandomShopSkipPack, Symbols.GetRandomQuestRewardPackSmall,
+                             Symbols.GetRandomQuestRewardPackMed, Symbols.GetRandomQuestRewardPackBig
+                         })
+                {
+                    found.AddRange(GameApi.Require(Symbols.PackManager, name));
+                }
+                return found;
+            }
+
+            [HarmonyFinalizer]
+            static Exception Finalizer(Exception __exception, MethodBase __originalMethod, object __instance, ref object __result)
+            {
+                if (__exception == null || _bypass) return __exception;
+                try
+                {
+                    _bypass = true;
+                    __result = __originalMethod.Invoke(__instance, null);
+                    Log.Once("packs:empty:" + __originalMethod.Name, __originalMethod.Name +
+                             " had no unlocked pack to roll; drew a vanilla pack instead.");
+                    return null;
+                }
+                catch (Exception retry)
+                {
+                    Log.Once("packs:retry:" + __originalMethod.Name, "retrying " + __originalMethod.Name + " failed: " + retry.Message);
+                    return __exception;
+                }
+                finally
+                {
+                    _bypass = false;
+                }
+            }
+        }
+
+        [HarmonyPatch]
+        static class Patch_ShopSize
+        {
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                return GameApi.Require(Symbols.ShopPanel, Symbols.Populate);
+            }
+
+            [HarmonyPrefix]
+            static void Prefix(object[] __args)
+            {
+                if (!ApRuntime.Authoritative || __args == null || __args.Length == 0 || __args[0] == null) return;
+                try
+                {
+                    var vanilla = Traverse.Create(__args[0]);
+                    var individuals = (int)vanilla.Field(Symbols.ShopNumIndividuals).GetValue();
+                    var packs = (int)vanilla.Field(Symbols.ShopNumPacks).GetValue();
+                    var visits = vanilla.Field(Symbols.ShopVisitsReq).GetValue();
+
+                    var shownIndividuals = Math.Max(1, individuals - (ShopSlotItemsPerKind - Math.Min(Grants.ShopIndividualSlots, ShopSlotItemsPerKind)));
+                    var shownPacks = Math.Max(0, packs - (ShopSlotItemsPerKind - Math.Min(Grants.ShopPackSlots, ShopSlotItemsPerKind)));
+                    if (!AnyShopPackAvailable()) shownPacks = 0;
+
+                    Log.Once("shop:config:" + visits + ":" + individuals + ":" + packs,
+                             "shop config (visits >= " + visits + "): vanilla " + individuals + " cards + " + packs +
+                             " packs; showing " + shownIndividuals + " + " + shownPacks + ".");
+
+                    var reduced = Activator.CreateInstance(__args[0].GetType());
+                    var copy = Traverse.Create(reduced);
+                    copy.Field(Symbols.ShopVisitsReq).SetValue(visits);
+                    copy.Field(Symbols.ShopNumIndividuals).SetValue(shownIndividuals);
+                    copy.Field(Symbols.ShopNumPacks).SetValue(shownPacks);
+                    __args[0] = reduced;
+                }
+                catch (Exception e)
+                {
+                    Log.Once("shop:size", "could not resize the shop; showing vanilla's: " + e.Message);
+                }
+            }
+        }
+    }
+}

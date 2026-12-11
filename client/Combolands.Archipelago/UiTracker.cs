@@ -1,0 +1,312 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Combolands.Archipelago
+{
+    /// <summary>
+    /// The AP window's Checks and Items tabs: what remains, grouped by kind.
+    ///
+    /// Locations come from the server at login and items from slot_data's <c>item_pool</c>; both are
+    /// kept in the sidecar so the tabs still work offline. Display only: nothing here feeds logic.
+    /// </summary>
+    internal static partial class Ui
+    {
+        struct Group
+        {
+            internal string Title;
+            internal int Done;
+            internal int Total;
+            internal List<string> Lines;
+        }
+
+        static readonly HashSet<string> Expanded = new HashSet<string>(StringComparer.Ordinal);
+        static Vector2 _scroll;
+
+        // Order and titles of the location groups, by name prefix.
+        static readonly string[][] LocationGroups =
+        {
+            new[] { "Pair.", "Pairs" },
+            new[] { "Rank.", "Difficulty ranks" },
+            new[] { "Milestone.", "Milestones" },
+            new[] { "Quest.", "Council quests" },
+            new[] { "Faction.", "Faction wins" },
+            new[] { "Wins.", "Win count" },
+            new[] { "Endless.", "Endless" },
+            new[] { "Temple.", "Temple" },
+            new[] { "Collection.", "Collections" },
+            new[] { "Gold.", "Gold hoard" },
+            new[] { "Unlock.", "Arcane and Rogues" },
+            new[] { "Council.", "Councillor top tiers" },
+            new[] { "Clear.", "Full clears" },
+            new[] { "Cache.", "Shop caches" },
+        };
+
+        static void DrawChecksTab()
+        {
+            var all = ApState.Data.AllLocations;
+            if (all == null || all.Count == 0)
+            {
+                GUILayout.Label("Connect once to load this seed's checks.", _mutedStyle);
+                return;
+            }
+
+            var groups = new List<Group>();
+            for (var g = 0; g < LocationGroups.Length; g++)
+            {
+                var prefix = LocationGroups[g][0];
+                var group = new Group { Title = LocationGroups[g][1], Lines = new List<string>() };
+                for (var i = 0; i < all.Count; i++)
+                {
+                    var name = all[i];
+                    if (!name.StartsWith(prefix, StringComparison.Ordinal)) continue;
+
+                    group.Total++;
+                    if (ApState.IsDone(name)) group.Done++;
+                    else group.Lines.Add(LocationLabel(name, prefix));
+                }
+                if (group.Total > 0) groups.Add(group);
+            }
+
+            DrawGroups(groups, "remaining");
+        }
+
+        static string LocationLabel(string name, string prefix)
+        {
+            var rest = name.Substring(prefix.Length);
+            switch (prefix)
+            {
+                case "Pair.": return rest.Replace(".", " + ") + (IsRequiredPair(name) ? "   " + Paint("goal", GoalColor, true) : "");
+                case "Rank.": return "Win at rank " + rest + " or higher";
+                case "Wins.": return "Win " + rest + (rest == "1" ? " run" : " runs");
+                case "Endless.": return rest == "Reach" ? "Reach Endless" : "Reach Endless " + Roman(rest);
+                case "Temple.": return "Build all four Temple wings";
+                case "Collection.": return rest == "Bookshelf" ? "Fill the Bookshelf" : "Fill the Jewellery Box";
+                case "Gold.": return "Hold " + rest.Replace("Hold.", "") + " gold at once";
+                case "Council.": return "Max out the " + rest;
+                case "Unlock.": return rest == "Arcane" ? "Summon the Arcane (first Wizard vote)" : "Summon the Rogues (first Spymaster vote)";
+                case "Quest.": return Spaced(rest);
+                case "Milestone.": return "Reach " + Spaced(rest);
+                default: return Spaced(rest);
+            }
+        }
+
+        static bool IsRequiredPair(string pair)
+        {
+            var required = Goal.RequiredPairList();
+            for (var i = 0; i < required.Count; i++)
+            {
+                if (string.Equals(required[i], pair, StringComparison.Ordinal)) return true;
+            }
+            return false;
+        }
+
+        static void DrawItemsTab()
+        {
+            var pool = ApState.Data.ItemPool;
+            if (pool == null || pool.Count == 0)
+            {
+                GUILayout.Label("Connect once to load this seed's items.", _mutedStyle);
+                return;
+            }
+
+            var received = new Dictionary<string, int>(StringComparer.Ordinal);
+            var list = ApState.Data.Received;
+            for (var i = 0; i < list.Count; i++)
+            {
+                int n;
+                received.TryGetValue(list[i], out n);
+                received[list[i]] = n + 1;
+            }
+
+            // Title, name prefix, and (for split groups) the exact members.
+            var draft = new[] { "Rerolls", "Removes", "Dismisses", "Skip" };
+            var consumables = new[] { "Potions", "Blueprints", "BuildingSupplies", "Paint" };
+            var economy = new[] { "ShopRefresh", "GoldPerWeekEarly" };
+            var run = new[] { "Council", "Heirlooms", "Endless", "ChooseWhenToEndMilestone" };
+            var kinds = new[]
+            {
+                Kind("Difficulty", "Progressive Difficulty", null),
+                Kind("Guilds", "Guild.", null),
+                Kind("Mechanics: draft", "Mechanic.", draft),
+                Kind("Mechanics: consumables", "Mechanic.", consumables),
+                Kind("Mechanics: shop and economy", "Mechanic.", economy),
+                Kind("Mechanics: run", "Mechanic.", run),
+                Kind("Slots", "Slot.", null),
+                Kind("Shop slots", "ShopSlot.", null),
+                Kind("Blueprint packs", "Progressive Blueprint Pack", null),
+                Kind("Heirloom packs", "Progressive Heirloom Pack", null),
+                Kind("Councillors", "Councillor.", null),
+                Kind("Buildings", "Buildings.", null),
+                Kind("Heirlooms", "Heirlooms.", null),
+                Kind("Gold Purses", "Gold Purse", null),
+            };
+
+            var names = new List<string>(pool.Keys);
+            names.Sort(StringComparer.Ordinal);
+
+            var groups = new List<Group>();
+            for (var k = 0; k < kinds.Length; k++)
+            {
+                var kind = kinds[k];
+                var group = new Group { Title = kind.Title, Lines = new List<string>() };
+
+                // Starting content first: the seed hands these out, so they count as found.
+                if (kind.Prefix == "Guild.") AddStarting(ref group, ApState.Data.SeededGuilds, "start");
+                if (kind.Prefix == "Councillor.")
+                {
+                    AddStarting(ref group, ApState.Data.SeededCouncillors, "start");
+                    AddEarned(ref group, "Wizard", "Unlock.Arcane", "Arcane");
+                    AddEarned(ref group, "Spymaster", "Unlock.Rogues", "Rogues");
+                }
+
+                for (var i = 0; i < names.Count; i++)
+                {
+                    var name = names[i];
+                    if (!name.StartsWith(kind.Prefix, StringComparison.Ordinal)) continue;
+                    if (kind.Members != null && Array.IndexOf(kind.Members, name.Substring(kind.Prefix.Length)) < 0) continue;
+
+                    var total = pool[name];
+                    int got;
+                    received.TryGetValue(name, out got);
+                    got = Math.Min(got, total);
+                    group.Total += total;
+                    group.Done += got;
+
+                    var label = ItemLabel(name, kind.Prefix);
+                    if (total > 1) label += "  " + got + "/" + total;
+                    group.Lines.Add(got >= total ? Paint(label, ItemColor, false) : Paint(label, MutedColor, false));
+                }
+                if (group.Total > 0) groups.Add(group);
+            }
+
+            DrawGroups(groups, "found");
+        }
+
+        struct ItemKind
+        {
+            internal string Title;
+            internal string Prefix;
+            internal string[] Members;
+        }
+
+        static ItemKind Kind(string title, string prefix, string[] members)
+        {
+            return new ItemKind { Title = title, Prefix = prefix, Members = members };
+        }
+
+        static void AddStarting(ref Group group, List<string> names, string tag)
+        {
+            if (names == null) return;
+            for (var i = 0; i < names.Count; i++)
+            {
+                group.Total++;
+                group.Done++;
+                group.Lines.Add(Paint(Spaced(names[i]), ItemColor, false) + "   " + Paint(tag, GoalColor, true));
+            }
+        }
+
+        /// <summary>The Wizard and the Spymaster are earned by their unlock checks, never sent as items.</summary>
+        static void AddEarned(ref Group group, string councillor, string check, string guild)
+        {
+            var done = ApState.IsDone(check);
+            group.Total++;
+            if (done) group.Done++;
+            var label = councillor + "   " + Paint("earned via the " + guild + " check", done ? GoalColor : MutedColor, done);
+            group.Lines.Add(done ? Paint(councillor, ItemColor, false) + label.Substring(councillor.Length) : Paint(councillor, MutedColor, false) + label.Substring(councillor.Length));
+        }
+
+        static string ItemLabel(string name, string prefix)
+        {
+            if (name == prefix) return name;
+            var rest = name.Substring(prefix.Length);
+            return Spaced(rest.Replace(".", " "));
+        }
+
+        /// <summary>One clickable header per group, with its list underneath when expanded.</summary>
+        static void DrawGroups(List<Group> groups, string doneWord)
+        {
+            // A GUILayout scroll view only asks for its minimum height, so size it explicitly: tall
+            // enough for everything shown, capped at 60% of the screen, scrolling beyond that.
+            // Measured in game: a group header is ~21px, a list line ~18px.
+            var height = groups.Count * 21f + 4f;
+            for (var i = 0; i < groups.Count; i++)
+            {
+                if (Expanded.Contains(groups[i].Title)) height += Math.Max(1, groups[i].Lines.Count) * 18f;
+            }
+            height = Mathf.Min(height, Screen.height * 0.6f);
+            // IMGUI finds a scrollbar's thumb by style name in the active skin, so the flat thumb is
+            // swapped in for this scroll view only and restored straight after.
+            var stockThumb = GUI.skin.verticalScrollbarThumb;
+            GUI.skin.verticalScrollbarThumb = _scrollbarThumbStyle;
+            try
+            {
+                DrawGroupList(groups, doneWord, height);
+            }
+            finally
+            {
+                GUI.skin.verticalScrollbarThumb = stockThumb;
+            }
+        }
+
+        static void DrawGroupList(List<Group> groups, string doneWord, float height)
+        {
+            _scroll = GUILayout.BeginScrollView(_scroll, false, false, GUIStyle.none, _scrollbarStyle,
+                GUIStyle.none, GUILayout.Height(height));
+            for (var i = 0; i < groups.Count; i++)
+            {
+                var group = groups[i];
+                var open = Expanded.Contains(group.Title);
+                var complete = group.Done >= group.Total;
+
+                var count = doneWord == "remaining"
+                    ? (group.Total - group.Done) + " of " + group.Total + " left"
+                    : group.Done + "/" + group.Total;
+                var header = (open ? "- " : "+ ") + Bold(group.Title) + "   " +
+                             (complete ? Paint(doneWord == "remaining" ? "all done" : count, GoodColor, true) : count);
+
+                if (GUILayout.Button(header, _groupStyle))
+                {
+                    if (open) Expanded.Remove(group.Title);
+                    else Expanded.Add(group.Title);
+                }
+
+                if (!open) continue;
+                if (group.Lines.Count == 0)
+                {
+                    GUILayout.Label("      nothing left", _mutedStyle);
+                    continue;
+                }
+                for (var j = 0; j < group.Lines.Count; j++) GUILayout.Label("      " + group.Lines[j], _textStyle);
+            }
+            GUILayout.EndScrollView();
+        }
+
+        static string Roman(string number)
+        {
+            switch (number)
+            {
+                case "1": return "I";
+                case "3": return "III";
+                case "5": return "V";
+                case "10": return "X";
+                case "15": return "XV";
+                default: return number;
+            }
+        }
+
+        /// <summary>"SmallTown" -> "Small Town", "EarnPointsOfCategory" -> "Earn Points Of Category".</summary>
+        static string Spaced(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return text;
+            var result = new System.Text.StringBuilder(text.Length + 8);
+            for (var i = 0; i < text.Length; i++)
+            {
+                var c = text[i];
+                if (i > 0 && char.IsUpper(c) && char.IsLower(text[i - 1])) result.Append(' ');
+                result.Append(c);
+            }
+            return result.ToString();
+        }
+    }
+}

@@ -22,6 +22,14 @@ namespace Combolands.Archipelago
 
         internal const int ShopCacheCount = 10;
 
+        /// <summary>The win ladder is <c>Wins.1</c> .. <c>Wins.22</c>: the Nth victory in this slot.</summary>
+        internal const int WinCount = 22;
+
+        internal static string Wins(int count)
+        {
+            return "Wins." + count;
+        }
+
         internal static string Pair(string guildA, string guildB)
         {
             // The game stores a victory's guilds in play order, not sorted (DESIGN 11.1), so the pair
@@ -47,9 +55,9 @@ namespace Combolands.Archipelago
             return "Milestone." + citySizeName;
         }
 
-        internal static string MilestoneAtRank(string citySizeName)
+        internal static string EndlessDepth(int depth)
         {
-            return "MilestoneAtRank." + citySizeName;
+            return "Endless." + depth;
         }
 
         internal static string Quest(string questType)
@@ -156,6 +164,7 @@ namespace Combolands.Archipelago
 
         internal static void BeginRun()
         {
+            ExtraChecks.OnRunBoundary();
             Log.Info("run started at rank " + Rank + ".");
         }
 
@@ -295,6 +304,8 @@ namespace Combolands.Archipelago
 
         internal static void RecordVictory(string guildA, string guildB, int rank)
         {
+            RecordWinCount();
+
             if (Grants.IsKnownGuild(guildA)) Emit(Ids.Faction(guildA));
             if (Grants.IsKnownGuild(guildB) && !string.Equals(guildA, guildB, StringComparison.Ordinal))
             {
@@ -323,6 +334,22 @@ namespace Combolands.Archipelago
             {
                 Emit(Ids.ClearAllPairs);
                 if (ApState.IsChecked(Ids.Rank(Ids.TopRank))) Emit(Ids.ClearAllPairsRank10);
+            }
+        }
+
+        /// <summary>
+        /// The win ladder counts victories, so it is derived from itself: the next unchecked rung is
+        /// this win's number. Checks persist before they are sent, so the count survives restarts and
+        /// cannot be double-counted by a reconnect. (DESIGN 13, row 24.)
+        /// </summary>
+        static void RecordWinCount()
+        {
+            for (var count = 1; count <= Ids.WinCount; count++)
+            {
+                var location = Ids.Wins(count);
+                if (ApState.IsChecked(location)) continue;
+                Emit(location);
+                return;
             }
         }
 
@@ -356,10 +383,7 @@ namespace Combolands.Archipelago
             }
 
             Emit(Ids.Milestone(name));
-
-            // The required rank escalates with the milestone (Dwelling>=2 ... Metropolis>=10), which
-            // is exactly the CitySize value. A flat threshold would fire all nine at once.
-            if (RunContext.Rank >= citySize) Emit(Ids.MilestoneAtRank(name));
+            ExtraChecks.OnMilestoneAdvanced();
         }
 
         // ---- council quests ----
@@ -540,7 +564,7 @@ namespace Combolands.Archipelago
             if (citySize < 2 || string.IsNullOrEmpty(name)) return;
 
             Emit(Ids.Milestone(name));
-            if (RunContext.Rank >= citySize) Emit(Ids.MilestoneAtRank(name));
+            ExtraChecks.OnMilestoneAdvanced();
         }
 
         /// <summary>
