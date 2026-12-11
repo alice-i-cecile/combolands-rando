@@ -643,6 +643,7 @@ skill gates (orthogonal ladders).
 | 43 | Heirloom packs | **2 × `Progressive Heirloom Pack`** (Small, then Big) on top of `Mechanic.Heirlooms`, mirroring the blueprint packs; enforced by the same pack gate. *(Implemented 2026-12-11; awaiting a live test.)* |
 | 44 | Rank Up name | **Renamed `Progressive Difficulty`**: clear to non-players in the multiworld feed and consistent with the progressive pack items. The client still names the game's rank ("Yeoman (rank 2) now selectable"); the summary shows "Max difficulty Yeoman (2/10)". *(Implemented 2026-12-11; awaiting a live test.)* |
 | 45 | Collection checks stay in logic | **Kept in logic** (Alice, 2026-12-11) despite an open risk: the placement log found no books, Bookshelf or Jewellery Box on any track level, so they come from guild starting lists or never unlock. The `piece:` log (claimed/granted state at startup) settles it; fix the row 34 rule from that data before the first real seed if needed. Affects `Collection.*`, `Unlock.Arcane`, `Council.Wizard`. |
+| 46 | Collections need the Antiquarian | The collection rule (and so `Unlock.Arcane` / `Council.Wizard`, which reuse it) also requires `Mechanic.Council` + `Councillor.Antiquarian`, the heirloom councillor: later in logic, less punishing. A seeded Antiquarian satisfies it. |
 
 **No design questions remain.** The design is complete. What stands between this and code is one
 unverified technical task: extracting `GuildUnlockConfig` (§18.1).

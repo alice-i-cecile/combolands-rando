@@ -290,7 +290,18 @@ def build_location_rules() -> dict[str, RuleSpec]:
     rules[TEMPLE_LOCATION] = RuleSpec(RULE_REQUIRES, guilds=("Civic",), items=("Buildings.Civic.T3",))
 
     # Conservative: which bundles hold books, gems and the containers is only known at runtime.
-    collection = RuleSpec(RULE_ITEMS, items=(MECHANIC_HEIRLOOMS, SLOT_HEIRLOOM_ITEM, *HEIRLOOM_BUNDLES))
+    # The Antiquarian (the heirloom councillor) is required too, so collections sit later in logic
+    # and are less punishing (row 46); a seeded Antiquarian is already satisfied.
+    collection = RuleSpec(
+        RULE_ITEMS,
+        items=(
+            MECHANIC_HEIRLOOMS,
+            SLOT_HEIRLOOM_ITEM,
+            *HEIRLOOM_BUNDLES,
+            MECHANIC_COUNCIL,
+            councillor_item_name("Antiquarian"),
+        ),
+    )
     for location in COLLECTION_LOCATIONS:
         rules[location] = collection
 
