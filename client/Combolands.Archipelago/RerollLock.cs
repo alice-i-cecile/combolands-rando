@@ -36,6 +36,7 @@ namespace Combolands.Archipelago
             GameApi.PatchGroup(harmony, typeof(Patch_ShopButtons), "lock: shop reroll/remove buttons");
             GameApi.PatchGroup(harmony, typeof(Patch_ShopButtonPress), "lock: shop reroll/remove purchase");
             GameApi.PatchGroup(harmony, typeof(Patch_ShopRefreshPress), "lock: shop refresh");
+            GameApi.PatchGroup(harmony, typeof(Patch_MapButtons), "lock: map reroll/remove buttons");
         }
 
         internal static bool IsLocked(string kind)
@@ -223,6 +224,44 @@ namespace Combolands.Archipelago
                     Log.Once("lock:shopbuttons", "could not hide the locked shop buttons: " + e.Message);
                 }
             }
+        }
+
+        /// <summary>
+        /// The map screen's reroll and remove buttons hide while locked, as vanilla does for Dismisses
+        /// (ConsumablesPanel.RefreshSpecialConsumablesUI).
+        /// </summary>
+        [HarmonyPatch]
+        static class Patch_MapButtons
+        {
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                return GameApi.Require(Symbols.ConsumablesPanel, Symbols.RefreshSpecialConsumablesUI);
+            }
+
+            [HarmonyPostfix]
+            static void Postfix(object __instance)
+            {
+                if (!ApRuntime.Authoritative) return;
+                try
+                {
+                    var panel = Traverse.Create(__instance);
+                    var rerolls = panel.Field(Symbols.RerollsButton).GetValue() as Component;
+                    var removes = panel.Field(Symbols.RemovesButton).GetValue() as Component;
+                    if (rerolls != null) rerolls.gameObject.SetActive(!IsLocked(Rerolls));
+                    if (removes != null) removes.gameObject.SetActive(!IsLocked(Removes));
+                }
+                catch (Exception e)
+                {
+                    Log.Once("lock:mapbuttons", "could not hide the map reroll/remove buttons: " + e.Message);
+                }
+            }
+        }
+
+        /// <summary>An unlock arriving mid-run shows its button straight away.</summary>
+        internal static void OnItem(string item)
+        {
+            if (item != "Mechanic." + Rerolls && item != "Mechanic." + Removes) return;
+            GameApi.InvokeByName(GameApi.FindSingleton(Symbols.ConsumablesPanel), Symbols.RefreshSpecialConsumablesUI, true, true, false);
         }
 
         /// <summary>Belt and braces: a locked Refresh never takes gold, even if the button is still visible.</summary>

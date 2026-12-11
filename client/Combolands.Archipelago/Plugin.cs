@@ -318,6 +318,7 @@ namespace Combolands.Archipelago
                 if (contentChanged) _poolRefreshPending = true;
 
                 Slots.OnSlotItem(item);
+                RerollLock.OnItem(item);
             }
             catch (Exception e)
             {

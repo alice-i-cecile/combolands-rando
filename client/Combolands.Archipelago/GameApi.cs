@@ -148,6 +148,9 @@ namespace Combolands.Archipelago
         internal const string BookshelfPanel = "BookshelfPanel";                          // HeirloomsPanel property
         internal const string JewelleryBoxPanel = "JewelryBoxPanel";                      // HeirloomsPanel property (game spelling)
         internal const string CouncilFavour = "CouncilFavour";                            // GameState
+        internal const string RefreshSpecialConsumablesUI = "RefreshSpecialConsumablesUI"; // ConsumablesPanel (bool, bool, bool)
+        internal const string RerollsButton = "_rerollsButton";                           // ConsumablesPanel field
+        internal const string RemovesButton = "_removesButton";                           // ConsumablesPanel field
         internal const string GetPaintRoll = "GetPaintRoll";                              // ConsumablesPool (int, GameTag[])
         internal const string ConsumablesPool = "ConsumablesPool";                        // GameState, SerializedMonoSingleton
         internal const string GetVotesFor = "GetVotesFor";                                // CouncilFavour (CouncilCharacter)
