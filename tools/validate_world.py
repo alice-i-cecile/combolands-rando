@@ -27,11 +27,11 @@ PACKAGE_DIR = REPO_ROOT / "worlds" / "combolands"
 EXPECTED_LOCATION_COUNTS = {
     "Pair": 21,
     "Rank": 10,
-    "Milestone": 9,
+    "Milestone": 8,
     "Quest": 12,
     "Faction": 9,
     "Cache": 10,
-    "Endless": 6,
+    "Endless": 5,
     "Clear": 2,
     "Wins": 16,
     "Temple": 1,
@@ -190,10 +190,8 @@ def check_rules(data: ModuleType) -> str:
     for cache in data.CACHE_LOCATIONS:
         require(rules[cache].kind == data.RULE_ALWAYS, f"{cache}: caches are unconditional")
 
-    require(
-        rules[data.ENDLESS_LOCATION].items == (data.MECHANIC_ENDLESS,),
-        "Endless.Reach must need Mechanic.Endless",
-    )
+    for location in data.ENDLESS_DEPTH_LOCATIONS:
+        require(rules[location].items == (data.MECHANIC_ENDLESS,), f"{location} must need Mechanic.Endless")
     require(
         rules[data.CLEAR_ALL_PAIRS_LOCATION].kind == data.RULE_ALL_PAIRS,
         "Clear.AllPairs must need all 21 pair checks",

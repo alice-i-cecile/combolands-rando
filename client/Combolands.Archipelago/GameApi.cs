@@ -52,7 +52,6 @@ namespace Combolands.Archipelago
 
         // ---- run events ----
         internal const string CompleteCurrentMilestone = "CompleteCurrentMilestone";     // MilestoneManager
-        internal const string GetIsEndlessMode = "get_IsEndlessMode";                    // MilestoneManager
         internal const string CompleteQuest = "CompleteQuest";                           // CouncilQuest
         internal const string SelectStartingCategories = "SelectStartingCategories";     // GameController
         internal const string PressLeftRankArrow = "PressLeftRankArrow";                 // StartingSelectionPanel

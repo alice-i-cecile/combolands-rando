@@ -12,7 +12,6 @@ namespace Combolands.Archipelago
     /// </summary>
     internal static class Ids
     {
-        internal const string Endless = "Endless.Reach";
         internal const string ClearAllPairs = "Clear.AllPairs";
         internal const string ClearAllPairsRank10 = "Clear.AllPairsRank10";
 
@@ -246,7 +245,6 @@ namespace Combolands.Archipelago
             GameApi.PatchGroup(harmony, typeof(Patch_CompleteCurrentMilestone), "milestone -> milestone / milestone at rank");
             GameApi.PatchGroup(harmony, typeof(Patch_StartCurrentMilestone), "milestone start -> milestone / milestone at rank");
             GameApi.PatchGroup(harmony, typeof(Patch_CompleteQuest), "council quest -> quest type");
-            GameApi.PatchGroup(harmony, typeof(Patch_EndlessMode), "endless mode -> endless check");
             GameApi.PatchGroup(harmony, typeof(Patch_ShopPurchase), "shop purchase -> shop cache");
             GameApi.PatchGroup(harmony, typeof(Patch_ShopPopulated), "shop populate -> cache offer");
             GameApi.PatchGroup(harmony, typeof(Patch_ShopHidden), "shop closed -> clear cache offer");
@@ -303,25 +301,24 @@ namespace Combolands.Archipelago
         }
 
         /// <summary>
-        /// A win is finishing Capital City and arriving at Metropolis, but the win screen comes before
-        /// the next StartCurrentMilestone, so the milestone hook misses both: Capital City only fired
-        /// if the player went on into Endless, and Metropolis never did (2026-12-11 rehearsal).
+        /// A win means Capital City is finished, but the win screen comes before the next
+        /// StartCurrentMilestone, so the milestone hook would only see it if the player went on into
+        /// Endless (DESIGN 13, rows 59-60).
         /// </summary>
-        static void CreditWinMilestones()
+        static void CreditCapitalCity()
         {
             Emit(Ids.Milestone("CapitalCity"));
-            Emit(Ids.Milestone("Metropolis"));
         }
 
-        /// <summary>On connect: credit a win recorded before the two milestones above were tied to it.</summary>
+        /// <summary>On connect: credit a win recorded before Capital City was tied to it.</summary>
         internal static void ReconcileWinMilestones()
         {
-            if (ApState.IsChecked(Ids.Wins(1))) CreditWinMilestones();
+            if (ApState.IsChecked(Ids.Wins(1))) CreditCapitalCity();
         }
 
         internal static void RecordVictory(string guildA, string guildB, int rank)
         {
-            CreditWinMilestones();
+            CreditCapitalCity();
             RecordWinCount();
 
             if (Grants.IsKnownGuild(guildA)) Emit(Ids.Faction(guildA));
@@ -416,12 +413,6 @@ namespace Combolands.Archipelago
         }
 
         // ---- endless ----
-
-        internal static void OnEndlessModeChanged(bool endless)
-        {
-            if (!endless) return;
-            Emit(Ids.Endless);
-        }
 
         // ---- shop caches ----
 
@@ -767,28 +758,6 @@ namespace Combolands.Archipelago
                 catch (Exception e)
                 {
                     Log.Error("quest hook failed: " + e);
-                }
-            }
-        }
-
-        [HarmonyPatch]
-        static class Patch_EndlessMode
-        {
-            static IEnumerable<MethodBase> TargetMethods()
-            {
-                return GameApi.Require(Symbols.MilestoneManager, Symbols.GetIsEndlessMode);
-            }
-
-            [HarmonyPostfix]
-            static void Postfix(ref bool __result)
-            {
-                try
-                {
-                    OnEndlessModeChanged(__result);
-                }
-                catch (Exception e)
-                {
-                    Log.Error("endless hook failed: " + e);
                 }
             }
         }

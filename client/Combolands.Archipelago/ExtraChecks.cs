@@ -34,7 +34,7 @@ namespace Combolands.Archipelago
             GameApi.PatchGroup(harmony, typeof(Patch_AddVote), "first Wizard/Spymaster vote -> unlock checks");
         }
 
-        /// <summary>Endless I, III, V, X, XV: at-least, so a deep endless credits every shallower rung.</summary>
+        /// <summary>1, 3, 5, 10, 15 Endless stages finished: at-least, so a deep endless credits every shallower rung.</summary>
         internal static void OnMilestoneAdvanced()
         {
             int depth;

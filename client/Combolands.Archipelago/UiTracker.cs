@@ -80,7 +80,7 @@ namespace Combolands.Archipelago
                 case "Pair.": return rest.Replace(".", " + ") + (IsRequiredPair(name) ? "   " + Paint("goal", GoalColor, true) : "");
                 case "Rank.": return "Win at rank " + rest + " or higher";
                 case "Wins.": return "Win " + rest + (rest == "1" ? " run" : " runs");
-                case "Endless.": return rest == "Reach" ? "Reach Endless" : "Reach Endless " + Roman(rest);
+                case "Endless.": return rest == "1" ? "Finish Metropolis (1 Endless stage)" : "Finish " + rest + " Endless stages";
                 case "Temple.": return "Build all four Temple wings";
                 case "Collection.": return rest == "Bookshelf" ? "Fill the Bookshelf" : "Fill the Jewellery Box";
                 case "Hold.":
@@ -93,7 +93,7 @@ namespace Combolands.Archipelago
                 case "Council.": return "Max out the " + rest;
                 case "Unlock.": return rest == "Arcane" ? "Summon the Arcane (first Wizard vote)" : "Summon the Rogues (first Spymaster vote)";
                 case "Quest.": return Spaced(rest);
-                case "Milestone.": return "Reach " + Spaced(rest);
+                case "Milestone.": return "Finish " + Spaced(rest);
                 default: return Spaced(rest);
             }
         }
@@ -318,19 +318,6 @@ namespace Combolands.Archipelago
                 for (var j = 0; j < group.Lines.Count; j++) GUILayout.Label("      " + group.Lines[j], _textStyle);
             }
             GUILayout.EndScrollView();
-        }
-
-        static string Roman(string number)
-        {
-            switch (number)
-            {
-                case "1": return "I";
-                case "3": return "III";
-                case "5": return "V";
-                case "10": return "X";
-                case "15": return "XV";
-                default: return number;
-            }
         }
 
         /// <summary>"SmallTown" -> "Small Town", "EarnPointsOfCategory" -> "Earn Points Of Category".</summary>

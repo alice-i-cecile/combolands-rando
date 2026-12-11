@@ -116,7 +116,6 @@ MILESTONES: tuple[str, ...] = (
     "SmallCity",
     "BigCity",
     "CapitalCity",
-    "Metropolis",
 )
 
 MILESTONE_LOCATIONS: tuple[str, ...] = tuple(f"Milestone.{name}" for name in MILESTONES)
@@ -163,7 +162,9 @@ item could land on the 16th win, so Council is barred from these (DESIGN.md 13, 
 
 ENDLESS_DEPTHS: tuple[int, ...] = (1, 3, 5, 10, 15)
 ENDLESS_DEPTH_LOCATIONS: tuple[str, ...] = tuple(f"Endless.{depth}" for depth in ENDLESS_DEPTHS)
-"""Reach Endless I/III/V/X/XV; XV is the game's own second win screen (DESIGN.md 13, row 32)."""
+"""Finish 1/3/5/10/15 Endless stages, Metropolis being the first; 15 is the game's own second win
+screen. There is no "reach Endless" or Metropolis milestone: arriving there is just winning
+(DESIGN.md 13, rows 32 and 60)."""
 
 TEMPLE_LOCATION = "Temple.Complete"
 """The Temple's South Wing, last of North -> East -> West -> South, is built (row 33)."""
@@ -191,11 +192,9 @@ COUNCIL_TIER_PREFIX = "Council."
 Built from ``ALL_COUNCILLORS`` in ``LOCATION_ORDER``, which is defined after the item tables."""
 """The first Wizard / Spymaster vote in any run: vanilla's unlock trigger (row 36)."""
 
-ENDLESS_LOCATION = "Endless.Reach"
 CLEAR_ALL_PAIRS_LOCATION = "Clear.AllPairs"
 CLEAR_ALL_PAIRS_RANK10_LOCATION = "Clear.AllPairsRank10"
 SPECIAL_LOCATIONS: tuple[str, ...] = (
-    ENDLESS_LOCATION,
     CLEAR_ALL_PAIRS_LOCATION,
     CLEAR_ALL_PAIRS_RANK10_LOCATION,
 )
@@ -326,7 +325,6 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
     for location in CACHE_LOCATIONS:
         rules[location] = RuleSpec(RULE_ALWAYS)
 
-    rules[ENDLESS_LOCATION] = RuleSpec(RULE_ITEMS, items=(MECHANIC_ENDLESS,))
     rules[CLEAR_ALL_PAIRS_LOCATION] = RuleSpec(RULE_ALL_PAIRS)
     rules[CLEAR_ALL_PAIRS_RANK10_LOCATION] = RuleSpec(RULE_ALL_PAIRS_RANK10)
 
