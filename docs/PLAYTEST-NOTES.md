@@ -26,6 +26,8 @@ Room: Alice (Combolands), Autopelago, OpenTTD. Same options; apworld `e842c5fb`,
   Progressive Council chain, Council plus three councillors first, then one per copy in a per-seed
   order. World change, from the next seed.
 
+- **Recent items should say where they came from** (Alice). Row 87, pending install.
+
 ## 2026-12-11 (later) — second seed (archipelago.gg room, slot `Alice`)
 
 Room: Alice (Combolands), Autopelago, OpenTTD. Options: `goal: pairs`, `pairs_required: 21`,

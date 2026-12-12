@@ -334,7 +334,7 @@ namespace Combolands.Archipelago
         /// One item from the server item stream, in order. <see cref="ApState.AppendServerItem"/>
         /// drops items already applied on an earlier connection, so reconnecting is idempotent.
         /// </summary>
-        internal static void OnServerItem(string item)
+        internal static void OnServerItem(string item, string source = null)
         {
             try
             {
@@ -344,7 +344,7 @@ namespace Combolands.Archipelago
                 Log.Info("item: " + item);
 
                 var isRankUp = string.Equals(item, Grants.RankUp, StringComparison.Ordinal);
-                Ui.Toast(Grants.Describe(item), isRankUp ? Ui.RankUpColor : Ui.ItemColor);
+                Ui.Toast(Grants.Describe(item), isRankUp ? Ui.RankUpColor : Ui.ItemColor, source);
 
                 // The pool must see new content on the next draft (DESIGN 16.2); Update() does the
                 // rebuild once per frame so a replay of forty items is one refresh, not forty.

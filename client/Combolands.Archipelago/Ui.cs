@@ -119,6 +119,15 @@ namespace Combolands.Archipelago
             Toast(text, color, true);
         }
 
+        /// <summary>An item toast; Recent items also says where it came from (Alice, row 87).</summary>
+        internal static void Toast(string text, Color color, string source)
+        {
+            Toast(text, color, true);
+            if (string.IsNullOrEmpty(source) || RecentItems.Count == 0) return;
+            if (source.StartsWith("your ", StringComparison.Ordinal)) source = "your " + FriendlyLocation(source.Substring(5));
+            RecentItems[0] = RecentItems[0] + "   " + Paint("from " + source, MutedColor, false);
+        }
+
         /// <summary>A toast that is not an item, so it stays out of the Recent items list.</summary>
         internal static void Notice(string text, Color color)
         {

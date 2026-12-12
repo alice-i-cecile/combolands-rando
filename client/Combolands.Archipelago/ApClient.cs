@@ -482,7 +482,27 @@ namespace Combolands.Archipelago
                 }
 
                 var captured = name;
-                MainThread.Post(() => Plugin.OnServerItem(captured));
+                var source = ItemSource(session, item);
+                MainThread.Post(() => Plugin.OnServerItem(captured, source));
+            }
+        }
+
+        /// <summary>
+        /// Where a received item came from, for Recent items: "Bob's Lighthouse", "your Win 3 runs",
+        /// or "the server" (starting inventory, /send). Resolved here, where the data package lives.
+        /// </summary>
+        string ItemSource(ArchipelagoSession session, ItemInfo item)
+        {
+            try
+            {
+                if (item.LocationId < 0 || item.Player == null || item.Player.Slot == 0) return "the server";
+                var location = item.LocationName ?? ("location " + item.LocationId);
+                var sender = item.Player.Alias ?? item.Player.Name;
+                return sender == _slot ? "your " + location : sender + "'s " + location;
+            }
+            catch (Exception)
+            {
+                return null;
             }
         }
 
