@@ -24,8 +24,10 @@ until the seed is finished.
   sent from a hard request, Free Blueprint / Heirloom / Pack claimed, "Have 10 Buildings" at the
   right count. Two bugs found and fixed on the way: scenery counted as buildings (all five building
   rungs fired on turn one), and the map's special buildings (Bandit Camp, Treasure Chest, Magic
-  Portal) counted toward the nine guilds. Not completed in a test: the ban-everything and nine-guild
-  challenges, Fill the map, any activation rung (peak was 2).
+  Portal) counted toward the nine guilds. Ban counting seen live ("1/33 of this run's pool": two
+  guilds' starting sets, their unlocked tiers and the draftable neutrals). Dismiss is the icon, then
+  the small button over a card; right click drops a held card (Alice). Not completed in a test: the
+  ban-everything and nine-guild challenges, Fill the map, any activation rung (peak was 2).
 
 ## 2026-12-11 (later still) — third seed (archipelago.gg room, slot `Alice`)
 
