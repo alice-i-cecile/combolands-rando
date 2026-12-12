@@ -378,7 +378,6 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
     collection = RuleSpec(
         RULE_ITEMS,
         items=(
-            MECHANIC_HEIRLOOMS,
             SLOT_HEIRLOOM_ITEM,
             MECHANIC_COUNCIL,
             councillor_item_name("Antiquarian"),
@@ -415,7 +414,6 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
     return rules
 
 
-MECHANIC_HEIRLOOMS = "Mechanic.Heirlooms"
 SLOT_HEIRLOOM_ITEM = "Slot.Heirloom"
 
 
@@ -474,7 +472,8 @@ MECHANIC_NAMES: tuple[str, ...] = (
     "Rerolls",
     "Removes",
     "Dismisses",
-    "Heirlooms",
+    # Heirlooms is deliberately absent too: runs start with it, so the one starting heirloom slot is
+    # usable from the first run (DESIGN.md 13, row 80). Vanilla's Neutral starting mechanics grant it.
     "BuildingSupplies",
     # Gold is deliberately absent: it is the run economy itself (gold income, the gold
     # counter, shop purchases), so the client treats it as always available. Gating it
@@ -501,7 +500,7 @@ Mechanic.Blueprints (DESIGN.md 13, row 28). Other pack kinds are gated by their 
 
 HEIRLOOM_PACK_ITEM = "Progressive Heirloom Pack"
 HEIRLOOM_PACK_ITEMS: tuple[str, ...] = (HEIRLOOM_PACK_ITEM,) * 2
-"""Small, then Big heirloom packs, on top of Mechanic.Heirlooms (DESIGN.md 13, row 43)."""
+"""Small, then Big heirloom packs (DESIGN.md 13, row 43); Heirlooms itself is on from the start (row 80)."""
 
 COUNCILLOR_PACK_ITEM = "Progressive Councillor Pack"
 COUNCILLOR_PACK_ITEMS: tuple[str, ...] = (COUNCILLOR_PACK_ITEM,) * 2

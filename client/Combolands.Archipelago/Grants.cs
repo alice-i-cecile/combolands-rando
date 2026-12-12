@@ -51,7 +51,8 @@ namespace Combolands.Archipelago
         /// seed (SCOUTING risk 2). "Mechanic.Shop"/"Mechanic.Ranks" items are therefore accepted and
         /// logged as redundant rather than being load-bearing.
         /// </summary>
-        static readonly string[] AlwaysAvailableMechanics = { "Shop", "Ranks", "Gold" };
+        // Heirlooms: runs start with it so the starting heirloom slot is usable (DESIGN 13, row 80).
+        static readonly string[] AlwaysAvailableMechanics = { "Shop", "Ranks", "Gold", "Heirlooms" };
 
         /// <summary>
         /// The mechanics DropChancesAndPrices.GetRandomShopCard draws card types from. If none is

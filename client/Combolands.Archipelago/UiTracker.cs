@@ -56,7 +56,7 @@ namespace Combolands.Archipelago
             new[] { "Score.", "Run score" },
             new[] { "Gold.", "Gold hoard" },
             new[] { "Hold.", "Stockpiles" },
-            new[] { "Unlock.", "Arcane and Rogues" },
+            new[] { "Unlock.", "Secret guilds" },
             new[] { "Council.", "Councillor top tiers" },
             new[] { "Clear.", "Full clears" },
             new[] { "Cache.", "Shop caches" },
@@ -136,6 +136,7 @@ namespace Combolands.Archipelago
                 case "Unlock.": return rest == "Arcane" ? "Summon the Arcane (first Wizard vote)" : "Summon the Rogues (first Spymaster vote)";
                 case "Quest.": return Spaced(rest);
                 case "Milestone.": return "Finish " + Spaced(rest);
+                case "Clear.": return rest == "AllPairsRank10" ? "All pairs at Rank 10" : rest == "AllPairs" ? "All pairs" : Spaced(rest);
                 default: return Spaced(rest);
             }
         }
@@ -174,8 +175,15 @@ namespace Combolands.Archipelago
             var draft = new[] { "Progressive Rerolls", "Progressive Removes", "Progressive Bans", "Mechanic.Skip" };
             var consumables = new[] { "Progressive Potions", "Mechanic.Blueprints", "Progressive Supplies", "Mechanic.BasicPaints", "Mechanic.AdvancedPaints" };
             var economy = new[] { "Mechanic.ShopRefresh", "Mechanic.GoldPerWeekEarly" };
-            var run = new[] { "Mechanic.Council", "Mechanic.Heirlooms", "Mechanic.Endless", "Mechanic.ChooseWhenToEndMilestone" };
-            var gifts = new[] { Filler.GoldPurse, Filler.CouncilFavour, Filler.ExtraWeek, Rumours.Item };
+            var run = new[] { "Mechanic.Council", "Mechanic.Endless", "Mechanic.ChooseWhenToEndMilestone" };
+            // The first copy of a progressive mechanic is its unlock; every later copy is a gift bundle,
+            // so the bundles are counted under Gifts rather than under the mechanic.
+            var bundles = new[] { "Progressive Rerolls", "Progressive Removes", "Progressive Bans", "Progressive Potions", "Progressive Supplies" };
+            var gifts = new[]
+            {
+                Filler.GoldPurse, Filler.CouncilFavour, Filler.ExtraWeek, Rumours.Item,
+                "Progressive Rerolls", "Progressive Removes", "Progressive Bans", "Progressive Potions", "Progressive Supplies",
+            };
             var kinds = new[]
             {
                 Kind("Difficulty", "Progressive Difficulty", null),
@@ -221,14 +229,28 @@ namespace Combolands.Archipelago
                     var total = pool[name];
                     int got;
                     received.TryGetValue(name, out got);
+                    var bundle = Array.IndexOf(bundles, name) >= 0;
+                    var asGift = bundle && kind.Title == "Gifts";
+                    if (asGift)
+                    {
+                        // Copies after the first: the gift bundles.
+                        total -= 1;
+                        got = Math.Max(0, got - 1);
+                        if (total <= 0) continue;
+                    }
+                    else if (bundle)
+                    {
+                        total = 1;
+                    }
                     got = Math.Min(got, total);
                     group.Total += total;
                     group.Done += got;
 
-                    var label = ItemLabel(name, kind.Prefix);
+                    var label = asGift ? Filler.Title(name) : ItemLabel(name, kind.Prefix);
                     if (total > 1) label += "  " + got + "/" + total;
-                    group.Lines.Add(new Row(got >= total ? Paint(label, ItemColor, true) : Paint(label, got > 0 ? Theme.Ink : MutedColor, false),
-                                            name, got < total));
+                    var text = got >= total ? Paint(label, ItemColor, true) : Paint(label, got > 0 ? Theme.Ink : MutedColor, false);
+                    // A hint reveals every copy, so hints and the button live on the unlock's line only.
+                    group.Lines.Add(asGift ? new Row(text) : new Row(text, name, got < total));
                 }
                 if (group.Total > 0) groups.Add(group);
             }
