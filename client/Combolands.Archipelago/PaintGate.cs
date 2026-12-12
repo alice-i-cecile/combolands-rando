@@ -15,6 +15,11 @@ namespace Combolands.Archipelago
     /// GetPaintRoll is the exception: Painter's Stall and the Artist's votes ask for a paint
     /// explicitly and index the result, so an empty roll would crash. Those deliberate paint makers
     /// see every basic paint, even before Building Supplies (which vanilla always starts with).
+    ///
+    /// Paints whose payoff is a locked mechanic are stripped everywhere, explicit makers included
+    /// (row 69): Red grants a remove, Green a reroll, and a locked payoff is refused, so the paint
+    /// would do nothing. Vanilla already treats Blue (bans) this way. Both makers roll a single
+    /// paint, and Gold and White are never gated, so the roll cannot come back empty.
     /// </summary>
     internal static class PaintGate
     {
@@ -22,7 +27,7 @@ namespace Combolands.Archipelago
 
         internal static void Install(Harmony harmony)
         {
-            GameApi.PatchGroup(harmony, typeof(Patch_RefreshPool), "paint: strip basic paints while locked");
+            GameApi.PatchGroup(harmony, typeof(Patch_RefreshPool), "paint: strip basic paints while locked, and Red/Green until Removes/Rerolls");
             GameApi.PatchGroup(harmony, typeof(Patch_GetPaintRoll), "paint: explicit paint makers still work");
         }
 
@@ -47,7 +52,15 @@ namespace Combolands.Archipelago
                    name != "BsRainbowPaint" && name != "BsSpectralPaint";
         }
 
-        static void Strip(object pool, string field)
+        /// <summary>Red pays out removes and Green rerolls (_BuildingBehaviour.Activate).</summary>
+        static bool PayoffLocked(string name)
+        {
+            if (name == "BsRedPaint") return RerollLock.IsLocked(RerollLock.Removes);
+            if (name == "BsGreenPaint") return RerollLock.IsLocked(RerollLock.Rerolls);
+            return false;
+        }
+
+        static void Strip(object pool, string field, bool basicPaints)
         {
             var set = Traverse.Create(pool).Field(field).GetValue();
             if (set == null) return;
@@ -56,7 +69,7 @@ namespace Combolands.Archipelago
             foreach (var tag in (IEnumerable)set)
             {
                 var name = GameApi.NameOf(tag);
-                if (IsBasicPaint(name)) paints.Add(tag);
+                if ((basicPaints && IsBasicPaint(name)) || PayoffLocked(name)) paints.Add(tag);
             }
             var remove = set.GetType().GetMethod("Remove");
             if (remove == null) return;
@@ -74,11 +87,12 @@ namespace Combolands.Archipelago
             [HarmonyPostfix]
             static void Postfix(object __instance)
             {
-                if (_bypass || !ApRuntime.Authoritative || Grants.MechanicGranted("BasicPaints")) return;
+                if (!ApRuntime.Authoritative) return;
+                var basicPaints = !_bypass && !Grants.MechanicGranted("BasicPaints");
                 try
                 {
-                    Strip(__instance, "_buildingSupplyTags");
-                    Strip(__instance, "_allConsumableTags");
+                    Strip(__instance, "_buildingSupplyTags", basicPaints);
+                    Strip(__instance, "_allConsumableTags", basicPaints);
                 }
                 catch (Exception e)
                 {

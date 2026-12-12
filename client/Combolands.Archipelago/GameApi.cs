@@ -344,15 +344,19 @@ namespace Combolands.Archipelago
             return MemberOnType(instance.GetType(), instance, name);
         }
 
-        /// <summary>A building's base rarity name ("Common", "Rare", ...), or null if the game cannot say yet.</summary>
-        internal static string GetBuildingRarity(int tagId)
+        /// <summary>
+        /// A building's draft group ("Starter", "Secondary", "Default", ...), or null if the game cannot
+        /// say yet. Early milestones only draft Starter (then Secondary) buildings.
+        /// </summary>
+        internal static string GetBuildingDraftGroup(int tagId)
         {
             var behaviours = StaticMember("BuildingBehaviours", "Instance");
             var tagType = FindType("GameTag");
             if (behaviours == null || tagType == null) return null;
-            var method = FindMethod(behaviours.GetType(), "GetRarityFor", 1);
-            var rarity = Invoke(method, behaviours, Enum.ToObject(tagType, tagId));
-            return rarity == null ? null : rarity.ToString();
+            var method = FindMethod(behaviours.GetType(), "GetBehaviourFor", 1);
+            var behaviour = Invoke(method, behaviours, Enum.ToObject(tagType, tagId));
+            var group = Member(Member(behaviour, "_data"), "DraftGroup");
+            return group == null ? null : group.ToString();
         }
 
         internal static object StaticMember(string typeName, string name)

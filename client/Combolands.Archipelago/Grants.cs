@@ -530,7 +530,7 @@ namespace Combolands.Archipelago
                 {
                     if (!GameApi.GetGuildLevelTags(guild, position, buildingIds, heirloomIds)) continue;
                     trackHeirlooms = heirloomIds.Count; // cumulative: each level repeats the ones before it
-                    Log.Once("level:" + guild + ":" + position, "level: " + guild + " " + position + " buildings [" + TagNames(buildingIds) + "].");
+                    Log.Once("level:" + guild + ":" + position, "level: " + guild + " " + position + " buildings [" + GroupNames(buildingIds) + "].");
                     for (var i = 0; i < buildingIds.Count; i++) _claimedBuildings.Add(buildingIds[i]);
                     for (var i = 0; i < heirloomIds.Count; i++) _claimedHeirlooms.Add(heirloomIds[i]);
                     LogPlacements(guild, track.Count, position, buildingIds, false);
@@ -549,8 +549,7 @@ namespace Combolands.Archipelago
                 foreach (var list in new[] { Symbols.StartingBuildings, Symbols.TagsToUnlockInvisibly })
                 {
                     GameApi.ReadTagList(track.Config, list, buildingIds, heirloomIds);
-                    Log.Once("start:" + guild + ":" + list, "start: " + guild + "." + list + " buildings [" + TagNames(buildingIds) + "], " +
-                                                            CountRarity(buildingIds, "Common") + " Common.");
+                    Log.Once("start:" + guild + ":" + list, "start: " + guild + "." + list + " buildings [" + GroupNames(buildingIds) + "].");
                 }
                 foreach (var list in new[] { Symbols.StartingHeirlooms, Symbols.TagsToUnlockInvisibly })
                 {
@@ -672,16 +671,28 @@ namespace Combolands.Archipelago
             }
         }
 
-        static string CountRarity(List<int> tagIds, string rarity)
+        static string CountGroup(List<int> tagIds, string group)
         {
             var count = 0;
             for (var i = 0; i < tagIds.Count; i++)
             {
-                var found = GameApi.GetBuildingRarity(tagIds[i]);
+                var found = GameApi.GetBuildingDraftGroup(tagIds[i]);
                 if (found == null) return "?";
-                if (found == rarity) count++;
+                if (found == group) count++;
             }
             return count.ToString();
+        }
+
+        static string GroupNames(List<int> tagIds)
+        {
+            var tagType = GameApi.FindType("GameTag");
+            var names = new List<string>();
+            for (var i = 0; i < tagIds.Count; i++)
+            {
+                var name = tagType == null ? null : Enum.GetName(tagType, tagIds[i]);
+                names.Add((name ?? tagIds[i].ToString()) + ":" + (GameApi.GetBuildingDraftGroup(tagIds[i]) ?? "?"));
+            }
+            return string.Join(", ", names.ToArray());
         }
 
         static string TagNames(List<int> tagIds)
@@ -846,10 +857,10 @@ namespace Combolands.Archipelago
                 {
                     var deal = ShuffledBuildings(guild, count);
                     parts.Add("base=" + deal[0].Count);
-                    // The opening draft only offers Commons (PackData's rarity guarantee), so count them.
-                    var commons = new List<string>();
-                    foreach (var slot in deal) commons.Add(CountRarity(slot, "Common"));
-                    Log.Once("commons:" + guild, "commons: " + guild + " dealt base/T1-T4 [" + string.Join(" ", commons.ToArray()) + "].");
+                    // Early milestones only draft Starter, then Secondary, buildings (CanAddToDraftingPool).
+                    var groups = new List<string>();
+                    foreach (var slot in deal) groups.Add(CountGroup(slot, "Starter") + "/" + CountGroup(slot, "Secondary"));
+                    Log.Once("draftgroups:" + guild, "draft groups: " + guild + " dealt base/T1-T4 Starter/Secondary [" + string.Join(" ", groups.ToArray()) + "].");
                 }
                 for (var b = 1; b <= BundleCount(guild, heirlooms); b++)
                 {
