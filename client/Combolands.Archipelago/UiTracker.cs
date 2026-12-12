@@ -173,6 +173,7 @@ namespace Combolands.Archipelago
                 }
                 case "Gold.": return "Hold " + rest.Replace("Hold.", "") + " gold at once";
                 case "Council.": return "Max out the " + rest;
+                case "Cache.": return "Shop cache " + rest.Substring(rest.LastIndexOf('.') + 1).TrimStart('0');
                 case "Unlock.": return rest == "Arcane" ? "Summon the Arcane (first Wizard vote)" : "Summon the Rogues (first Spymaster vote)";
                 case "Quest.": return Spaced(rest);
                 case "Milestone.": return "Finish " + Spaced(rest);

@@ -393,7 +393,7 @@ namespace Combolands.Archipelago
             int gold;
             GameApi.TryGetMoney(out gold);
             GUILayout.Label("<b>" + Hooks.OfferedCachePrice + " gold</b>   (you have " + gold + ")", _textStyle);
-            if (GUILayout.Button("Buy cache"))
+            if (GameButton("Buy cache", false))
             {
                 Hooks.BuyOfferedCache();
             }

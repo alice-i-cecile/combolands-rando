@@ -200,18 +200,30 @@ has not. **Anything in the "unverified" column is a candidate for the first in-g
 | 5 | `BuildingPool.RefreshPool()` is safe to call outside a pool build | `GameApi.RefreshDraftPool` | Worst case a grant appears at the next natural pool build instead of instantly. |
 | 6 | Neutering achievements by no-oping `EvaluateAchievements`/`Achieve` (see Deviations) | `Achievements.cs` | `UnlockState._achievedBuildings` may stay empty; nothing in the unlock path reads it. |
 | 7 | Milestone events are read from `Milestones[index - 1]` after `StartCurrentMilestone` | `Hooks.Patch_StartCurrentMilestone` | If the list is not 0-based, off-by-one on which milestone is credited. Verified working on CitySizes Dwelling and Hamlet. |
-| 8 | **Unresolved** — which shop method fires on entry | `Hooks.OnShopPopulated` | No cache is ever offered. Widened probe in `Patch_ShopSignal` will name it on the next run. |
+| 8 | ~~Which shop method fires on entry~~ — resolved 2026-12-12: `ShopPanel.Populate` stocks the shop on the storefront, `ShopExterior.EnterShop` walks in, `ShopPanel.HideShopPanel` leaves | `Hooks.OnShopPopulated` / `OnShopEntered` | — |
 
 ---
 
-## Shop caches: still never observed
+## Shop caches
 
-The offer, purchase path and UI exist (`Hooks.OnShopPopulated`, `BuyOfferedCache`, `Ui.DrawShopOffer`),
-but no cache has ever been offered in a live run. The 2026-12-11 rehearsal found why the shop entry
-signal never fired: `ShopPanel.Populate` crashed on an empty card bag under AP gating, so every postfix
-after it was skipped. That crash is fixed (shop-card floor, `Grants.ShopFloorMechanic`), so the next
-shop visits will show whether the offer now appears. Caches are `EXCLUDED` locations, so they can only
-ever hold filler.
+Working end to end since 2026-12-12. A visit rolls the offer when the shop is stocked
+(`ShopPanel.Populate`, on the storefront; a paid refresh re-rolls it), shows the "Archipelago Cache"
+window once the player walks in (`ShopExterior.EnterShop`), and drops it on leaving
+(`HideShopPanel`). Buying spends 25 gold and sends the check. Caches are `EXCLUDED` locations, so
+they only ever hold filler.
+
+Three bugs had kept every cache hidden since the feature was built:
+
+- `Patch_ShopPopulated`, `Patch_ShopEntered` and `Patch_ShopHidden` had no `[HarmonyPatch]`
+  attribute. `CreateClassProcessor` silently patches nothing for such a class, and `PatchGroup` still
+  logged "patched". `PatchGroup` now reports a class that patched nothing as an error.
+- The window was drawn only while `ShopExterior.IsShown`, which is the storefront and turns false
+  the moment the player enters.
+- `ScoreController.ChangeMoney` takes `(int, GamePiece, bool)`; the spend looked for a one-argument
+  overload, so buying would have failed too.
+
+`Patch_CompleteCurrentMilestone` has the same missing attribute and is reported at startup. It has
+never run, and milestone checks come from `Patch_StartCurrentMilestone`, so it is left inert.
 
 ## Deviations from DESIGN
 
@@ -228,12 +240,10 @@ cannot be written without a decompile, or that a stronger equivalent exists.
 2. **`BuildingPool.RefreshPool()`, not `BuildingPool.InitializePool()` (DESIGN 16.2).**
    `InitializePool` takes `(bool, GamePieceCategory[])` — run arguments a content grant has no
    business inventing. `RefreshPool()` is the parameterless equivalent.
-3. **Shop caches are detection-only (DESIGN 11.6 / 18.2).** The purchase hook and the sentinel
-   (`[AP Cache]` in the card's identity) are implemented; **nothing injects a cache card into the
-   shop yet**, because `ShopPanel`/`PackManager` injection is still unproven. Until injection lands
-   the hook never fires, so no false checks are possible. Verified injection points for that work:
-   `UI.ShopPanel.Populate`, `CreateShopSingle`, `InstantiatePack`,
-   `GameState.ShopManager.PopulateShop`, `GameState.Packs.PackManager.GetRandomShopPack`, `AddPack`.
+3. **Shop caches are an overlay window, not a shop card (DESIGN 11.6 / 18.2).** A native
+   `ShopSingle` is bound to a real `GameTag` and would advertise something the player does not
+   receive, so the cache is offered in its own window over the shop (see "Shop caches" above). The
+   sentinel card path (`[AP Cache]` in a card's identity) remains but nothing feeds it.
 4. **Slots, shop slots, packs, rerolls, removes, Refresh and Paint are all enforced** (DESIGN 13,
    rows 21-29, 42-43). The old `Utility.*`, `PackKind.*` and `PotionKind.*` items are gone.
 5. **Always available under AP:** `Shop` and `Ranks` (structural: withholding either can only
@@ -253,7 +263,6 @@ cannot be written without a decompile, or that a stronger equivalent exists.
   including the nature/crop tags (Trees, Flowers, Herbs, …). If those are not reachable through the
   guild unlock tracks the world reads, basic recipes stop being placeable. First thing to check in a
   test run.
-- **Shop caches**: still never observed; excluded, filler only.
 - **Collection checks** (`Collection.*`, `Unlock.Arcane`, `Council.Wizard`) are in logic on a rule that
   the placement data has not yet confirmed (DESIGN 13, row 45); the `piece:` log settles it.
 - **Profiles are keyed by slot name, not seed.** Reusing a slot name for a new seed inherits the old

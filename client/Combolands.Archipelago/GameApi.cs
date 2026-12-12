@@ -107,16 +107,13 @@ namespace Combolands.Archipelago
         internal const string ScoreController = "ScoreController";                       // GameState
         internal const string ShopManager = "ShopManager";                               // GameState
         internal const string DebugShowShop = "DebugShowShop";                            // ShopManager
-        internal const string PopulateShop = "PopulateShop";                                // ShopManager
         internal const string ShopPanel = "ShopPanel";                                   // UI
         internal const string Populate = "Populate";                                      // UI.ShopPanel
         internal const string HideShopPanel = "HideShopPanel";                            // UI.ShopPanel
         internal const string PressRefreshButton = "PressRefreshButton";                  // UI.ShopPanel
         internal const string EnterShop = "EnterShop";                                    // UI.Shop.ShopExterior
-        internal const string ShowShopPanel = "ShowShopPanel";                            // UI.ShopPanel
         internal const string FirstShop = "FirstShop";                                    // UI.ShopPanel
         internal const string CreateShopSingle = "CreateShopSingle";                       // UI.ShopPanel
-        internal const string InstantiatePack = "InstantiatePack";                         // UI.ShopPanel
         internal const string ShopExterior = "ShopExterior";                              // UI.Shop
         internal const string StateSaver = "StateSaver";                                  // IO, static class
         internal const string GetSavePath = "get_PATH";                                   // StateSaver, private static string
@@ -217,7 +214,6 @@ namespace Combolands.Archipelago
         internal const string LockedGainSound = "StatDown";                               // AudioController property, EffectSoundBank
         internal const string CategoryBanner = "CategoryBanner";                          // UI.StartingSelectScreen
         internal const string SetUpUnlocksSlider = "SetUpUnlocksSlider";                  // CategoryBanner (float, int); UnlockScreenGuild (float, int, bool)
-        internal const string IsShown = "IsShown";                                        // UI.Shop.ShopExterior
         internal const string Money = "Money";                                            // ScoreController
         internal const string ChangeMoney = "ChangeMoney";                                // ScoreController
         internal const string CitySize = "CitySize";                                     // Milestone
@@ -837,13 +833,7 @@ namespace Combolands.Archipelago
                 Log.Once("money:scorer", "no live ScoreController; cannot change gold.");
                 return false;
             }
-            var change = FindMethod(scorer.GetType(), Symbols.ChangeMoney, 1);
-            if (change == null)
-            {
-                Log.Once("money:change", "ScoreController.ChangeMoney(int) not found; cannot change gold.");
-                return false;
-            }
-            Invoke(change, scorer, amount);
+            if (!ChangeMoney(scorer, amount)) return false;
             int now;
             Log.Info("diagnostics: gold +" + amount + " (now " + (TryGetMoney(out now) ? now.ToString() : "?") + ").");
             return true;
@@ -863,24 +853,37 @@ namespace Combolands.Archipelago
             var scorer = FindSingleton(Symbols.ScoreController);
             if (scorer == null || !TryGetMoney(out have) || have < amount) return false;
 
-            var change = FindMethod(scorer.GetType(), Symbols.ChangeMoney, 1);
+            return ChangeMoney(scorer, -amount);
+        }
+
+        /// <summary>
+        /// <c>ScoreController.ChangeMoney(int delta, GamePiece source, bool withTrigger = true)</c>.
+        /// Reflection does not fill optional parameters, so all three are passed; no source and no
+        /// trigger, as the shop's own repair spend does.
+        /// </summary>
+        static bool ChangeMoney(object scorer, int delta)
+        {
+            var change = FindMethod(scorer.GetType(), Symbols.ChangeMoney, 3);
             if (change == null)
             {
-                Log.Once("money:change", "ScoreController.ChangeMoney(int) not found; caches cannot be bought.");
+                Log.Once("money:change", "ScoreController.ChangeMoney(int, GamePiece, bool) not found; cannot change gold.");
                 return false;
             }
-
-            Invoke(change, scorer, -amount);
+            Invoke(change, scorer, delta, null, false);
             return true;
         }
 
         /// <summary>True while the shop is actually on screen, so the cache offer is not drawn elsewhere.</summary>
+        /// <remarks>
+        /// <c>ShopExterior.IsShown</c> is the storefront, not the shop: it turns false the moment the
+        /// player walks in, so it cannot be used here. The panel being active and the visit flag set
+        /// by <c>ShopExterior.EnterShop</c> together mean the player is inside.
+        /// </remarks>
         internal static bool ShopIsShown()
         {
-            var exterior = FindSingleton(Symbols.ShopExterior);
-            if (exterior == null) return false;
-            var shown = Member(exterior, Symbols.IsShown);
-            return shown is bool && (bool)shown;
+            if (!Hooks.ShopOpen) return false;
+            var panel = FindSingleton(Symbols.ShopPanel) as UnityEngine.Component;
+            return panel != null && panel.gameObject.activeInHierarchy;
         }
 
         /// <summary>Stable-ish identity for logging which object a patch actually received.</summary>
@@ -974,7 +977,15 @@ namespace Combolands.Archipelago
             {
                 // CreateClassProcessor rather than PatchAll(Type): the same per-class isolation, but
                 // it exists in both Harmony 2 and the HarmonyX that BepInEx 5 ships.
-                harmony.CreateClassProcessor(patchClass).Patch();
+                // A class without [HarmonyPatch] is skipped without an error, so check the result:
+                // three shop hooks once sat inert for weeks behind a "patched" line.
+                var patched = harmony.CreateClassProcessor(patchClass).Patch();
+                if (patched == null || patched.Count == 0)
+                {
+                    Log.Error("patch group '" + label + "' patched nothing (missing [HarmonyPatch] on " +
+                              patchClass.Name + "?); that feature is off for this session.");
+                    return false;
+                }
                 Log.Info("patched: " + label);
                 return true;
             }

@@ -56,7 +56,7 @@ What has actually been checked, and what has not:
 | Reroll lock: a dropped gain shows its marker and plays its sound | ✅ live, 2026-12-11 |
 | Shop sized from shop-slot items (1 card + 0 packs at the start) | ✅ live, 2026-12-11 |
 | Other locks (removes/refresh/paint/packs/slots), new checks (Endless, Temple, collections, stockpiles, Arcane/Rogues, councillor tiers), progressive guilds | ⚠️ built and generating; **not yet seen in game** |
-| Shop cache offers | ❌ still never observed (caches are excluded, filler only) |
+| Shop cache offers: rolled on stocking, shown inside the shop, bought for 25 gold | ✅ local seed, 2026-12-12 (three bugs had hidden them; see client README) |
 | First real multiworld playtest (2026-12-11): fixes in `docs/PLAYTEST-NOTES.md`, rows 66–74 | see rows below |
 | Tier shuffle deals starting buildings; Temple wings as one unit; draft roles follow the deal | ✅ live: a Civic + Frontier opening offered the dealt Starters |
 | AP window text colours (gamma fix); owned items bold blue | ✅ live |

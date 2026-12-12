@@ -179,29 +179,10 @@ namespace Combolands.Archipelago
     /// <see cref="Marker"/> — so a real building can never be mistaken for a cache and no check can
     /// ever be sent from ordinary shopping.
     ///
-    /// Only the detection half is implemented: nothing in this build injects a cache card into the
-    /// shop, because ShopPanel/PackManager injection is still unproven (DESIGN 18.2). Until it is,
-    /// this hook never fires — which is the safe failure.
+    /// Caches are actually sold through an overlay window (<see cref="Hooks.OnShopPopulated"/>,
+    /// <see cref="Hooks.BuyOfferedCache"/>, Ui.DrawShopOffer); nothing puts a sentinel card in the shop,
+    /// so this card-purchase path stays dormant.
     /// </summary>
-    /// <summary>Debounce so several shop methods firing in one visit roll the cache offer only once.</summary>
-    internal static class Signals
-    {
-        static float _last;
-
-        internal static void ShopEntry(string source)
-        {
-            var now = UnityEngine.Time.unscaledTime;
-            if (now - _last < 3f) return;
-            _last = now;
-            Hooks.OnShopPopulated();
-        }
-
-        internal static void Reset()
-        {
-            _last = 0f;
-        }
-    }
-
     internal static class ShopCache
     {
         internal const string Marker = "[AP Cache]";
@@ -248,9 +229,7 @@ namespace Combolands.Archipelago
             GameApi.PatchGroup(harmony, typeof(Patch_ShopPurchase), "shop purchase -> shop cache");
             GameApi.PatchGroup(harmony, typeof(Patch_ShopPopulated), "shop populate -> cache offer");
             GameApi.PatchGroup(harmony, typeof(Patch_ShopHidden), "shop closed -> clear cache offer");
-            GameApi.PatchGroup(harmony, typeof(Patch_ShopRefreshed), "shop refreshed -> re-roll cache offer");
-            GameApi.PatchGroup(harmony, typeof(Patch_ShopEntered), "shop entered -> cache offer");
-            GameApi.PatchGroup(harmony, typeof(Patch_ShopSignal), "shop signal -> cache offer (any of several methods)");
+            GameApi.PatchGroup(harmony, typeof(Patch_ShopEntered), "shop entered -> show cache offer");
             GameApi.PatchGroup(harmony, typeof(Patch_SelectStartingCategories), "run start -> per-run reset");
             GameApi.PatchGroup(harmony, typeof(Patch_RankSelection), "rank selector -> run rank");
         }
@@ -433,7 +412,7 @@ namespace Combolands.Archipelago
 
         internal static void OnShopPopulated()
         {
-            ClearShopOffer();
+            OfferedCache = null;
             Log.Info("shop populated: authoritative=" + ApRuntime.Authoritative + ", unclaimed caches=" +
                      CountUnclaimedCaches());
             if (!ApRuntime.Authoritative) return;
@@ -447,9 +426,24 @@ namespace Combolands.Archipelago
             Log.Info("shop cache on offer: " + OfferedCache + " for " + OfferedCachePrice + " gold.");
         }
 
+        /// <summary>
+        /// True between entering the shop and leaving it. The offer is rolled when the shop is stocked,
+        /// which happens on the exterior screen before the player walks in, so it is only shown once
+        /// they are inside.
+        /// </summary>
+        internal static bool ShopOpen;
+
+        internal static void OnShopEntered()
+        {
+            ShopOpen = true;
+            Log.Info("shop entered: cache on offer=" + (OfferedCache ?? "none") + ".");
+        }
+
+        /// <summary>Leaving the shop (or skipping it) ends the visit: the offer goes back in the bag.</summary>
         internal static void ClearShopOffer()
         {
             OfferedCache = null;
+            ShopOpen = false;
         }
 
         internal static bool BuyOfferedCache()
@@ -579,62 +573,12 @@ namespace Combolands.Archipelago
         }
 
         /// <summary>
-        /// Entering the shop is what starts a visit, so this is where a cache is offered. Populate is
-        /// also patched, but it does not fire on entry in practice; this is the reliable one.
+        /// Walking in from the storefront. The offer was rolled when the shop was stocked; it is only
+        /// drawn from here on.
         /// </summary>
-        /// <summary>
-        /// Candidate shop entry points. Which one actually runs on entering a shop is not something the
-        /// metadata can tell us, and guessing one at a time wasted a whole cycle each, so this attaches
-        /// to several and debounces: whichever fires first during a visit sets the offer, and the rest
-        /// are ignored for a few seconds. The first firing per method is logged so the redundant ones
-        /// can be pruned later.
-        /// </summary>
-        static class Patch_ShopSignal
-        {
-            // Probed so far with no hit: ShowShopPanel, FirstShop, CreateShopSingle,
-            // InstantiatePack, Populate (all on UI.ShopPanel) and UI.Shop.ShopExterior.EnterShop.
-            // The shop is evidently populated from elsewhere, so widen the net here and let one run
-            // report which method actually fires.
-            static readonly string[][] Candidates =
-            {
-                new[] { Symbols.ShopManager, Symbols.PopulateShop },
-                new[] { Symbols.ShopPanel, Symbols.ShowShopPanel },
-                new[] { Symbols.ShopPanel, Symbols.FirstShop },
-                new[] { Symbols.ShopPanel, Symbols.InstantiatePack },
-                new[] { "Shopping", "OnEnter" },
-                new[] { Symbols.ShopExterior, Symbols.EnterShop },
-            };
-
-            static IEnumerable<MethodBase> TargetMethods()
-            {
-                foreach (var pair in Candidates)
-                {
-                    IEnumerable<MethodBase> found;
-                    try { found = GameApi.Require(pair[0], pair[1]); }
-                    catch (Exception) { continue; }
-
-                    // Materialise inside the try so a lookup failure cannot poison the iterator.
-                    var list = new List<MethodBase>(found);
-                    foreach (var method in list) yield return method;
-                }
-            }
-
-            [HarmonyPostfix]
-            static void Postfix(MethodBase __originalMethod)
-            {
-                try
-                {
-                    var name = __originalMethod == null ? "?" : __originalMethod.Name;
-                    Log.Once("shop:signal:" + name, "shop signal fired: " + name);
-                    Signals.ShopEntry(name);
-                }
-                catch (Exception e)
-                {
-                    Log.Error("shop signal hook failed: " + e);
-                }
-            }
-        }
-
+        // Every patch class needs [HarmonyPatch]: without it CreateClassProcessor patches nothing and
+        // PatchGroup still logs "patched". These three shop classes lacked it, so no cache was ever offered.
+        [HarmonyPatch]
         static class Patch_ShopEntered
         {
             static IEnumerable<MethodBase> TargetMethods()
@@ -645,26 +589,12 @@ namespace Combolands.Archipelago
             [HarmonyPostfix]
             static void Postfix()
             {
-                try { OnShopPopulated(); }
+                try { OnShopEntered(); }
                 catch (Exception e) { Log.Error("shop enter hook failed: " + e); }
             }
         }
 
-        static class Patch_ShopRefreshed
-        {
-            static IEnumerable<MethodBase> TargetMethods()
-            {
-                return GameApi.Require(Symbols.ShopPanel, Symbols.PressRefreshButton);
-            }
-
-            [HarmonyPostfix]
-            static void Postfix()
-            {
-                try { OnShopPopulated(); }
-                catch (Exception e) { Log.Error("shop refresh hook failed: " + e); }
-            }
-        }
-
+        [HarmonyPatch]
         static class Patch_ShopPopulated
         {
             static IEnumerable<MethodBase> TargetMethods()
@@ -680,6 +610,7 @@ namespace Combolands.Archipelago
             }
         }
 
+        [HarmonyPatch]
         static class Patch_ShopHidden
         {
             static IEnumerable<MethodBase> TargetMethods()
