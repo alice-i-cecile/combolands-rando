@@ -121,6 +121,12 @@ namespace Combolands.Archipelago
         internal const string ShopButtonItemType = "_itemType";                           // SpecialConsumablesPurchaseButton, GameItemType
         internal const string Press = "Press";                                            // SpecialConsumablesPurchaseButton
         internal const string HeirloomsPanel = "HeirloomsPanel";                          // UI
+        internal const string AddHeirloom = "AddHeirloom";                                // HeirloomsPanel (GameTag, TargetCategoryRandomizer)
+        internal const string PackOpeningQueue = "PackOpeningQueue";                      // UI.Shop
+        internal const string AddPackToQueue = "AddPackToQueue";                          // PackOpeningQueue (Pack)
+        internal const string PackDataField = "_packData";                                // Pack field, PackData
+        internal const string PackConfiguration = "_packConfiguration";                   // PackData field, PackConfiguration
+        internal const string RunCharacterVotesBehaviourOnEquip = "RunCharacterVotesBehaviourOnEquip"; // CouncilFavour, private
         internal const string ConsumablesPanel = "ConsumablesPanel";                      // UI
         internal const string StartingSlotCount = "_startingSlotCount";                   // both panels, readonly int
         internal const string UnityStart = "Start";                                       // both panels, reads _startingSlotCount
