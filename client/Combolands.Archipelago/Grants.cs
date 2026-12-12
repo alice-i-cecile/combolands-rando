@@ -976,6 +976,12 @@ namespace Combolands.Archipelago
                 var id = TagId(name);
                 if (id != 0) never.Add(id);
             }
+            // Buildings that wait for a mechanic (rows 82-83) may not draft at all early on.
+            foreach (var name in BuildingGate.GatedBuildings)
+            {
+                var id = TagId(name);
+                if (id != 0) never.Add(id);
+            }
 
             // Everything defaults to Default; the starting set then fills its slots in deal order. The
             // pinned vanilla Starter (row 81) is first; buildings that cannot open (NeverStarters) skip

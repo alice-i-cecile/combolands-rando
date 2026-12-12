@@ -19,6 +19,12 @@ namespace Combolands.Archipelago
     internal static class BuildingGate
     {
         /// <summary>Building class → the mechanics its payoff uses; drafted once any one is held.</summary>
+        /// <summary>Gated buildings never take a Starter role (row 81): early on they may not draft at all.</summary>
+        internal static IEnumerable<string> GatedBuildings
+        {
+            get { return MechanicForBuilding.Keys; }
+        }
+
         static readonly Dictionary<string, string[]> MechanicForBuilding = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
             { "WizardsTower", new[] { "Potions" } },
