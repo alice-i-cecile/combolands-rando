@@ -167,6 +167,8 @@ namespace Combolands.Archipelago
             }
         }
 
+        static float _emptyNoticeUntil;
+
         [HarmonyPatch]
         static class Patch_ShopSize
         {
@@ -197,7 +199,13 @@ namespace Combolands.Archipelago
                     if (!Grants.AnyShopCardMechanic())
                     {
                         shownIndividuals = 0;
-                        Ui.Notice("Nothing to sell yet: find Blueprints, Heirlooms, Supplies, Potions or the Council", Theme.InkMuted);
+                        // Populate runs more than once per visit; say it once. The Items tab names the
+                        // unlocks that stock the shop.
+                        if (UnityEngine.Time.unscaledTime > _emptyNoticeUntil)
+                        {
+                            Ui.Notice("The shop has nothing to sell yet", Theme.InkMuted);
+                            _emptyNoticeUntil = UnityEngine.Time.unscaledTime + 10f;
+                        }
                     }
                     var shownPacks = Math.Max(0, packs - (ShopSlotItemsPerKind - Math.Min(Grants.ShopPackSlots, ShopSlotItemsPerKind)));
                     if (!AnyShopPackAvailable()) shownPacks = 0;
