@@ -152,6 +152,7 @@ namespace Combolands.Archipelago
         internal const string RerollsButton = "_rerollsButton";                           // ConsumablesPanel field
         internal const string RemovesButton = "_removesButton";                           // ConsumablesPanel field
         internal const string DismissesButton = "_dismissesButton";                       // ConsumablesPanel field
+        internal const string ConsumablesRebuildLayout = "RebuildLayout";                // ConsumablesPanel (), private
         internal const string ConsumablesDivider = "_divider";                            // ConsumablesPanel field, GameObject
         internal const string ChangeRewinds = "ChangeRewinds";                            // ScoreController (int)
         internal const string Rewinds = "Rewinds";                                        // ScoreController, int

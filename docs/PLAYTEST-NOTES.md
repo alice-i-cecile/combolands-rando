@@ -77,3 +77,41 @@ Room: Alice (Combolands), Autopelago, OpenTTD. Options: `goal: pairs`, `pairs_re
   textures (the parchment) don't. `Theme.Text()` pre-corrects with `.gamma`; every text colour and
   `Paint()` go through it. Owned items are now bold blue, partials ink, missing muted. Pending a
   visual check after the next restart.
+- **Councillor heirloom rewards bypass the Heirlooms lock.** Alice got a Scythe from a councillor
+  (Farmer at 4 votes): its effect works but it's invisible, because the heirloom bar is hidden until
+  `Mechanic.Heirlooms` arrives. `CouncilFavour.RunCharacterVotesBehaviourOnEquip` calls
+  `HeirloomsPanel.AddHeirloom` directly for several councillors: Admiral 2 (Captain's Hat), Farmer 4
+  (Scythe), Jester Hat at 4, Antiquarian (Bookshelf/Jewellery Box, a gem or tome; pack at 4). It
+  probably also ignores the slot count. Options: (a) show the heirloom bar whenever it holds anything,
+  treating the reward as a gift that outranks the lock; (b) swap the reward for gold or a consumable
+  while Heirlooms is locked, as quest and pack rewards already are (`RerollLock`); (c) make
+  `Mechanic.Heirlooms` a prerequisite in logic for those councillors' top-tier checks. Leaning (a):
+  the reward is the councillor's identity and an invisible heirloom is the only real bug.
+- **End-of-run guild screen shows vanilla unlock hints** (Alice). The post-run XP screen still says
+  "reach level N to unlock X" from the vanilla guild tracks, but under AP those unlocks come from
+  items (and with the tier shuffle the named building may not even be in that tier). Code to patch:
+  `UI.EndingScreens` (`UnlockScreenController`, `UnlockScreenGuild`, `UnlockPopup`,
+  `VictoryScreenGuildProgress`, `VictoryScreenSequence`), which read `GuildUnlockConfig`. Options:
+  hide the hint lines, or replace them with the AP item that grants the next step (e.g. "next:
+  Progressive Civic (T2)", as the Items tab already words it), and suppress any vanilla "unlocked!"
+  popups that fire on XP level-ups.
+- **Bans unlocked mid-run; the side panel didn't make room.** The ban button appeared but the
+  consumables panel kept its old frame: slot poking out of the top, button hanging off the bottom.
+  Vanilla only calls `ConsumablesPanel.RebuildLayout` in Start and when a consumable slot is
+  added; `RerollLock.OnItem` now calls it after showing the button. **Fixed** (pending install);
+  the next run lays out correctly regardless.
+
+### Ideas raised during play
+
+- **Tag randomization ("think Nuzlocke")** (Alice). Randomize buildings' minor tags, the way
+  Pokémon randomizers shuffle types, so familiar buildings feed unfamiliar synergies. Scouting:
+  minor tags are `GamePieceCategory` values (House, Residence, Farm, Crop, Ship, Sacred, Trader,
+  Healing, Training, Luxury, Fishing, Monument, ...); a building's set comes from
+  `_GamePieceBehaviour.GetBehaviourMinorCategories`, unioned with the major (guild) category in
+  `GetBehaviourAllCategories`, so one Harmony postfix with a seeded remap would cover it. To decide:
+  shuffle per building (each gets new random tags) or permute tag names globally (every Farm becomes
+  a Ship); keep tag counts per building; exclude structural tags (Crop/Irrigator/Nature/Hazard/
+  Ruins/Wild, guild majors); whether tooltips and the "Show guild contents" text follow; whether
+  any check or rule depends on a tag (Temple, collections do not, by name). Also check what
+  "Nuzlocke" should mean here beyond the randomization: a challenge ruleset (e.g. first offer per
+  week must be taken, a lost run retires a guild) would be a separate option.
