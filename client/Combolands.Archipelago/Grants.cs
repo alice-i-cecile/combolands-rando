@@ -56,10 +56,10 @@ namespace Combolands.Archipelago
         /// <summary>
         /// The mechanics DropChancesAndPrices.GetRandomShopCard draws card types from. If none is
         /// available its ChooseBag is empty and ShopPanel.Populate throws, which breaks the shop
-        /// (found in the 2026-12-11 rehearsal). <see cref="ShopFloorMechanic"/> is the floor.
+        /// (found in the 2026-12-11 rehearsal). Until one is held, ShopGate gives the visit no single
+        /// cards at all (row 72); the old Heirlooms floor made Heirlooms count as unlocked everywhere.
         /// </summary>
         static readonly string[] ShopCardMechanics = { "Blueprints", "Heirlooms", "BuildingSupplies", "Potions", "Council" };
-        const string ShopFloorMechanic = "Heirlooms";
 
         // ---- derived state, all recomputed by Rebuild ----
         static int _rankUps;
@@ -941,17 +941,7 @@ namespace Combolands.Archipelago
             if (string.IsNullOrEmpty(mechanic)) return false;
             if (Array.IndexOf(AlwaysAvailableMechanics, mechanic) >= 0) return true;
             if (PaintGate.MakingPaint && string.Equals(mechanic, "BuildingSupplies", StringComparison.Ordinal)) return true;
-            if (HasMechanic(mechanic)) return true;
-
-            // Shop floor: the shop must always have at least one card type, or it throws on entry.
-            if (string.Equals(mechanic, ShopFloorMechanic, StringComparison.Ordinal) && !AnyShopCardMechanic())
-            {
-                Log.Once("shop:floor", "no shop card mechanic is available; allowing " + ShopFloorMechanic +
-                                       " so the shop can be populated.");
-                return true;
-            }
-
-            return false;
+            return HasMechanic(mechanic);
         }
 
         static bool HasMechanic(string mechanic)
@@ -972,7 +962,7 @@ namespace Combolands.Archipelago
             return _mechanics.Contains(mechanic) || _freeMechanics.Contains(mechanic) || _baselineMechanics.Contains(mechanic);
         }
 
-        static bool AnyShopCardMechanic()
+        internal static bool AnyShopCardMechanic()
         {
             for (var i = 0; i < ShopCardMechanics.Length; i++)
             {

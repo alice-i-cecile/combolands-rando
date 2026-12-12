@@ -192,6 +192,13 @@ namespace Combolands.Archipelago
                     var visits = config.Field(Symbols.ShopVisitsReq).GetValue();
 
                     var shownIndividuals = Math.Max(1, individuals - (ShopSlotItemsPerKind - Math.Min(Grants.ShopIndividualSlots, ShopSlotItemsPerKind)));
+                    // No card type held: no single cards at all, rather than a fallback type (row 72).
+                    // GetRandomShopCard throws on an empty bag, and Populate only calls it per card.
+                    if (!Grants.AnyShopCardMechanic())
+                    {
+                        shownIndividuals = 0;
+                        Ui.Toast("Nothing to sell yet: find Blueprints, Heirlooms, Supplies, Potions or the Council", Theme.InkMuted);
+                    }
                     var shownPacks = Math.Max(0, packs - (ShopSlotItemsPerKind - Math.Min(Grants.ShopPackSlots, ShopSlotItemsPerKind)));
                     if (!AnyShopPackAvailable()) shownPacks = 0;
 
