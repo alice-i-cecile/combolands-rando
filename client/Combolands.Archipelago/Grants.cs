@@ -549,7 +549,8 @@ namespace Combolands.Archipelago
                 foreach (var list in new[] { Symbols.StartingBuildings, Symbols.TagsToUnlockInvisibly })
                 {
                     GameApi.ReadTagList(track.Config, list, buildingIds, heirloomIds);
-                    Log.Once("start:" + guild + ":" + list, "start: " + guild + "." + list + " buildings [" + TagNames(buildingIds) + "].");
+                    Log.Once("start:" + guild + ":" + list, "start: " + guild + "." + list + " buildings [" + TagNames(buildingIds) + "], " +
+                                                            CountRarity(buildingIds, "Common") + " Common.");
                 }
                 foreach (var list in new[] { Symbols.StartingHeirlooms, Symbols.TagsToUnlockInvisibly })
                 {
@@ -669,6 +670,18 @@ namespace Combolands.Archipelago
                 Log.Once("placement:" + name, "placement: " + name + " is on " + guild + " level " + position + " (" +
                                               (heirlooms ? "Heirlooms." + guild + ".H" : "Buildings." + guild + ".T") + bundle + ").");
             }
+        }
+
+        static string CountRarity(List<int> tagIds, string rarity)
+        {
+            var count = 0;
+            for (var i = 0; i < tagIds.Count; i++)
+            {
+                var found = GameApi.GetBuildingRarity(tagIds[i]);
+                if (found == null) return "?";
+                if (found == rarity) count++;
+            }
+            return count.ToString();
         }
 
         static string TagNames(List<int> tagIds)
@@ -829,7 +842,15 @@ namespace Combolands.Archipelago
             foreach (var heirlooms in new[] { false, true })
             {
                 var parts = new List<string>();
-                if (!heirlooms && TiersShuffled(guild)) parts.Add("base=" + ShuffledBuildings(guild, count)[0].Count);
+                if (!heirlooms && TiersShuffled(guild))
+                {
+                    var deal = ShuffledBuildings(guild, count);
+                    parts.Add("base=" + deal[0].Count);
+                    // The opening draft only offers Commons (PackData's rarity guarantee), so count them.
+                    var commons = new List<string>();
+                    foreach (var slot in deal) commons.Add(CountRarity(slot, "Common"));
+                    Log.Once("commons:" + guild, "commons: " + guild + " dealt base/T1-T4 [" + string.Join(" ", commons.ToArray()) + "].");
+                }
                 for (var b = 1; b <= BundleCount(guild, heirlooms); b++)
                 {
                     BundleTags(guild, count, heirlooms, b, sizes);

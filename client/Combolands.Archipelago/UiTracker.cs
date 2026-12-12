@@ -185,7 +185,7 @@ namespace Combolands.Archipelago
 
                     var label = ItemLabel(name, kind.Prefix);
                     if (total > 1) label += "  " + got + "/" + total;
-                    group.Lines.Add(got >= total ? Paint(label, ItemColor, false) : Paint(label, MutedColor, false));
+                    group.Lines.Add(got >= total ? Paint(label, ItemColor, true) : Paint(label, got > 0 ? Theme.Ink : MutedColor, false));
                 }
                 if (group.Total > 0) groups.Add(group);
             }
@@ -230,7 +230,7 @@ namespace Combolands.Archipelago
                 var steps = Grants.StepsFor(guild);
                 var next = Grants.StartingSteps(guild) + got;
                 var seeded = Grants.StartingSteps(guild) > 0;
-                var line = Paint(guild + "  " + got + "/" + total, got >= total ? ItemColor : (got > 0 || seeded ? Color.white : MutedColor), got > 0 || seeded);
+                var line = Paint(guild + "  " + got + "/" + total, got >= total ? ItemColor : (got > 0 || seeded ? Theme.Ink : MutedColor), got > 0 || seeded);
                 if (seeded) line += "   " + Paint("start", GoalColor, true);
                 if (got < total && next < steps.Count) line += "   " + Paint("next: " + Grants.StepLabel(guild, steps[next]), MutedColor, false);
                 group.Lines.Add(line);
@@ -244,7 +244,7 @@ namespace Combolands.Archipelago
             {
                 group.Total++;
                 group.Done++;
-                group.Lines.Add(Paint(Spaced(names[i]), ItemColor, false) + "   " + Paint(tag, GoalColor, true));
+                group.Lines.Add(Paint(Spaced(names[i]), ItemColor, true) + "   " + Paint(tag, GoalColor, true));
             }
         }
 
@@ -255,7 +255,7 @@ namespace Combolands.Archipelago
             group.Total++;
             if (done) group.Done++;
             var label = councillor + "   " + Paint("earned via the " + guild + " check", done ? GoalColor : MutedColor, done);
-            group.Lines.Add(done ? Paint(councillor, ItemColor, false) + label.Substring(councillor.Length) : Paint(councillor, MutedColor, false) + label.Substring(councillor.Length));
+            group.Lines.Add(done ? Paint(councillor, ItemColor, true) + label.Substring(councillor.Length) : Paint(councillor, MutedColor, false) + label.Substring(councillor.Length));
         }
 
         static string ItemLabel(string name, string prefix)

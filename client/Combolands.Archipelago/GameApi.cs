@@ -339,6 +339,17 @@ namespace Combolands.Archipelago
             return MemberOnType(instance.GetType(), instance, name);
         }
 
+        /// <summary>A building's base rarity name ("Common", "Rare", ...), or null if the game cannot say yet.</summary>
+        internal static string GetBuildingRarity(int tagId)
+        {
+            var behaviours = StaticMember("BuildingBehaviours", "Instance");
+            var tagType = FindType("GameTag");
+            if (behaviours == null || tagType == null) return null;
+            var method = FindMethod(behaviours.GetType(), "GetRarityFor", 1);
+            var rarity = Invoke(method, behaviours, Enum.ToObject(tagType, tagId));
+            return rarity == null ? null : rarity.ToString();
+        }
+
         internal static object StaticMember(string typeName, string name)
         {
             var type = FindType(typeName);

@@ -189,7 +189,7 @@ namespace Combolands.Archipelago
             _toastStyle = new GUIStyle(GUI.skin.label);
             _toastStyle.normal.background = _toastBackground;
             _toastStyle.border = Theme.Border(2);
-            _toastStyle.normal.textColor = Theme.Ink;
+            _toastStyle.normal.textColor = Theme.Text(Theme.Ink);
             _toastStyle.fontSize = 14;
             _toastStyle.fontStyle = FontStyle.Bold;
             _toastStyle.alignment = TextAnchor.MiddleLeft;
@@ -200,8 +200,8 @@ namespace Combolands.Archipelago
             _windowStyle.normal.background = _windowBackground;
             _windowStyle.onNormal.background = _windowBackground;
             _windowStyle.border = Theme.Border(3, TitleBand);
-            _windowStyle.normal.textColor = Theme.Parchment;
-            _windowStyle.onNormal.textColor = Theme.Parchment;
+            _windowStyle.normal.textColor = Theme.Text(Theme.Parchment);
+            _windowStyle.onNormal.textColor = Theme.Text(Theme.Parchment);
             _windowStyle.fontSize = 15;
             _windowStyle.fontStyle = FontStyle.Bold;
             _windowStyle.alignment = TextAnchor.UpperCenter;
@@ -209,7 +209,7 @@ namespace Combolands.Archipelago
             _windowStyle.contentOffset = new Vector2(0f, -(TitleBand + 3));
 
             _textStyle = new GUIStyle(GUI.skin.label);
-            _textStyle.normal.textColor = Theme.Ink;
+            _textStyle.normal.textColor = Theme.Text(Theme.Ink);
             _textStyle.fontSize = 15;
             _textStyle.richText = true;
             _textStyle.wordWrap = true;
@@ -218,19 +218,19 @@ namespace Combolands.Archipelago
 
             _headingStyle = new GUIStyle(_textStyle);
             _headingStyle.fontStyle = FontStyle.Bold;
-            _headingStyle.normal.textColor = Theme.Wood;
+            _headingStyle.normal.textColor = Theme.Text(Theme.Wood);
             _headingStyle.fontSize = 12;
             _headingStyle.margin = new RectOffset(0, 0, 10, 2);
 
             _floaterStyle = new GUIStyle(GUI.skin.label);
-            _floaterStyle.normal.textColor = Theme.Red;
+            _floaterStyle.normal.textColor = Theme.Text(Theme.Red);
             _floaterStyle.fontSize = 16;
             _floaterStyle.fontStyle = FontStyle.Bold;
             _floaterStyle.alignment = TextAnchor.MiddleCenter;
 
             _groupStyle = new GUIStyle(_textStyle);
-            _groupStyle.hover.textColor = Theme.Green;
-            _groupStyle.active.textColor = Theme.Green;
+            _groupStyle.hover.textColor = Theme.Text(Theme.Green);
+            _groupStyle.active.textColor = Theme.Text(Theme.Green);
             _groupStyle.margin = new RectOffset(0, 0, 4, 2);
 
             // Buttons and tabs as the game draws them (rim, highlight, face, drop shadow): wood when idle,
@@ -278,7 +278,7 @@ namespace Combolands.Archipelago
             _scrollbarThumbStyle.border = new RectOffset(0, 0, 0, 0);
 
             _mutedStyle = new GUIStyle(_textStyle);
-            _mutedStyle.normal.textColor = MutedColor;
+            _mutedStyle.normal.textColor = Theme.Text(MutedColor);
             _mutedStyle.fontSize = 13;
 
             if (font != null)
@@ -404,7 +404,7 @@ namespace Combolands.Archipelago
                 // A parchment slip, nine-sliced by the style, in the item's colour.
                 var rect = new Rect(24f, y, 560f * Theme.Scale, ToastHeight - 3f);
                 GUI.color = new Color(1f, 1f, 1f, alpha);
-                _toastStyle.normal.textColor = toast.Color;
+                _toastStyle.normal.textColor = Theme.Text(toast.Color);
                 GUI.Label(rect, toast.Text, _toastStyle);
 
                 y += ToastHeight;
@@ -577,7 +577,7 @@ namespace Combolands.Archipelago
 
         static string Paint(string text, Color color, bool bold)
         {
-            var painted = "<color=#" + ColorUtility.ToHtmlStringRGB(color) + ">" + text + "</color>";
+            var painted = "<color=#" + ColorUtility.ToHtmlStringRGB(Theme.Text(color)) + ">" + text + "</color>";
             return bold ? Bold(painted) : painted;
         }
     }

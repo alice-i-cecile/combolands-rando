@@ -49,6 +49,16 @@ namespace Combolands.Archipelago
         static Font _font;
         static bool _fontLooked;
 
+        /// <summary>
+        /// A palette colour for IMGUI text. The game renders in linear colour space, which darkens text
+        /// colours (not textures) once more: Ink came out as #120a08, so owned and missing items both
+        /// read as black on parchment (playtest 2026-12-11). Pre-correcting with .gamma cancels it.
+        /// </summary>
+        internal static Color Text(Color color)
+        {
+            return QualitySettings.activeColorSpace == ColorSpace.Linear ? color.gamma : color;
+        }
+
         static Color Hex(int rgb)
         {
             return new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, 1f);
