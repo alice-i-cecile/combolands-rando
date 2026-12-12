@@ -32,6 +32,7 @@ class CombolandsWorld(World):
     options: CombolandsOptions
 
     item_name_to_id = Items.ITEM_NAME_TO_ID
+    item_name_groups = {name: set(items) for name, items in data.ITEM_NAME_GROUPS.items()}
     location_name_to_id = Locations.LOCATION_NAME_TO_ID
 
     # Access rules and the completion condition call can_reach on locations, so the

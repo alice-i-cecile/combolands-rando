@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from itertools import combinations
 from types import MappingProxyType
 from random import Random
-from typing import Sequence
+from typing import Mapping, Sequence
 
 GAME_NAME = "Combolands"
 GAME_BUILD = "6000.0.66f2"
@@ -568,6 +568,26 @@ FILLER_WEIGHTS = MappingProxyType(
 )
 """What pads the pool up to the location count, and how often. Council Favour is a vote for a random
 councillor the player has; Extra Week adds one to the current stage (row 62)."""
+
+
+ITEM_NAME_GROUPS: Mapping[str, frozenset[str]] = MappingProxyType(
+    {
+        **{guild: frozenset({guild_item_name(guild)}) for guild in GUILDS},
+        NEUTRAL: frozenset({NEUTRAL_ITEM}),
+        "Guilds": frozenset(GUILD_ITEM_NAMES + (NEUTRAL_ITEM,)),
+        "Councillors": frozenset(COUNCILLOR_ITEMS),
+        "Mechanics": frozenset(MECHANIC_ITEMS),
+        "Paints": frozenset({mechanic_item("BasicPaints"), mechanic_item("AdvancedPaints")}),
+        "Slots": frozenset(SLOT_ITEMS),
+        "Shop Slots": frozenset(SHOP_SLOT_ITEMS),
+        "Packs": frozenset({BLUEPRINT_PACK_ITEM, HEIRLOOM_PACK_ITEM, COUNCILLOR_PACK_ITEM}),
+        "Difficulty": frozenset({RANK_UP_ITEM}),
+        "Rewinds": frozenset({REWIND_ITEM}),
+        "Gifts": frozenset(FILLER_WEIGHTS),
+    }
+)
+"""``!hint`` accepts these group names from any client (DESIGN.md 13, row 79): ``!hint Civic``,
+``!hint Slots``, ``!hint Councillors``."""
 
 
 def filler_items(count: int, rng: Random | None = None) -> tuple[str, ...]:
