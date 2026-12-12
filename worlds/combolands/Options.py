@@ -39,7 +39,9 @@ class PairsRequired(Choice):
 class ShuffleBuildingTiers(Toggle):
     """Shuffle which tier each building unlocks in, within its own faction.
 
-    Every tier keeps its usual number of buildings; a faction's rare late buildings may come early.
+    A faction's starting buildings join the deal: every tier, and the set that comes with the faction
+    itself, keeps its usual number of buildings, so rare late buildings may come with the faction and
+    familiar starters may arrive late. The four Temple wings always unlock together.
     """
 
     display_name = "Shuffle Building Tiers"

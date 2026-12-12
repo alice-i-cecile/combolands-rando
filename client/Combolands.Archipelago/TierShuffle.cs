@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace Combolands.Archipelago
 {
     /// <summary>
-    /// The <c>shuffle_building_tiers</c> option (DESIGN 13, row 57): redeal a guild's buildings among
-    /// its own tiers, keeping every tier's size. Pure and deterministic: the same seed and guild give
+    /// The <c>shuffle_building_tiers</c> option (DESIGN 13, rows 57 and 66): redeal a guild's buildings
+    /// among its starting set and its own four tiers, keeping every tier's size. Pure and deterministic: the same seed and guild give
     /// the same deal on every launch, which is all that keeps an unlocked building unlocked. It uses
     /// its own generator because System.Random's sequence is not guaranteed across runtimes.
     /// </summary>
@@ -13,34 +13,52 @@ namespace Combolands.Archipelago
     {
         /// <summary>
         /// <paramref name="tiers"/> is vanilla's content per tier; repeats from earlier tiers are
-        /// ignored (the game's level lists are cumulative). Returns one list per tier, no repeats.
+        /// ignored (the game's level lists are cumulative). Tags that <paramref name="unitOf"/> maps to
+        /// the same key are dealt as one unit, so they always land in the same tier (the Temple wings).
+        /// Tier sizes are kept in units. Returns one list per tier, no repeats.
         /// </summary>
-        internal static List<List<int>> Deal(IList<List<int>> tiers, uint seed, string guild)
+        internal static List<List<int>> Deal(IList<List<int>> tiers, uint seed, string guild, Func<int, int> unitOf)
         {
-            var all = new List<int>();
+            var units = new List<List<int>>();
+            var unitByKey = new Dictionary<int, int>();
+            var seen = new HashSet<int>();
             var sizes = new List<int>();
             foreach (var tier in tiers)
             {
-                var before = all.Count;
-                foreach (var tag in tier) if (!all.Contains(tag)) all.Add(tag);
-                sizes.Add(all.Count - before);
+                var before = units.Count;
+                foreach (var tag in tier)
+                {
+                    if (!seen.Add(tag)) continue;
+                    var key = unitOf == null ? tag : unitOf(tag);
+                    int index;
+                    if (unitByKey.TryGetValue(key, out index))
+                    {
+                        units[index].Add(tag);
+                        continue;
+                    }
+                    unitByKey[key] = units.Count;
+                    units.Add(new List<int> { tag });
+                }
+                sizes.Add(units.Count - before);
             }
 
             var state = Mix(seed, guild);
-            for (var i = all.Count - 1; i > 0; i--)
+            for (var i = units.Count - 1; i > 0; i--)
             {
                 state = Next(state);
                 var j = (int)(state % (uint)(i + 1));
-                var held = all[i];
-                all[i] = all[j];
-                all[j] = held;
+                var held = units[i];
+                units[i] = units[j];
+                units[j] = held;
             }
 
             var dealt = new List<List<int>>();
             var start = 0;
             foreach (var size in sizes)
             {
-                dealt.Add(all.GetRange(start, size));
+                var tier = new List<int>();
+                for (var u = start; u < start + size; u++) tier.AddRange(units[u]);
+                dealt.Add(tier);
                 start += size;
             }
             return dealt;

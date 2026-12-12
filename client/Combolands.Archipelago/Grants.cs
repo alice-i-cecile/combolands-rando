@@ -530,6 +530,7 @@ namespace Combolands.Archipelago
                 {
                     if (!GameApi.GetGuildLevelTags(guild, position, buildingIds, heirloomIds)) continue;
                     trackHeirlooms = heirloomIds.Count; // cumulative: each level repeats the ones before it
+                    Log.Once("level:" + guild + ":" + position, "level: " + guild + " " + position + " buildings [" + TagNames(buildingIds) + "].");
                     for (var i = 0; i < buildingIds.Count; i++) _claimedBuildings.Add(buildingIds[i]);
                     for (var i = 0; i < heirloomIds.Count; i++) _claimedHeirlooms.Add(heirloomIds[i]);
                     LogPlacements(guild, track.Count, position, buildingIds, false);
@@ -545,6 +546,11 @@ namespace Combolands.Archipelago
                 // Buildings are deliberately not claimed this way: other guilds' starting lists may hold
                 // the nature/crop tags every draft needs.
                 var granted = GuildGranted(guild);
+                foreach (var list in new[] { Symbols.StartingBuildings, Symbols.TagsToUnlockInvisibly })
+                {
+                    GameApi.ReadTagList(track.Config, list, buildingIds, heirloomIds);
+                    Log.Once("start:" + guild + ":" + list, "start: " + guild + "." + list + " buildings [" + TagNames(buildingIds) + "].");
+                }
                 foreach (var list in new[] { Symbols.StartingHeirlooms, Symbols.TagsToUnlockInvisibly })
                 {
                     GameApi.ReadTagList(track.Config, list, buildingIds, heirloomIds);
@@ -556,15 +562,30 @@ namespace Combolands.Archipelago
                     }
                 }
 
+                // With the tier shuffle, a guild's starting and invisible buildings are part of the deal
+                // (row 66): claimed for every major guild, held or not, so one dealt to a tier waits for it.
+                var shuffled = TiersShuffled(guild);
+                List<List<int>> deal = null;
+                if (shuffled)
+                {
+                    deal = ShuffledBuildings(guild, track.Count);
+                    foreach (var tier in deal) foreach (var tag in tier) _claimedBuildings.Add(tag);
+                }
+
                 // Baseline is granted only for guilds the player actually has.
                 if (!granted) continue;
 
+                if (shuffled)
+                {
+                    foreach (var tag in deal[0]) _buildingTags.Add(tag);
+                }
+
                 GameApi.ReadTagList(track.Config, Symbols.StartingBuildings, buildingIds, heirloomIds);
-                for (var i = 0; i < buildingIds.Count; i++) { _claimedBuildings.Add(buildingIds[i]); _buildingTags.Add(buildingIds[i]); }
+                if (!shuffled) for (var i = 0; i < buildingIds.Count; i++) { _claimedBuildings.Add(buildingIds[i]); _buildingTags.Add(buildingIds[i]); }
                 for (var i = 0; i < heirloomIds.Count; i++) { _claimedHeirlooms.Add(heirloomIds[i]); _heirloomTags.Add(heirloomIds[i]); }
 
                 GameApi.ReadTagList(track.Config, Symbols.TagsToUnlockInvisibly, buildingIds, heirloomIds);
-                for (var i = 0; i < buildingIds.Count; i++) { _claimedBuildings.Add(buildingIds[i]); _buildingTags.Add(buildingIds[i]); }
+                if (!shuffled) for (var i = 0; i < buildingIds.Count; i++) { _claimedBuildings.Add(buildingIds[i]); _buildingTags.Add(buildingIds[i]); }
                 for (var i = 0; i < heirloomIds.Count; i++) { _claimedHeirlooms.Add(heirloomIds[i]); _heirloomTags.Add(heirloomIds[i]); }
 
                 GameApi.ReadNameList(track.Config, Symbols.StartingMechanics, names);
@@ -650,6 +671,18 @@ namespace Combolands.Archipelago
             }
         }
 
+        static string TagNames(List<int> tagIds)
+        {
+            var tagType = GameApi.FindType("GameTag");
+            var names = new List<string>();
+            for (var i = 0; i < tagIds.Count; i++)
+            {
+                var name = tagType == null ? null : Enum.GetName(tagType, tagIds[i]);
+                names.Add(name ?? tagIds[i].ToString());
+            }
+            return string.Join(", ", names.ToArray());
+        }
+
         static bool IsSeedItem(string item)
         {
             var pool = ApState.Data.ItemPool;
@@ -691,20 +724,10 @@ namespace Combolands.Archipelago
             var heirloomIds = new List<int>();
             var bundles = BundleCount(guild, heirlooms);
 
-            if (bundles == 4 && !heirlooms && ApState.Data.BuildingTierSeed != 0)
+            if (!heirlooms && TiersShuffled(guild))
             {
-                // shuffle_building_tiers (row 57): the same tier sizes, redealt within the guild.
-                var tiers = new List<List<int>>();
-                for (var tier = 1; tier <= bundles; tier++)
-                {
-                    var tags = new List<int>();
-                    foreach (var position in TierPositions(count, tier))
-                    {
-                        if (GameApi.GetGuildLevelTags(guild, position, buildings, heirloomIds)) tags.AddRange(buildings);
-                    }
-                    tiers.Add(tags);
-                }
-                result.AddRange(TierShuffle.Deal(tiers, ApState.Data.BuildingTierSeed, guild)[bundle - 1]);
+                // shuffle_building_tiers (rows 57, 66): the same tier sizes, redealt within the guild.
+                result.AddRange(ShuffledBuildings(guild, count)[bundle]);
                 return;
             }
 
@@ -734,6 +757,71 @@ namespace Combolands.Archipelago
             for (var i = start; i < end; i++) result.Add(all[i]);
         }
 
+        /// <summary>shuffle_building_tiers applies to the seven major guilds, the ones with tier items.</summary>
+        static bool TiersShuffled(string guild)
+        {
+            return ApState.Data.BuildingTierSeed != 0 && IsMajorGuild(guild);
+        }
+
+        /// <summary>
+        /// A major guild's buildings redealt (rows 57, 66): index 0 is what comes with the guild itself,
+        /// 1-4 are the tiers. The deal covers the starting buildings, the level track and the buildings
+        /// vanilla unlocks invisibly with the guild; every slot keeps its vanilla size, and the Temple
+        /// wings move as one unit.
+        /// </summary>
+        static List<List<int>> ShuffledBuildings(string guild, int count)
+        {
+            var buildings = new List<int>();
+            var heirloomIds = new List<int>();
+            var tiers = new List<List<int>>();
+            var track = GameApi.GetGuildTrack(guild);
+
+            var start = new List<int>();
+            if (track != null && track.Valid)
+            {
+                GameApi.ReadTagList(track.Config, Symbols.StartingBuildings, buildings, heirloomIds);
+                start.AddRange(buildings);
+            }
+            tiers.Add(start);
+
+            for (var tier = 1; tier <= 4; tier++)
+            {
+                var tags = new List<int>();
+                foreach (var position in TierPositions(count, tier))
+                {
+                    if (GameApi.GetGuildLevelTags(guild, position, buildings, heirloomIds)) tags.AddRange(buildings);
+                }
+                tiers.Add(tags);
+            }
+
+            // Invisible buildings are normally on the track as well (the Temple wings, Canal); any that are
+            // not stay with the guild, where vanilla puts them.
+            if (track != null && track.Valid)
+            {
+                GameApi.ReadTagList(track.Config, Symbols.TagsToUnlockInvisibly, buildings, heirloomIds);
+                for (var i = 0; i < buildings.Count; i++)
+                {
+                    var listed = false;
+                    for (var t = 0; t < tiers.Count && !listed; t++) listed = tiers[t].Contains(buildings[i]);
+                    if (!listed) start.Add(buildings[i]);
+                }
+            }
+
+            return TierShuffle.Deal(tiers, ApState.Data.BuildingTierSeed, guild, TempleUnit);
+        }
+
+        static int _templeUnit = int.MinValue;
+
+        /// <summary>All four Temple wings share one key, so the deal keeps them together.</summary>
+        static int TempleUnit(int tag)
+        {
+            var tagType = GameApi.FindType("GameTag");
+            var name = tagType == null ? null : Enum.GetName(tagType, tag);
+            if (name == null || !name.StartsWith("Temple", StringComparison.Ordinal) || !name.EndsWith("Wing", StringComparison.Ordinal)) return tag;
+            if (_templeUnit == int.MinValue) _templeUnit = tag;
+            return _templeUnit;
+        }
+
         /// <summary>Log how many tags each step of a guild unlocks, so an empty step shows up at once.</summary>
         static void LogBundleSizes(string guild, int count)
         {
@@ -741,6 +829,7 @@ namespace Combolands.Archipelago
             foreach (var heirlooms in new[] { false, true })
             {
                 var parts = new List<string>();
+                if (!heirlooms && TiersShuffled(guild)) parts.Add("base=" + ShuffledBuildings(guild, count)[0].Count);
                 for (var b = 1; b <= BundleCount(guild, heirlooms); b++)
                 {
                     BundleTags(guild, count, heirlooms, b, sizes);
