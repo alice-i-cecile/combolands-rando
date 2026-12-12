@@ -340,7 +340,7 @@ namespace Combolands.Archipelago
             {
                 return "heirlooms, part " + step.Substring(1) + " of " + BundleCount(guild, true);
             }
-            if (step == "Guild") return "the guild";
+            if (step == "Guild") return "guild";
             if (step.Length > 1 && step[0] == 'T') return "buildings tier " + step.Substring(1);
             if (step == "H1") return "heirlooms, first half";
             if (step == "H2") return "heirlooms, second half";
