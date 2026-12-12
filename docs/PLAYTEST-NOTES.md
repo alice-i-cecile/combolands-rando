@@ -104,6 +104,7 @@ Every note below was triaged with Alice and decided in `DESIGN.md` §13, rows 66
 | First login timed out while the room woke up | row 74: friendlier status |
 | Archipelago hints (asked after the session) | rows 75–79: Hints tab, hint buttons, inline hints, Council rumours, item groups |
 | Tag randomization idea | parked at Alice's request |
+| Seed length and starting difficulty settings (YAML options) | parked for later (Alice, 2026-12-12) |
 
 ## 2026-12-11 — first real multiworld (archipelago.gg room, slot `Alice`)
 
