@@ -97,6 +97,7 @@ namespace Combolands.Archipelago
                 ShopGate.Install(_harmony);
                 QuestGate.Install(_harmony);
                 CouncilGifts.Install(_harmony);
+                DraftRoles.Install(_harmony);
                 ExtraChecks.Install(_harmony);
                 PaintGate.Install(_harmony);
 

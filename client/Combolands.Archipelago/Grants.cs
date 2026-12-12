@@ -197,6 +197,7 @@ namespace Combolands.Archipelago
             _claimedHeirlooms.Clear();
             _buildingTags.Clear();
             _heirloomTags.Clear();
+            _draftRoles.Clear();
 
             var seeded = ApState.Data.SeededGuilds;
             if (seeded != null)
@@ -570,6 +571,7 @@ namespace Combolands.Archipelago
                 {
                     deal = ShuffledBuildings(guild, track.Count);
                     foreach (var tier in deal) foreach (var tag in tier) _claimedBuildings.Add(tag);
+                    AssignDraftRoles(guild, track.Config, deal);
                 }
 
                 // Baseline is granted only for guilds the player actually has.
@@ -832,6 +834,52 @@ namespace Combolands.Archipelago
             }
 
             return TierShuffle.Deal(tiers, ApState.Data.BuildingTierSeed, guild, TempleUnit);
+        }
+
+        // Row 67: under the tier shuffle, draft roles belong to the starting set's slots, not to buildings.
+        static readonly Dictionary<int, string> _draftRoles = new Dictionary<int, string>();
+
+        /// <summary>
+        /// Early milestones draft only Starter (then Secondary) buildings. Vanilla's starting set has
+        /// exactly 2 Starters and 1-4 Secondaries per major guild, all other buildings are Default. The
+        /// dealt starting set keeps those counts: its first buildings, in deal order, take the Starter
+        /// roles, the next the Secondary ones, and everything else (including buildings dealt out of the
+        /// starting set) drafts as Default.
+        /// </summary>
+        static void AssignDraftRoles(string guild, object config, List<List<int>> deal)
+        {
+            var buildings = new List<int>();
+            var heirlooms = new List<int>();
+            GameApi.ReadTagList(config, Symbols.StartingBuildings, buildings, heirlooms);
+            int starters = 0, secondaries = 0;
+            for (var i = 0; i < buildings.Count; i++)
+            {
+                var group = GameApi.GetBuildingDraftGroup(buildings[i]);
+                if (group == "Starter") starters++;
+                else if (group == "Secondary") secondaries++;
+            }
+
+            var named = new List<string>();
+            for (var slot = 0; slot < deal.Count; slot++)
+            {
+                for (var i = 0; i < deal[slot].Count; i++)
+                {
+                    var role = slot == 0 && i < starters ? "Starter"
+                             : slot == 0 && i < starters + secondaries ? "Secondary"
+                             : "Default";
+                    _draftRoles[deal[slot][i]] = role;
+                    if (role != "Default") named.Add(TagNames(new List<int> { deal[slot][i] }) + ":" + role);
+                }
+            }
+            Log.Once("draftroles:" + guild, "draft roles: " + guild + " " + starters + " Starter + " + secondaries +
+                                            " Secondary slots [" + string.Join(", ", named.ToArray()) + "].");
+        }
+
+        /// <summary>The draft group the deal gives this building, if the tier shuffle assigned one.</summary>
+        internal static bool TryDraftRole(int tagId, out string role)
+        {
+            ResolveTags();
+            return _draftRoles.TryGetValue(tagId, out role);
         }
 
         static int _templeUnit = int.MinValue;

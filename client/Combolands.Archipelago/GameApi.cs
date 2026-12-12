@@ -121,6 +121,12 @@ namespace Combolands.Archipelago
         internal const string ShopButtonItemType = "_itemType";                           // SpecialConsumablesPurchaseButton, GameItemType
         internal const string Press = "Press";                                            // SpecialConsumablesPurchaseButton
         internal const string HeirloomsPanel = "HeirloomsPanel";                          // UI
+        internal const string BuildingBehaviourBase = "_BuildingBehaviour";               // Entities.BuildingBehaviours
+        internal const string HousePlotBehaviour = "HousePlot";                           // _House : _BuildingBehaviour, hardcodes the Starter rule
+        internal const string CanAddToDraftingPool = "CanAddToDraftingPool";              // _BuildingBehaviour, virtual
+        internal const string BehaviourData = "_data";                                    // _BuildingBehaviour field, BuildingData
+        internal const string GameTagProperty = "GameTag";                                // _BaseData property
+        internal const string DraftGroup = "DraftGroup";                                  // BuildingData property, BuildingDraftGroup
         internal const string AddHeirloom = "AddHeirloom";                                // HeirloomsPanel (GameTag, TargetCategoryRandomizer)
         internal const string PackOpeningQueue = "PackOpeningQueue";                      // UI.Shop
         internal const string AddPackToQueue = "AddPackToQueue";                          // PackOpeningQueue (Pack)
@@ -330,7 +336,8 @@ namespace Combolands.Archipelago
 
                 foreach (var method in methods)
                 {
-                    if (method.Name == methodName && !found.Contains(method)) found.Add(method);
+                    // Abstract declarations have no body to patch (Harmony fails with an IL compile error).
+                    if (method.Name == methodName && !method.IsAbstract && !found.Contains(method)) found.Add(method);
                 }
             }
 
