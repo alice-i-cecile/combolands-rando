@@ -22,6 +22,11 @@ Connected first try.
   Temple wings, Irrigation, Quay, Canal and Statue never take a Starter role. Pinning changes the
   deal, so this seed's tiers shift once when the update is installed.
 
+- **Guild Progress screen showed the wrong guilds unlocked** (Agricultural and Frontier, vanilla's
+  defaults, unlocked; found guilds locked). The flags were synced correctly (log), but
+  `UnlockScreenController` toggles its rows only once, in `Start`, and `Show` never redoes it for
+  major guilds. **Fixed** (pending install): a postfix on `Show` re-toggles every row from AP.
+
 ## Status after the same evening's fixes
 
 Every note below was triaged with Alice and decided in `DESIGN.md` §13, rows 66–79:

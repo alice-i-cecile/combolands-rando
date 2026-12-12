@@ -24,6 +24,9 @@ namespace Combolands.Archipelago
         internal const string CurrentLevel = "CurrentLevel";                              // UnlockState.GuildUnlockState field, int
         internal const string GuildStateIsUnlocked = "IsUnlocked";                        // UnlockState.GuildUnlockState field, bool
         internal const string UnlockScreenGuild = "UnlockScreenGuild";                    // UI.EndingScreens
+        internal const string UnlockScreenController = "UnlockScreenController";          // UI.EndingScreens
+        internal const string Show = "Show";                                              // UnlockScreenController (UnlockedThisRun)
+        internal const string UnlockScreenGuilds = "UnlockScreenGuilds";                  // UnlockScreenController property, List<UnlockScreenGuild>
         internal const string VictoryScreenGuildProgress = "VictoryScreenGuildProgress";  // UI.EndingScreens
         internal const string VictoryProgressInit = "Init";                               // VictoryScreenGuildProgress (GamePieceCategory)
         internal const string VictoryProgressAddXp = "AddXP";                             // VictoryScreenGuildProgress, IEnumerator

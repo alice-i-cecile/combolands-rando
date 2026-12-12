@@ -23,6 +23,7 @@ namespace Combolands.Archipelago
         {
             GameApi.PatchGroup(harmony, typeof(Patch_Locked), "end screen: locked guilds say find it in the multiworld");
             GameApi.PatchGroup(harmony, typeof(Patch_Progress), "end screen: next step instead of XP");
+            GameApi.PatchGroup(harmony, typeof(Patch_ShowRetoggle), "end screen: guild rows follow AP when shown");
             GameApi.PatchGroup(harmony, typeof(Patch_VictoryProgressInit), "victory screen: next step instead of XP");
             GameApi.PatchGroup(harmony, typeof(Patch_VictoryProgressAddXp), "victory screen: next step after the XP animation");
         }
@@ -60,6 +61,47 @@ namespace Combolands.Archipelago
             if (string.IsNullOrEmpty(guild) || !Grants.GuildGranted(guild)) return;
             SetText(screen, Symbols.ScreenGuildProgress, Grants.NextStepText(guild) ?? "all steps found");
             Hide(screen, Symbols.ScreenProgressSlider);
+        }
+
+        /// <summary>
+        /// The Guild Progress screen sets each row locked or unlocked once, in Start; Show never redoes it
+        /// for the major guilds, so guilds found later still showed locked and vanilla's default guilds
+        /// unlocked (second seed, 2026-12-11). Re-toggle every row from AP whenever it is shown.
+        /// </summary>
+        [HarmonyPatch]
+        static class Patch_ShowRetoggle
+        {
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                return GameApi.Require(Symbols.UnlockScreenController, Symbols.Show);
+            }
+
+            [HarmonyPostfix]
+            static void Postfix(object __instance)
+            {
+                if (!ApRuntime.Authoritative) return;
+                try
+                {
+                    var rows = GameApi.Member(__instance, Symbols.UnlockScreenGuilds) as System.Collections.IEnumerable;
+                    if (rows == null) return;
+                    foreach (var row in rows)
+                    {
+                        var guild = GuildOf(row);
+                        if (string.IsNullOrEmpty(guild) || guild == "Neutral") continue;
+                        var granted = Grants.GuildGranted(guild);
+                        if ((guild == "Arcane" || guild == "Rogues") && row is Component component)
+                        {
+                            component.gameObject.SetActive(granted);
+                        }
+                        GameApi.InvokeByName(row, Symbols.ToggleState, granted ? 0 : 1);
+                        if (granted) ShowNextStep(row);
+                    }
+                }
+                catch (Exception e)
+                {
+                    Log.Once("endscreen:retoggle", "end screen: could not re-toggle guild rows: " + e.Message);
+                }
+            }
         }
 
         /// <summary>The defeat/victory screen's guild panels (VictoryScreenGuildProgress): same idea.</summary>
