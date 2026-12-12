@@ -14,7 +14,8 @@ Room: Alice (Combolands), Autopelago, OpenTTD. Same options; apworld `e842c5fb`,
 ### Notes
 
 - **Wizard's Tower should need Potions** (Alice): it hands out a potion per activation. Done as row
-  82 (`BuildingGate`), pending install. Open: rerolls/removes-paying buildings.
+  82 (`BuildingGate`), pending install. Reroll/remove-only buildings followed as row 83 (Arsenal,
+  Grove, Kelp Field, Lantern, Wheat Field).
 
 ## 2026-12-11 (later) — second seed (archipelago.gg room, slot `Alice`)
 

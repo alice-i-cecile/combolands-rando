@@ -6,18 +6,27 @@ using HarmonyLib;
 namespace Combolands.Archipelago
 {
     /// <summary>
-    /// Buildings whose payoff is a mechanic that may still be locked are kept out of the draft until it
-    /// is held, as Red/Green paint are (DESIGN 13, rows 69 and 82). The Wizard's Tower hands out a
-    /// random potion each activation, so it waits for Potions.
+    /// Buildings whose only payoff is a mechanic that may still be locked are kept out of the draft
+    /// until it is held, as Red/Green paint are (DESIGN 13, rows 69, 82, 83). Read from each building's
+    /// Activate: the Wizard's Tower only hands out a potion; Arsenal only gains removes; Grove, Kelp
+    /// Field and Lantern only gain rerolls; Wheat Field gains a reroll and a remove, so it waits only
+    /// while both are locked. Buildings that also score, earn gold or activate others are left alone
+    /// (Herb Garden, Sparring Yard, Bank, Shaman).
     ///
     /// The Wizard's Tower overrides CanAddToDraftingPool without calling the base, so the patch targets
     /// each listed building's own override plus the base method (for buildings that do not override).
     /// </summary>
     internal static class BuildingGate
     {
-        static readonly Dictionary<string, string> MechanicForBuilding = new Dictionary<string, string>(StringComparer.Ordinal)
+        /// <summary>Building class → the mechanics its payoff uses; drafted once any one is held.</summary>
+        static readonly Dictionary<string, string[]> MechanicForBuilding = new Dictionary<string, string[]>(StringComparer.Ordinal)
         {
-            { "WizardsTower", "Potions" },
+            { "WizardsTower", new[] { "Potions" } },
+            { "Arsenal", new[] { RerollLock.Removes } },
+            { "Grove", new[] { RerollLock.Rerolls } },
+            { "KelpField", new[] { RerollLock.Rerolls } },
+            { "Lantern", new[] { RerollLock.Rerolls } },
+            { "WheatField", new[] { RerollLock.Rerolls, RerollLock.Removes } },
         };
 
         internal static void Install(Harmony harmony)
@@ -44,9 +53,10 @@ namespace Combolands.Archipelago
             static void Postfix(object __instance, ref bool __result)
             {
                 if (!__result || !ApRuntime.Authoritative || __instance == null) return;
-                string mechanic;
-                if (!MechanicForBuilding.TryGetValue(__instance.GetType().Name, out mechanic)) return;
-                if (!Grants.MechanicGranted(mechanic)) __result = false;
+                string[] mechanics;
+                if (!MechanicForBuilding.TryGetValue(__instance.GetType().Name, out mechanics)) return;
+                foreach (var mechanic in mechanics) if (Grants.MechanicGranted(mechanic)) return;
+                __result = false;
             }
         }
     }
