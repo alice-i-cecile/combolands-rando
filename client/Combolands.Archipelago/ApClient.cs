@@ -177,6 +177,7 @@ namespace Combolands.Archipelago
         readonly string _password;
 
         readonly ConcurrentQueue<string> _outbox = new ConcurrentQueue<string>();
+        readonly ConcurrentQueue<Action<ArchipelagoSession>> _commands = new ConcurrentQueue<Action<ArchipelagoSession>>();
         Thread _worker;
         volatile bool _stopping;
         volatile bool _reportGoal;
@@ -220,6 +221,26 @@ namespace Combolands.Archipelago
         internal void QueueCheck(string locationName)
         {
             if (!string.IsNullOrEmpty(locationName)) _outbox.Enqueue(locationName);
+        }
+
+        /// <summary>
+        /// Ask the server for a hint, exactly as typing <c>!hint item</c> would (DESIGN 13, row 76). The
+        /// server reveals every copy for one cost and re-hints are free.
+        /// </summary>
+        internal void RequestHint(string itemName)
+        {
+            if (string.IsNullOrEmpty(itemName)) return;
+            _commands.Enqueue(session =>
+            {
+                session.Say("!hint " + itemName);
+                Log.Info("hint requested: " + itemName);
+            });
+        }
+
+        /// <summary>Re-mark a hint on one of this slot's own items (row 75). The server enforces ownership.</summary>
+        internal void SetHintStatus(int findingPlayer, long locationId, HintStatus status)
+        {
+            _commands.Enqueue(session => session.Hints.UpdateHintStatus(findingPlayer, locationId, status));
         }
 
         internal void ReportGoal()
@@ -355,6 +376,8 @@ namespace Combolands.Archipelago
                 Log.Warn("could not read the location list for the tracker: " + e.Message);
             }
 
+            TrackHints(session, login.Slot);
+
             var captured = slotData;
             MainThread.Post(() =>
             {
@@ -376,6 +399,9 @@ namespace Combolands.Archipelago
                 {
                     DrainItems(session);
                     FlushOutbox(session);
+                    RunCommands(session);
+                    Hints.Points = session.RoomState.HintPoints;
+                    Hints.Cost = session.RoomState.HintCost;
 
                     if (_reportGoal && !_goalSent)
                     {
@@ -455,6 +481,83 @@ namespace Combolands.Archipelago
             {
                 return null;
             }
+        }
+
+        void RunCommands(ArchipelagoSession session)
+        {
+            Action<ArchipelagoSession> command;
+            while (_commands.TryDequeue(out command))
+            {
+                try
+                {
+                    command(session);
+                }
+                catch (Exception e)
+                {
+                    Log.Warn("Archipelago command failed (" + e.GetType().Name + "): " + e.Message);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Every hint involving this slot, kept current by the server (DESIGN 13, rows 75-76). Names are
+        /// resolved here, on the session thread, where the data package lives; the main thread only
+        /// ever sees finished <see cref="HintView"/>s.
+        /// </summary>
+        void TrackHints(ArchipelagoSession session, int mySlot)
+        {
+            try
+            {
+                session.Hints.TrackHints(hints =>
+                {
+                    var views = new List<HintView>();
+                    if (hints != null)
+                    {
+                        foreach (var hint in hints)
+                        {
+                            try
+                            {
+                                views.Add(new HintView
+                                {
+                                    FindingPlayer = hint.FindingPlayer,
+                                    LocationId = hint.LocationId,
+                                    Finder = PlayerName(session, hint.FindingPlayer),
+                                    Receiver = PlayerName(session, hint.ReceivingPlayer),
+                                    Item = session.Items.GetItemName(hint.ItemId, GameOf(session, hint.ReceivingPlayer)) ?? ("item " + hint.ItemId),
+                                    Location = session.Locations.GetLocationNameFromId(hint.LocationId, GameOf(session, hint.FindingPlayer)) ?? ("location " + hint.LocationId),
+                                    Entrance = hint.Entrance,
+                                    Found = hint.Found,
+                                    Status = hint.Status,
+                                    Progression = (hint.ItemFlags & ItemFlags.Advancement) != 0,
+                                    Mine = hint.ReceivingPlayer == mySlot,
+                                    InMyWorld = hint.FindingPlayer == mySlot,
+                                });
+                            }
+                            catch (Exception e)
+                            {
+                                Log.Once("hint:resolve:" + hint.LocationId, "could not resolve a hint: " + e.Message);
+                            }
+                        }
+                    }
+                    MainThread.Post(() => Hints.Set(views));
+                });
+            }
+            catch (Exception e)
+            {
+                Log.Warn("could not track hints: " + e.Message);
+            }
+        }
+
+        static string GameOf(ArchipelagoSession session, int slot)
+        {
+            var info = session.Players.GetPlayerInfo(slot);
+            return info == null ? null : info.Game;
+        }
+
+        static string PlayerName(ArchipelagoSession session, int slot)
+        {
+            var alias = session.Players.GetPlayerAlias(slot);
+            return string.IsNullOrEmpty(alias) ? "player " + slot : alias;
         }
 
         void FlushOutbox(ArchipelagoSession session)

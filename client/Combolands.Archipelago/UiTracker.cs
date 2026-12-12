@@ -17,7 +17,25 @@ namespace Combolands.Archipelago
             internal string Title;
             internal int Done;
             internal int Total;
-            internal List<string> Lines;
+            internal List<Row> Lines;
+        }
+
+        /// <summary>
+        /// One line of a group. <see cref="Item"/> is the AP item name behind an Items-tab line: its
+        /// hints are listed under it, and <see cref="Missing"/> lines get a Hint button (rows 75-76).
+        /// </summary>
+        struct Row
+        {
+            internal string Text;
+            internal string Item;
+            internal bool Missing;
+
+            internal Row(string text, string item = null, bool missing = false)
+            {
+                Text = text;
+                Item = item;
+                Missing = missing;
+            }
         }
 
         static readonly HashSet<string> Expanded = new HashSet<string>(StringComparer.Ordinal);
@@ -57,7 +75,7 @@ namespace Combolands.Archipelago
             for (var g = 0; g < LocationGroups.Length; g++)
             {
                 var prefix = LocationGroups[g][0];
-                var group = new Group { Title = LocationGroups[g][1], Lines = new List<string>() };
+                var group = new Group { Title = LocationGroups[g][1], Lines = new List<Row>() };
                 for (var i = 0; i < all.Count; i++)
                 {
                     var name = all[i];
@@ -65,12 +83,33 @@ namespace Combolands.Archipelago
 
                     group.Total++;
                     if (ApState.IsDone(name)) group.Done++;
-                    else group.Lines.Add(LocationLabel(name, prefix));
+                    else group.Lines.Add(new Row(LocationLabel(name, prefix) + HintedSuffix(name)));
                 }
                 if (group.Total > 0) groups.Add(group);
             }
 
             DrawGroups(groups, "remaining");
+        }
+
+        /// <summary>"   wanted: Bob's Hookshot" when another player's hint points at this check (row 75).</summary>
+        static string HintedSuffix(string location)
+        {
+            var hint = Hints.AtMyLocation(location);
+            if (hint == null) return "";
+            var whose = hint.Mine ? "your " : hint.Receiver + "'s ";
+            var colour = hint.Status == global::Archipelago.MultiClient.Net.Enums.HintStatus.Priority ? RankUpColor : GoalColor;
+            return "   " + Paint("wanted: " + whose + hint.Item, colour, true);
+        }
+
+        /// <summary>One of our location names in the Checks tab's wording ("Win 3 runs").</summary>
+        internal static string FriendlyLocation(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return name;
+            for (var g = 0; g < LocationGroups.Length; g++)
+            {
+                if (name.StartsWith(LocationGroups[g][0], StringComparison.Ordinal)) return LocationLabel(name, LocationGroups[g][0]);
+            }
+            return name;
         }
 
         static string LocationLabel(string name, string prefix)
@@ -119,6 +158,8 @@ namespace Combolands.Archipelago
                 return;
             }
 
+            GUILayout.Label(HintPointsLine(), _mutedStyle);
+
             var received = new Dictionary<string, int>(StringComparer.Ordinal);
             var list = ApState.Data.Received;
             for (var i = 0; i < list.Count; i++)
@@ -159,7 +200,7 @@ namespace Combolands.Archipelago
             for (var k = 0; k < kinds.Length; k++)
             {
                 var kind = kinds[k];
-                var group = new Group { Title = kind.Title, Lines = new List<string>() };
+                var group = new Group { Title = kind.Title, Lines = new List<Row>() };
 
                 // Guilds: each progressive item's progress and what comes next, then Arcane and Rogues.
                 if (kind.Prefix == "Guild.") AddGuildProgress(ref group, pool, received);
@@ -185,7 +226,8 @@ namespace Combolands.Archipelago
 
                     var label = ItemLabel(name, kind.Prefix);
                     if (total > 1) label += "  " + got + "/" + total;
-                    group.Lines.Add(got >= total ? Paint(label, ItemColor, true) : Paint(label, got > 0 ? Theme.Ink : MutedColor, false));
+                    group.Lines.Add(new Row(got >= total ? Paint(label, ItemColor, true) : Paint(label, got > 0 ? Theme.Ink : MutedColor, false),
+                                            name, got < total));
                 }
                 if (group.Total > 0) groups.Add(group);
             }
@@ -233,7 +275,7 @@ namespace Combolands.Archipelago
                 var line = Paint(guild + "  " + got + "/" + total, got >= total ? ItemColor : (got > 0 || seeded ? Theme.Ink : MutedColor), got > 0 || seeded);
                 if (seeded) line += "   " + Paint("start", GoalColor, true);
                 if (got < total && next < steps.Count) line += "   " + Paint("next: " + Grants.StepLabel(guild, steps[next]), MutedColor, false);
-                group.Lines.Add(line);
+                group.Lines.Add(new Row(line, item, got < total));
             }
         }
 
@@ -244,7 +286,7 @@ namespace Combolands.Archipelago
             {
                 group.Total++;
                 group.Done++;
-                group.Lines.Add(Paint(Spaced(names[i]), ItemColor, true) + "   " + Paint(tag, GoalColor, true));
+                group.Lines.Add(new Row(Paint(Spaced(names[i]), ItemColor, true) + "   " + Paint(tag, GoalColor, true)));
             }
         }
 
@@ -255,7 +297,7 @@ namespace Combolands.Archipelago
             group.Total++;
             if (done) group.Done++;
             var label = councillor + "   " + Paint("earned via the " + guild + " check", done ? GoalColor : MutedColor, done);
-            group.Lines.Add(done ? Paint(councillor, ItemColor, true) + label.Substring(councillor.Length) : Paint(councillor, MutedColor, false) + label.Substring(councillor.Length));
+            group.Lines.Add(new Row(done ? Paint(councillor, ItemColor, true) + label.Substring(councillor.Length) : Paint(councillor, MutedColor, false) + label.Substring(councillor.Length)));
         }
 
         static string ItemLabel(string name, string prefix)
@@ -276,7 +318,10 @@ namespace Combolands.Archipelago
             var height = groups.Count * 21f * Theme.Scale + 4f;
             for (var i = 0; i < groups.Count; i++)
             {
-                if (Expanded.Contains(groups[i].Title)) height += Math.Max(1, groups[i].Lines.Count) * 18f * Theme.Scale;
+                if (!Expanded.Contains(groups[i].Title)) continue;
+                var lines = Math.Max(1, groups[i].Lines.Count);
+                foreach (var row in groups[i].Lines) if (row.Item != null) lines += Hints.ForItem(row.Item).Count;
+                height += lines * 18f * Theme.Scale;
             }
             height = Mathf.Min(height, Screen.height * 0.6f);
             // IMGUI finds a scrollbar's thumb by style name in the active skin, so the flat thumb is
@@ -321,9 +366,49 @@ namespace Combolands.Archipelago
                     GUILayout.Label("      nothing left", _mutedStyle);
                     continue;
                 }
-                for (var j = 0; j < group.Lines.Count; j++) GUILayout.Label("      " + group.Lines[j], _textStyle);
+                for (var j = 0; j < group.Lines.Count; j++) DrawRow(group.Lines[j]);
             }
             GUILayout.EndScrollView();
+        }
+
+        static string _hintConfirm;
+        static float _hintConfirmUntil;
+
+        /// <summary>A line, its Hint button if the item is still missing, and every hint held for it.</summary>
+        static void DrawRow(Row row)
+        {
+            if (row.Item == null || !row.Missing || Plugin.Client == null || !ApRuntime.Connected)
+            {
+                GUILayout.Label("      " + row.Text, _textStyle);
+            }
+            else
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label("      " + row.Text, _textStyle, GUILayout.ExpandWidth(true));
+                var confirming = _hintConfirm == row.Item && Time.unscaledTime < _hintConfirmUntil;
+                if (GameButton(confirming ? "sure?" : "hint", confirming, GUILayout.Width(58f * Theme.Scale)))
+                {
+                    if (confirming)
+                    {
+                        Plugin.Client.RequestHint(row.Item);
+                        Notice("Asked for a hint: " + row.Item, ItemColor);
+                        _hintConfirm = null;
+                    }
+                    else
+                    {
+                        // Two clicks: hint points are scarce (about one per 13 checks by default).
+                        _hintConfirm = row.Item;
+                        _hintConfirmUntil = Time.unscaledTime + 4f;
+                    }
+                }
+                GUILayout.EndHorizontal();
+            }
+
+            if (row.Item == null) return;
+            foreach (var hint in Hints.ForItem(row.Item))
+            {
+                GUILayout.Label("          > " + Hints.Where(hint), _mutedStyle);
+            }
         }
 
         /// <summary>"SmallTown" -> "Small Town", "EarnPointsOfCategory" -> "Earn Points Of Category".</summary>

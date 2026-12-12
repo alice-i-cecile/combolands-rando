@@ -197,7 +197,7 @@ namespace Combolands.Archipelago
                     if (!Grants.AnyShopCardMechanic())
                     {
                         shownIndividuals = 0;
-                        Ui.Toast("Nothing to sell yet: find Blueprints, Heirlooms, Supplies, Potions or the Council", Theme.InkMuted);
+                        Ui.Notice("Nothing to sell yet: find Blueprints, Heirlooms, Supplies, Potions or the Council", Theme.InkMuted);
                     }
                     var shownPacks = Math.Max(0, packs - (ShopSlotItemsPerKind - Math.Min(Grants.ShopPackSlots, ShopSlotItemsPerKind)));
                     if (!AnyShopPackAvailable()) shownPacks = 0;

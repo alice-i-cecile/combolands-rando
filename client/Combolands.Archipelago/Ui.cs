@@ -58,7 +58,7 @@ namespace Combolands.Archipelago
         const int ShopOfferWindowId = 0x0C0B;
         static bool _collapsed;
         static int _tab;
-        static readonly string[] Tabs = { "Summary", "Checks", "Items", "Bank" };
+        static readonly string[] Tabs = { "Summary", "Checks", "Items", "Bank", "Hints" };
         static GUIStyle _groupStyle;
         static GUIStyle _smallButtonStyle;
         static GUIStyle _buttonTextStyle;
@@ -102,6 +102,17 @@ namespace Combolands.Archipelago
         /// <summary>Announce an item. Every received item must go through here (DESIGN 16.2).</summary>
         internal static void Toast(string text, Color color)
         {
+            Toast(text, color, true);
+        }
+
+        /// <summary>A toast that is not an item, so it stays out of the Recent items list.</summary>
+        internal static void Notice(string text, Color color)
+        {
+            Toast(text, color, false);
+        }
+
+        static void Toast(string text, Color color, bool recordAsItem)
+        {
             if (string.IsNullOrEmpty(text)) return;
 
             try
@@ -109,6 +120,7 @@ namespace Combolands.Archipelago
                 Toasts.Add(new ToastEntry { Text = text, Expires = Time.unscaledTime + ToastSeconds, Color = color });
                 while (Toasts.Count > MaxToasts) Toasts.RemoveAt(0);
 
+                if (!recordAsItem) return;
                 RecentItems.Insert(0, text);
                 while (RecentItems.Count > MaxRecent) RecentItems.RemoveAt(RecentItems.Count - 1);
             }
@@ -471,6 +483,9 @@ namespace Combolands.Archipelago
                     break;
                 case 3:
                     DrawBankTab();
+                    break;
+                case 4:
+                    DrawHintsTab();
                     break;
                 default:
                     DrawSummaryTab();
