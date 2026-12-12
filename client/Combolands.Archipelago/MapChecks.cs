@@ -20,6 +20,12 @@ namespace Combolands.Archipelago
     {
         static readonly int[] BuildingThresholds = { 10, 25, 50, 75, 100 };
         static readonly int[] ActivationThresholds = { 10, 25, 50, 100, 250, 500 };
+        static readonly string[] MultiplierThresholds = { "1.5", "2", "5", "10", "25", "100" };
+
+        const string Enchant10Location = "Challenge.Enchant10";
+        const string NegativeLocation = "Challenge.Negative10000";
+        const float EnchantTarget = 10f;
+        const long NegativeTarget = -10000;
 
         const string FillLocation = "Buildings.Fill";
         const string BanAllLocation = "Challenge.BanAll";
@@ -34,6 +40,9 @@ namespace Combolands.Archipelago
 
         static int _peakBuildings;
         static int _peakActivations;
+        static float _peakMultiplier;
+        static float _peakEnchant;
+        static long _lowestScore;
         static readonly HashSet<string> GuildsBuilt = new HashSet<string>(StringComparer.Ordinal);
         static readonly Dictionary<string, string> CategoryOfTag = new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -43,6 +52,7 @@ namespace Combolands.Archipelago
             GameApi.PatchGroup(harmony, typeof(Patch_TriggersCompleted), "end of turn -> buildings-on-map checks");
             GameApi.PatchGroup(harmony, typeof(Patch_Built), "building built -> nine-guilds challenge");
             GameApi.PatchGroup(harmony, typeof(Patch_DismissTag), "ban -> ban-the-whole-pool challenge");
+            GameApi.PatchGroup(harmony, typeof(Patch_ChangeEnchantment), "enchantment -> x10 enchantment challenge");
         }
 
         /// <summary>Run start: report the last run's peaks (for retuning row 94), then reset.</summary>
@@ -51,10 +61,14 @@ namespace Combolands.Archipelago
             if (_peakBuildings > 0 || _peakActivations > 0)
             {
                 Log.Info("last run's peaks: " + _peakBuildings + " buildings on the map, " + _peakActivations +
-                         " activations in one turn.");
+                         " activations in one turn, x" + _peakMultiplier.ToString("0.##") + " building multiplier, x" +
+                         (_peakEnchant + 1f).ToString("0.##") + " enchantment, lowest score " + _lowestScore + ".");
             }
             _peakBuildings = 0;
             _peakActivations = 0;
+            _peakMultiplier = 0f;
+            _peakEnchant = 0f;
+            _lowestScore = 0;
             GuildsBuilt.Clear();
         }
 
@@ -77,6 +91,7 @@ namespace Combolands.Archipelago
             if (grid == null) return;
 
             var buildings = 0;
+            var topMultiplier = 0f;
             var full = true;
             var anyTile = false;
             foreach (var tile in grid)
@@ -92,6 +107,8 @@ namespace Combolands.Archipelago
                 var tag = GameApi.Member(building, Symbols.Tag);
                 if (!IsCityBuilding(tag)) continue;
                 buildings++;
+                var multiplier = GameApi.Member(building, Symbols.Multiplier);
+                if (multiplier is float && (float)multiplier > topMultiplier) topMultiplier = (float)multiplier;
             }
             if (!anyTile) return;
 
@@ -102,6 +119,39 @@ namespace Combolands.Archipelago
                 if (buildings >= BuildingThresholds[i]) Hooks.Emit("Buildings." + BuildingThresholds[i]);
             }
             if (full) Hooks.Emit(FillLocation);
+
+            if (topMultiplier > _peakMultiplier) _peakMultiplier = topMultiplier;
+            for (var i = 0; i < MultiplierThresholds.Length; i++)
+            {
+                var needed = float.Parse(MultiplierThresholds[i], System.Globalization.CultureInfo.InvariantCulture);
+                // A hair of tolerance: 1.5 built from tenths can land on 1.4999999.
+                if (topMultiplier >= needed - 0.001f) Hooks.Emit("Multiplier." + MultiplierThresholds[i]);
+            }
+
+            long score;
+            if (TryLong(GameApi.Member(GameApi.FindSingleton(Symbols.ScoreController), Symbols.Score), out score))
+            {
+                if (score < _lowestScore) _lowestScore = score;
+                if (score <= NegativeTarget) Hooks.Emit(NegativeLocation);
+            }
+        }
+
+        static bool TryLong(object value, out long result)
+        {
+            result = 0;
+            if (value == null) return false;
+            try { result = Convert.ToInt64(value); return true; }
+            catch (Exception) { return false; }
+        }
+
+        /// <summary>The score panel shows Enchantment as x(1 + Enchant); it decays each turn, so check every change.</summary>
+        static void OnEnchantment(object scorer)
+        {
+            var value = GameApi.Member(scorer, Symbols.Enchant);
+            if (!(value is float)) return;
+            var enchant = (float)value;
+            if (enchant > _peakEnchant) _peakEnchant = enchant;
+            if (enchant + 1f >= EnchantTarget - 0.001f) Hooks.Emit(Enchant10Location);
         }
 
         /// <summary>
@@ -246,6 +296,22 @@ namespace Combolands.Archipelago
                 {
                     Log.Once("guilds:hook", "nine-guilds hook failed: " + e.Message);
                 }
+            }
+        }
+
+        [HarmonyPatch]
+        static class Patch_ChangeEnchantment
+        {
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                return GameApi.Require(Symbols.ScoreController, Symbols.ChangeEnchantment);
+            }
+
+            [HarmonyPostfix]
+            static void Postfix(object __instance)
+            {
+                try { OnEnchantment(__instance); }
+                catch (Exception e) { Log.Once("enchant:hook", "enchantment hook failed: " + e.Message); }
             }
         }
 

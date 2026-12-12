@@ -180,7 +180,16 @@ ACTIVATION_THRESHOLDS: tuple[int, ...] = (10, 25, 50, 100, 250, 500)
 ACTIVATION_LOCATIONS: tuple[str, ...] = tuple(f"Activations.{count}" for count in ACTIVATION_THRESHOLDS)
 """Building activations in one turn: a placement and its whole trigger chain (row 94)."""
 
-HARD_EXCLUDED_LOCATIONS: tuple[str, ...] = CHALLENGE_LOCATIONS + (
+MULTIPLIER_THRESHOLDS: tuple[str, ...] = ("1.5", "2", "5", "10", "25", "100")
+MULTIPLIER_LOCATIONS: tuple[str, ...] = tuple(f"Multiplier.{value}" for value in MULTIPLIER_THRESHOLDS)
+"""The highest building multiplier on the map reaches this (row 95)."""
+
+LATER_CHALLENGE_LOCATIONS: tuple[str, ...] = ("Challenge.Enchant10", "Challenge.Negative10000")
+"""Reach x10 Enchantment; end a turn at -10,000 points or lower (row 95). Appended after row 94's."""
+
+HARD_EXCLUDED_LOCATIONS: tuple[str, ...] = CHALLENGE_LOCATIONS + LATER_CHALLENGE_LOCATIONS + (
+    "Multiplier.25",
+    "Multiplier.100",
     "Buildings.100",
     "Buildings.Fill",
     "Activations.250",
@@ -263,6 +272,8 @@ _REGISTRY_ORDER: tuple[str, ...] = (
     + CHALLENGE_LOCATIONS
     + BUILDING_LOCATIONS
     + ACTIVATION_LOCATIONS
+    + MULTIPLIER_LOCATIONS
+    + LATER_CHALLENGE_LOCATIONS
 )
 """Every location ever registered, in id order.  Append-only: location ids are positional."""
 
@@ -469,6 +480,13 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
     # Map and combo rungs (row 94): reachable from the start; the top two are filler-only.
     for location in BUILDING_LOCATIONS + ACTIVATION_LOCATIONS:
         rules[location] = RuleSpec(RULE_ALWAYS)
+
+    # Row 95: multipliers are flexible to raise, so every rung is open from the start (the top two are
+    # filler-only); Enchantment is Arcane's, so x10 needs the Wizard route; -10,000 needs nothing.
+    for location in MULTIPLIER_LOCATIONS:
+        rules[location] = RuleSpec(RULE_ALWAYS)
+    rules["Challenge.Enchant10"] = earned["Wizard"]
+    rules["Challenge.Negative10000"] = RuleSpec(RULE_ALWAYS)
     return rules
 
 
@@ -829,11 +847,18 @@ def display_location(name: str) -> str:
     if kind == "Reward":
         return "Council Reward " + str(int(rest.split(".")[-1]))
     if kind == "Challenge":
-        return "Ban Every Building in Your Pool" if rest == "BanAll" else "Build from All Nine Guilds in One Run"
+        return {
+            "BanAll": "Ban Every Building in Your Pool",
+            "NineGuilds": "Build from All Nine Guilds in One Run",
+            "Enchant10": "Reach x10 Enchantment",
+            "Negative10000": "End a Turn at -10000 Points",
+        }[rest]
     if kind == "Buildings":
         return "Fill the Map" if rest == "Fill" else f"Have {rest} Buildings at Once"
     if kind == "Activations":
         return f"{rest} Activations in One Turn"
+    if kind == "Multiplier":
+        return f"A Building at x{rest} Multiplier"
     return name
 
 

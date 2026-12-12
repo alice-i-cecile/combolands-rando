@@ -252,6 +252,10 @@ namespace Combolands.Archipelago
         internal const string QuestRewardPrepend = "QuestRewardIfSuccessfulPrepend";      // StringLookup, LocalizedString
         internal const string GetText = "GetText";                                        // LocalizedString ()
         internal const string CouncilQuestRewardType = "CouncilQuestRewardType";          // Quests enum
+        internal const string Multiplier = "Multiplier";                                  // GamePiece, float
+        internal const string Enchant = "Enchant";                                        // ScoreController, float (shown as x(1 + Enchant))
+        internal const string Score = "Score";                                            // ScoreController, long: this milestone's score
+        internal const string ChangeEnchantment = "ChangeEnchantment";                    // ScoreController (float)
         internal const string ChangeMoney = "ChangeMoney";                                // ScoreController
         internal const string CitySize = "CitySize";                                     // Milestone
         internal const string CurrentlySelectedRank = "_currentlySelectedRank";          // StartingSelectionPanel

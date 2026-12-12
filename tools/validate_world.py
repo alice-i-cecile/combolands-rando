@@ -42,9 +42,10 @@ EXPECTED_LOCATION_COUNTS = {
     "Hold": 9,
     "Score": 5,
     "Reward": 20,
-    "Challenge": 2,
+    "Challenge": 4,
     "Buildings": 6,
     "Activations": 6,
+    "Multiplier": 6,
 }
 TOTAL_LOCATIONS = sum(EXPECTED_LOCATION_COUNTS.values())
 TOTAL_ITEMS = TOTAL_LOCATIONS  # exactly one item per location
@@ -104,6 +105,7 @@ def check_locations(data: ModuleType) -> str:
         "Challenge": "Challenge.",
         "Buildings": "Buildings.",
         "Activations": "Activations.",
+        "Multiplier": "Multiplier.",
     }
     for group, prefix in prefixes.items():
         found = sum(name.startswith(prefix) for name in locations)

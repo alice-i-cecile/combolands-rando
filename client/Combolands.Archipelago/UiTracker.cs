@@ -100,6 +100,7 @@ namespace Combolands.Archipelago
             new[] { "Reward.", "Council rewards" },
             new[] { "Buildings.", "Buildings on the map" },
             new[] { "Activations.", "Activations in one turn" },
+            new[] { "Multiplier.", "Building multiplier" },
             new[] { "Challenge.", "Challenges" },
             new[] { "Cache.", "Shop caches" },
         };
@@ -182,7 +183,16 @@ namespace Combolands.Archipelago
                 case "Reward.": return "Council reward " + rest.Substring(rest.LastIndexOf('.') + 1).TrimStart('0');
                 case "Buildings.": return rest == "Fill" ? "Fill the map (every buildable tile)" : "Have " + rest + " buildings at once";
                 case "Activations.": return rest + " activations in one turn";
-                case "Challenge.": return rest == "BanAll" ? "Ban every building in your pool" : "Build from all nine guilds in one run";
+                case "Multiplier.": return "A building at x" + rest + " multiplier";
+                case "Challenge.":
+                    switch (rest)
+                    {
+                        case "BanAll": return "Ban every building in your pool";
+                        case "NineGuilds": return "Build from all nine guilds in one run";
+                        case "Enchant10": return "Reach x10 Enchantment";
+                        case "Negative10000": return "End a turn at -10,000 points or lower";
+                        default: return Spaced(rest);
+                    }
                 case "Unlock.": return rest == "Arcane" ? "Summon the Arcane (first Wizard vote)" : "Summon the Rogues (first Spymaster vote)";
                 case "Quest.": return Spaced(rest);
                 case "Milestone.": return "Finish " + Spaced(rest);
