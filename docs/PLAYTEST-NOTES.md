@@ -27,6 +27,10 @@ Connected first try.
   `UnlockScreenController` toggles its rows only once, in `Start`, and `Show` never redoes it for
   major guilds. **Fixed** (pending install): a postfix on `Show` re-toggles every row from AP.
 
+- **Seed abandoned: hard-locked** with no way to score in many factions, on the pre-row-81 build
+  (the opener bug above). Row 81's build was installed just after; its first run logged a vanilla
+  Starter heading every guild's starting set. Next seed starts on that build.
+
 ## Status after the same evening's fixes
 
 Every note below was triaged with Alice and decided in `DESIGN.md` §13, rows 66–79:
