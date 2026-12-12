@@ -98,6 +98,8 @@ namespace Combolands.Archipelago
                 QuestGate.Install(_harmony);
                 CouncilGifts.Install(_harmony);
                 DraftRoles.Install(_harmony);
+                GuildLevels.Install(_harmony);
+                EndScreen.Install(_harmony);
                 ExtraChecks.Install(_harmony);
                 PaintGate.Install(_harmony);
 
@@ -282,6 +284,7 @@ namespace Combolands.Archipelago
                 GameApi.RefreshDraftPool();
 
                 Hooks.ReconcileWinMilestones();
+                GuildLevels.SyncAll();
 
                 // Re-send everything already recorded: the server de-duplicates, so this is both the
                 // "unacknowledged tail" retry and a cheap reconciliation (DESIGN 16.3).
@@ -329,6 +332,7 @@ namespace Combolands.Archipelago
 
                 Slots.OnSlotItem(item);
                 RerollLock.OnItem(item);
+                GuildLevels.SyncAll();
             }
             catch (Exception e)
             {

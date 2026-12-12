@@ -974,6 +974,41 @@ namespace Combolands.Archipelago
             return !_claimedHeirlooms.Contains(tagId) && vanilla;
         }
 
+        /// <summary>
+        /// "next: tier 2" / "next: heirlooms 1" for a guild's next unfound step, short enough for the end
+        /// screens, or null when every step this seed ships has been found (or the guild has no steps).
+        /// </summary>
+        internal static string NextStepText(string guild)
+        {
+            var pool = ApState.Data.ItemPool;
+            var item = ProgressivePrefix + guild;
+            int total;
+            if (pool == null || !pool.TryGetValue(item, out total)) return null;
+            var got = 0;
+            var received = ApState.Data.Received;
+            for (var i = 0; i < received.Count; i++) if (received[i] == item) got++;
+            if (got >= total) return null;
+            var steps = StepsFor(guild);
+            var next = StartingSteps(guild) + got;
+            if (next >= steps.Count) return null;
+            // Compact: the end screens give this one short line (a long label wrapped over the level).
+            var step = steps[next];
+            if (step.Length > 1 && step[0] == 'T') return "next: tier " + step.Substring(1);
+            if (step.Length > 1 && step[0] == 'H') return "next: heirlooms " + step.Substring(1);
+            return "next: " + StepLabel(guild, step);
+        }
+
+        /// <summary>The highest building tier (0-4) held for a guild, from its expanded steps.</summary>
+        internal static int HighestBuildingTier(string guild)
+        {
+            ResolveTags();
+            for (var tier = 4; tier >= 1; tier--)
+            {
+                if (_tierItems.Contains(BuildingsPrefix + guild + ".T" + tier)) return tier;
+            }
+            return 0;
+        }
+
         internal static bool GuildGranted(string guild)
         {
             if (string.IsNullOrEmpty(guild)) return false;

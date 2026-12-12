@@ -20,6 +20,23 @@ namespace Combolands.Archipelago
     {
         // ---- types (namespace in comment is documentation; resolution matches Type.Name) ----
         internal const string UnlockStateController = "UnlockStateController"; // Progression
+        internal const string GetUnlockStateForGuild = "GetUnlockStateForGuild";          // UnlockStateController (GamePieceCategory)
+        internal const string CurrentLevel = "CurrentLevel";                              // UnlockState.GuildUnlockState field, int
+        internal const string GuildStateIsUnlocked = "IsUnlocked";                        // UnlockState.GuildUnlockState field, bool
+        internal const string UnlockScreenGuild = "UnlockScreenGuild";                    // UI.EndingScreens
+        internal const string VictoryScreenGuildProgress = "VictoryScreenGuildProgress";  // UI.EndingScreens
+        internal const string VictoryProgressInit = "Init";                               // VictoryScreenGuildProgress (GamePieceCategory)
+        internal const string VictoryProgressAddXp = "AddXP";                             // VictoryScreenGuildProgress, IEnumerator
+        internal const string VictoryGuildField = "_guild";                               // VictoryScreenGuildProgress field
+        internal const string ScreenGuild = "Guild";                                      // UnlockScreenGuild field, GamePieceCategory
+        internal const string ScreenGuildName = "_guildName";                             // UnlockScreenGuild field, TextMeshProUGUI
+        internal const string ScreenGuildProgress = "_guildProgress";                     // UnlockScreenGuild field, TextMeshProUGUI (XP text)
+        internal const string ScreenProgressSlider = "_progressSlider";                   // UnlockScreenGuild field, Slider (XP)
+        internal const string ScreenUnlockCondition = "_unlockConditionText";             // UnlockScreenGuild field, TextMeshProUGUI
+        internal const string ScreenUnlockSlider = "_unlockProgressSlider";               // UnlockScreenGuild field, Slider
+        internal const string ToggleState = "ToggleState";                                // UnlockScreenGuild (int): 0 unlocked, 1 locked
+        internal const string Initialize = "Initialize";                                  // UnlockScreenGuild (GuildUnlockConfig, GuildUnlockState)
+        internal const string UpdateLevelAndXp = "UpdateLevelAndXp";                      // UnlockScreenGuild (GuildUnlockState, UnlockedThisRun)
         internal const string VictoriesState = "VictoriesState";               // Progression
         internal const string UnlockState = "UnlockState";                     // Progression
         internal const string GamePieceCategory = "GamePieceCategory";         // Entities
@@ -196,7 +213,7 @@ namespace Combolands.Archipelago
         internal const string PlaySound = "PlaySound";                                    // AudioController (EffectSoundBank)
         internal const string LockedGainSound = "StatDown";                               // AudioController property, EffectSoundBank
         internal const string CategoryBanner = "CategoryBanner";                          // UI.StartingSelectScreen
-        internal const string SetUpUnlocksSlider = "SetUpUnlocksSlider";                  // CategoryBanner (float, int)
+        internal const string SetUpUnlocksSlider = "SetUpUnlocksSlider";                  // CategoryBanner (float, int); UnlockScreenGuild (float, int, bool)
         internal const string IsShown = "IsShown";                                        // UI.Shop.ShopExterior
         internal const string Money = "Money";                                            // ScoreController
         internal const string ChangeMoney = "ChangeMoney";                                // ScoreController
