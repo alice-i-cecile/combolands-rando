@@ -108,17 +108,17 @@ namespace Combolands.Archipelago
             if (string.IsNullOrEmpty(name)) return name;
             for (var g = 0; g < LocationGroups.Length; g++)
             {
-                if (name.StartsWith(LocationGroups[g][0], StringComparison.Ordinal)) return LocationLabel(name, LocationGroups[g][0]);
+                if (name.StartsWith(LocationGroups[g][0], StringComparison.Ordinal)) return LocationLabel(name, LocationGroups[g][0], false);
             }
             return name;
         }
 
-        static string LocationLabel(string name, string prefix)
+        static string LocationLabel(string name, string prefix, bool tags = true)
         {
             var rest = name.Substring(prefix.Length);
             switch (prefix)
             {
-                case "Pair.": return rest.Replace(".", " + ") + (IsRequiredPair(name) ? "   " + Paint("goal", GoalColor, true) : "");
+                case "Pair.": return rest.Replace(".", " + ") + (tags && IsRequiredPair(name) ? "   " + Paint("goal", GoalColor, true) : "");
                 case "Rank.": return "Win at rank " + rest + " or higher";
                 case "Wins.": return "Win " + rest + (rest == "1" ? " run" : " runs");
                 case "Endless.": return rest == "1" ? "Finish Metropolis (1 Endless stage)" : "Finish " + rest + " Endless stages";
@@ -387,7 +387,7 @@ namespace Combolands.Archipelago
                 GUILayout.BeginHorizontal();
                 GUILayout.Label("      " + row.Text, _textStyle, GUILayout.ExpandWidth(true));
                 var confirming = _hintConfirm == row.Item && Time.unscaledTime < _hintConfirmUntil;
-                if (GameButton(confirming ? "sure?" : "hint", confirming, GUILayout.Width(58f * Theme.Scale)))
+                if (GameButton(confirming ? "sure?" : "hint", confirming, GUILayout.Width(58f * Theme.Scale), GUILayout.Height(LineHeight())))
                 {
                     if (confirming)
                     {

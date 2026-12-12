@@ -97,7 +97,7 @@ namespace Combolands.Archipelago
             GUILayout.BeginHorizontal();
             GUILayout.Label("      " + StatusTag(hint.Status) + Paint(hint.Item, ItemColor, true), _textStyle, GUILayout.ExpandWidth(true));
             if (Plugin.Client != null && ApRuntime.Connected &&
-                GameButton(Hints.StatusLabel(hint.Status), false, GUILayout.Width(100f * Theme.Scale)))
+                GameButton(Hints.StatusLabel(hint.Status), false, GUILayout.Width(100f * Theme.Scale), GUILayout.Height(LineHeight())))
             {
                 var next = StatusCycle[0];
                 for (var i = 0; i < StatusCycle.Length; i++)
@@ -108,6 +108,12 @@ namespace Combolands.Archipelago
             }
             GUILayout.EndHorizontal();
             GUILayout.Label("            " + Hints.Where(hint), _mutedStyle);
+        }
+
+        /// <summary>One text line, so an inline button does not push the next line down.</summary>
+        static float LineHeight()
+        {
+            return Mathf.Max(24f, _textStyle.CalcHeight(new GUIContent("Ag"), 100f) + 4f);
         }
 
         static string StatusTag(HintStatus status)
