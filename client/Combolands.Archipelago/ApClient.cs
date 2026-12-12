@@ -257,6 +257,7 @@ namespace Combolands.Archipelago
                         var reason = failure != null && failure.Errors != null && failure.Errors.Length > 0
                             ? string.Join("; ", failure.Errors)
                             : "login refused";
+                        ApRuntime.LastError = reason;
                         ApRuntime.Status = "not connected: " + reason;
                         Log.Warn("Archipelago login failed: " + reason);
                     }
@@ -264,6 +265,7 @@ namespace Combolands.Archipelago
                     {
                         loggedIn = true;
                         attempt = 0;
+                        ApRuntime.LastError = null;
                         OnLoggedIn(session, success);
                         Serve(session);
                     }
@@ -293,7 +295,11 @@ namespace Combolands.Archipelago
 
                 attempt = Math.Min(attempt + 1, 6);
                 var delay = BackoffSeconds(attempt);
-                ApRuntime.Status = "reconnecting in " + delay + "s";
+                // archipelago.gg rooms sleep when idle and the first login often times out while one
+                // wakes (row 74); say so, and keep the reason on a second line (Ui).
+                var waking = ApRuntime.LastError != null &&
+                             ApRuntime.LastError.IndexOf("timed out", StringComparison.OrdinalIgnoreCase) >= 0;
+                ApRuntime.Status = (waking ? "room may be waking up; retrying in " : "reconnecting in ") + delay + "s";
                 Sleep(delay * 1000);
             }
         }

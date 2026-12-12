@@ -441,7 +441,14 @@ namespace Combolands.Archipelago
                 return;
             }
 
-            if (!ApRuntime.Connected) GUILayout.Label(ApRuntime.Status, _mutedStyle);
+            if (!ApRuntime.Connected)
+            {
+                GUILayout.Label(ApRuntime.Status, _textStyle);
+                if (!string.IsNullOrEmpty(ApRuntime.LastError) && ApRuntime.Status.IndexOf(ApRuntime.LastError, StringComparison.Ordinal) < 0)
+                {
+                    GUILayout.Label("last error: " + ApRuntime.LastError, _mutedStyle);
+                }
+            }
 
             var banked = Filler.TotalBanked;
             Tabs[3] = banked > 0 ? "Bank (" + banked + ")" : "Bank";
