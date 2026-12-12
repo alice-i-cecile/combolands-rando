@@ -29,13 +29,51 @@ namespace Combolands.Archipelago
             internal string Text;
             internal string Item;
             internal bool Missing;
+            /// <summary>Plain text to sort by (the label without colour tags); null keeps the given order.</summary>
+            internal string Key;
 
-            internal Row(string text, string item = null, bool missing = false)
+            internal Row(string text, string item = null, bool missing = false, string key = null)
             {
                 Text = text;
                 Item = item;
                 Missing = missing;
+                Key = key;
             }
+        }
+
+        // Groups whose locations arrive in an arbitrary order; the rest (milestones by city size, win
+        // counts, ranks, depths, amounts) already come in a meaningful order from the world.
+        static readonly string[] AlphabeticalLocationGroups = { "Quest.", "Faction.", "Council." };
+
+        /// <summary>Sort rows [start, end) by Key, comparing digit runs as numbers ("2" before "10").</summary>
+        static void SortRows(List<Row> rows, int start)
+        {
+            if (rows.Count - start < 2) return;
+            var tail = rows.GetRange(start, rows.Count - start);
+            tail.Sort((a, b) => NaturalCompare(a.Key ?? "", b.Key ?? ""));
+            rows.RemoveRange(start, rows.Count - start);
+            rows.AddRange(tail);
+        }
+
+        static int NaturalCompare(string a, string b)
+        {
+            int i = 0, j = 0;
+            while (i < a.Length && j < b.Length)
+            {
+                if (char.IsDigit(a[i]) && char.IsDigit(b[j]))
+                {
+                    var si = i; while (i < a.Length && char.IsDigit(a[i])) i++;
+                    var sj = j; while (j < b.Length && char.IsDigit(b[j])) j++;
+                    var na = long.Parse(a.Substring(si, i - si));
+                    var nb = long.Parse(b.Substring(sj, j - sj));
+                    if (na != nb) return na.CompareTo(nb);
+                    continue;
+                }
+                var c = char.ToLowerInvariant(a[i]).CompareTo(char.ToLowerInvariant(b[j]));
+                if (c != 0) return c;
+                i++; j++;
+            }
+            return (a.Length - i).CompareTo(b.Length - j);
         }
 
         static readonly HashSet<string> Expanded = new HashSet<string>(StringComparer.Ordinal);
@@ -84,8 +122,10 @@ namespace Combolands.Archipelago
                     group.Total++;
                     if (ApState.IsDone(name)) group.Done++;
                     else group.Lines.Add(new Row(LocationLabel(name, prefix) + HintedSuffix(name) +
-                                                 (Hints.HoldsProgression(name) ? "   " + Paint("important", ItemColor, true) : "")));
+                                                 (Hints.HoldsProgression(name) ? "   " + Paint("important", ItemColor, true) : ""),
+                                                 key: LocationLabel(name, prefix, false)));
                 }
+                if (Array.IndexOf(AlphabeticalLocationGroups, prefix) >= 0) SortRows(group.Lines, 0);
                 if (group.Total > 0) groups.Add(group);
             }
 
@@ -220,6 +260,9 @@ namespace Combolands.Archipelago
                     AddEarned(ref group, "Spymaster", "Unlock.Rogues", "Rogues");
                 }
 
+                // Fixed lines above (guild progress, starting and earned councillors) stay first; the
+                // rest sort by the label shown, not the internal item name.
+                var sortFrom = group.Lines.Count;
                 for (var i = 0; i < names.Count; i++)
                 {
                     var name = names[i];
@@ -250,8 +293,10 @@ namespace Combolands.Archipelago
                     if (total > 1) label += "  " + got + "/" + total;
                     var text = got >= total ? Paint(label, ItemColor, true) : Paint(label, got > 0 ? Theme.Ink : MutedColor, false);
                     // A hint reveals every copy, so hints and the button live on the unlock's line only.
-                    group.Lines.Add(asGift ? new Row(text) : new Row(text, name, got < total));
+                    var key = asGift ? Filler.Title(name) : ItemLabel(name, kind.Prefix);
+                    group.Lines.Add(asGift ? new Row(text, key: key) : new Row(text, name, got < total, key));
                 }
+                SortRows(group.Lines, sortFrom);
                 if (group.Total > 0) groups.Add(group);
             }
 
