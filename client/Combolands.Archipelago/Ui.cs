@@ -259,8 +259,11 @@ namespace Combolands.Archipelago
                 state.textColor = Color.clear;
             }
 
-            _buttonTextStyle = new GUIStyle(_smallButtonStyle);
-            _buttonTextStyle.normal.background = null;
+            // A plain label style for button text: copying the button style also copied its hover and
+            // active states (background drawn over the face, text cleared), so a hovered tab lost its label.
+            _buttonTextStyle = new GUIStyle(GUI.skin.label);
+            _buttonTextStyle.alignment = TextAnchor.MiddleCenter;
+            _buttonTextStyle.padding = _smallButtonStyle.padding;
             _buttonTextStyle.normal.textColor = Color.white;
 
             _scrollbarStyle = new GUIStyle(GUI.skin.verticalScrollbar);

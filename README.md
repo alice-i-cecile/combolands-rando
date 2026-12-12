@@ -46,6 +46,8 @@ What has actually been checked, and what has not:
 | Client: shop populates under AP gating | ✅ live, after the shop-card floor fix |
 | Client: per-slot fresh profile, real save untouched | ✅ live; `Unlocks.save` hash unchanged |
 | Gold Purse payout, `Gold.Hold.30`, one starting heirloom and consumable slot | ✅ live, 2026-12-11 |
+| The bank: gifts banked on arrival, claimed in a run (gold, rerolls, potion, vote, extra week) | ✅ live, 2026-12-11 |
+| Runs start with 1 rewind; unlocks from progressive bundles apply at once | ✅ live, 2026-12-11 |
 | Reroll lock: a dropped gain shows its marker and plays its sound | ✅ live, 2026-12-11 |
 | Shop sized from shop-slot items (1 card + 0 packs at the start) | ✅ live, 2026-12-11 |
 | Other locks (removes/refresh/paint/packs/slots), new checks (Endless, Temple, collections, stockpiles, Arcane/Rogues, councillor tiers), progressive guilds | ⚠️ built and generating; **not yet seen in game** |

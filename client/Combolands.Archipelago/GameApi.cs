@@ -160,6 +160,8 @@ namespace Combolands.Archipelago
         internal const string InteractionController = "InteractionController";            // Interaction
         internal const string CurrentInteractionState = "CurrentInteractionState";        // InteractionController
         internal const string SelectingBuilding = "SelectingBuilding";                    // the idle "pick a building" state
+        internal const string ScorePanel = "ScorePanel";                                  // UI
+        internal const string UpdateGoalText = "UpdateGoalText";                          // ScorePanel (bool useTypewriter)
         internal const string AddExtraWeek = "AddExtraWeek";                              // GameController
         internal const string AddConsumable = "AddConsumable";                            // ConsumablesPanel (GameTag, int)
         internal const string GetSpellSingle = "GetSpellSingle";                          // ConsumablesPool (GameTag[])

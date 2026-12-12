@@ -78,7 +78,7 @@ namespace Combolands.Archipelago
             {
                 return (mechanic == "Dismisses" ? "Bans" : mechanic == "BuildingSupplies" ? "Building Supplies" : mechanic) + " unlocked";
             }
-            return Title(item) + " banked (" + Effect(item) + "): claim it in the Bank tab";
+            return Title(item) + " banked (" + Effect(item) + ")";
         }
 
         internal static IList<string> AllKinds
@@ -196,7 +196,11 @@ namespace Combolands.Archipelago
                 case "Progressive Potions": return GiveConsumable(Symbols.GetSpellSingle);
                 case "Progressive Supplies": return GiveConsumable(Symbols.GetBuildingSupplySingle);
                 case CouncilFavour: return GiveVote();
-                case ExtraWeek: return GameApi.InvokeByName(GameApi.FindSingleton(Symbols.GameController), Symbols.AddExtraWeek);
+                case ExtraWeek:
+                    if (!GameApi.InvokeByName(GameApi.FindSingleton(Symbols.GameController), Symbols.AddExtraWeek)) return false;
+                    // Refresh "N weeks remaining", as the game does after a rewind.
+                    GameApi.InvokeByName(GameApi.FindSingleton(Symbols.ScorePanel), Symbols.UpdateGoalText, false);
+                    return true;
                 default: return false;
             }
         }
