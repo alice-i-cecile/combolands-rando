@@ -100,6 +100,21 @@ Room: Alice (Combolands), Autopelago, OpenTTD. Options: `goal: pairs`, `pairs_re
   Vanilla only calls `ConsumablesPanel.RebuildLayout` in Start and when a consumable slot is
   added; `RerollLock.OnItem` now calls it after showing the button. **Fixed** (pending install);
   the next run lays out correctly regardless.
+- **Guild-level ban bonuses never fire under AP.** Vanilla (`MilestoneScreen`, only with Dismisses
+  unlocked): at the Village milestone each picked major guild at guild level >= 5 gives +1 ban; at
+  Small City each picked guild at max level gives +1. Both read
+  `UnlockStateController.GetUnlockStateForGuild(g).CurrentLevel`, the vanilla XP level, which stays
+  0 in an AP profile because `UnlockGate` suppresses `AddXp`. Fix idea: report an AP-derived level
+  (held tier T1/T2/T3/T4 maps to level 2/4/7/10, the `TierPositions` edges), so level 5 means T3
+  and maxed means T4. Audit other `CurrentLevel` readers first (end screens, loadout info); this
+  may also fix part of the end-screen hint problem above.
+- **Council requests could be filtered to possible ones** (Alice asked). Vanilla
+  `CouncilQuestController.GenerateQuests` / `GenerateInitialFavourQuests` already drop
+  DismissBuildings while Dismisses is locked; extend that to the world's `QUEST_MECHANIC_ITEM` map
+  (Rerolls, Removes, ChooseWhenToEndMilestone, Blueprints, BuildingSupplies, Potions) by filtering
+  `_possibleQuests` in a prefix and restoring it in a finalizer. Five types need no extra mechanic,
+  so a round of three always fills. Logic unaffected. **Built** (`QuestGate.cs`), installed with
+  the other fixes after the session's first quit.
 
 ### Ideas raised during play
 

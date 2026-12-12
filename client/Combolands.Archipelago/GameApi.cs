@@ -141,6 +141,10 @@ namespace Combolands.Archipelago
         internal const string ShopVisitsReq = "visitsReq";                                // ShopConfig
         internal const string EndlessIndex = "EndlessIndex";                              // MilestoneManager, int
         internal const string CouncilQuestController = "CouncilQuestController";          // Quests
+        internal const string GenerateQuests = "GenerateQuests";                          // CouncilQuestController (GameTag[], int[])
+        internal const string GenerateInitialFavourQuests = "GenerateInitialFavourQuests"; // CouncilQuestController (GameTag[])
+        internal const string PossibleQuests = "_possibleQuests";                         // CouncilQuestController field, List<CouncilQuestData>
+        internal const string CouncilQuestTypeProperty = "CouncilQuestType";              // CouncilQuestData property
         internal const string CreateBuilding = "CreateBuilding";                          // CouncilQuestController (Building), every placement
         internal const string Bookshelf = "Bookshelf";                                    // Entities.ItemBehaviours
         internal const string JewelleryBox = "JewelleryBox";                              // Entities.ItemBehaviours
