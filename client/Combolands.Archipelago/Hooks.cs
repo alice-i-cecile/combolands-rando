@@ -103,6 +103,16 @@ namespace Combolands.Archipelago
 
         static int _capturedCitySize = -1;
         static string _capturedCitySizeName;
+        static int _capturedEndlessIndex = -1;
+
+        /// <summary>Captured city size meaning "the completion was already under way; credit nothing".</summary>
+        internal const int AlreadyCompleting = -2;
+
+        /// <summary>EndlessIndex before the completion: finishing a Metropolis stage takes it one higher.</summary>
+        internal static int CapturedEndlessIndex
+        {
+            get { return _capturedEndlessIndex; }
+        }
 
         internal static void OnRankSelection(object panel, int direction)
         {
@@ -133,6 +143,17 @@ namespace Combolands.Archipelago
         {
             _capturedCitySize = -1;
             _capturedCitySizeName = null;
+            _capturedEndlessIndex = -1;
+
+            // A second call while the completion routine is still running is a no-op in the game.
+            if (GameApi.Member(milestoneManager, Symbols.CompleteMilestoneRoutine) != null)
+            {
+                _capturedCitySize = AlreadyCompleting;
+                return;
+            }
+
+            int endless;
+            if (GameApi.TryInt(GameApi.Member(milestoneManager, Symbols.EndlessIndex), out endless)) _capturedEndlessIndex = endless;
 
             var milestone = GameApi.Member(milestoneManager, Symbols.CurrentMilestone);
             if (milestone == null) return;
@@ -159,6 +180,7 @@ namespace Combolands.Archipelago
         {
             _capturedCitySize = -1;
             _capturedCitySizeName = null;
+            _capturedEndlessIndex = -1;
         }
 
         internal static void BeginRun()
@@ -360,11 +382,25 @@ namespace Combolands.Archipelago
 
         // ---- milestones (DESIGN 6) ----
 
+        /// <summary>
+        /// Secondary milestone path, at the moment of completion. The start-of-milestone path only runs
+        /// once the next milestone begins, so it never credits the milestone (or Endless stage) that
+        /// ends on a victory screen the player leaves from. Emit de-duplicates the overlap.
+        /// </summary>
         internal static void OnMilestoneCompleted()
         {
             var citySize = RunContext.CapturedCitySize;
             var name = RunContext.CapturedCitySizeName;
+            var endless = RunContext.CapturedEndlessIndex;
             RunContext.ClearMilestoneCapture();
+            if (citySize == RunContext.AlreadyCompleting) return;
+
+            // Every Metropolis completion is an Endless stage (the game then raises EndlessIndex).
+            if (name == "Metropolis")
+            {
+                if (endless >= 0) ExtraChecks.OnEndlessDepth(endless + 1);
+                return;
+            }
 
             if (string.IsNullOrEmpty(name) || citySize < 2)
             {
@@ -378,7 +414,6 @@ namespace Combolands.Archipelago
             }
 
             Emit(Ids.Milestone(name));
-            ExtraChecks.OnMilestoneAdvanced();
         }
 
         // ---- council quests ----
@@ -525,10 +560,9 @@ namespace Combolands.Archipelago
         /// Primary milestone hook. Every real advance ends by starting the next milestone, and at that
         /// point the index is the NEW one, so the milestone just completed is at <c>index - 1</c>.
         ///
-        /// This is deliberately the primary path rather than a postfix on
-        /// CompleteCurrentMilestone: that method only queues the completion routine and no-ops when the
-        /// score requirement is unmet, so a postfix there either fires with a stale milestone or not at
-        /// all. Reading the index after the advance needs no capture and cannot go stale.
+        /// It is the primary path because reading the index after the advance needs no capture. It
+        /// misses only a completion the player never continues from (the victory screen at Capital
+        /// City, or Endless 15); Patch_CompleteCurrentMilestone covers those.
         /// </summary>
         static class Patch_StartCurrentMilestone
         {
@@ -626,6 +660,7 @@ namespace Combolands.Archipelago
             }
         }
 
+        [HarmonyPatch]
         static class Patch_CompleteCurrentMilestone
         {
             static IEnumerable<MethodBase> TargetMethods()

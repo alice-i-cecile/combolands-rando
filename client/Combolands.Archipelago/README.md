@@ -222,8 +222,9 @@ Three bugs had kept every cache hidden since the feature was built:
 - `ScoreController.ChangeMoney` takes `(int, GamePiece, bool)`; the spend looked for a one-argument
   overload, so buying would have failed too.
 
-`Patch_CompleteCurrentMilestone` has the same missing attribute and is reported at startup. It has
-never run, and milestone checks come from `Patch_StartCurrentMilestone`, so it is left inert.
+`Patch_CompleteCurrentMilestone` had the same missing attribute. It now runs as the secondary
+milestone path: the primary one (`Patch_StartCurrentMilestone`) credits a milestone only when the
+next one starts, so a run ended at the victory screen never credited Capital City or Endless 15.
 
 ## Deviations from DESIGN
 

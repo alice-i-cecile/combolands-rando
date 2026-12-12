@@ -6,6 +6,20 @@ what was seen; a fix goes in only once it has been decided (see `DESIGN.md` §13
 Spoiler rule: no notes about where this seed's items are placed, or what the logs reveal about it,
 until the seed is finished.
 
+## 2026-12-12 — local test seed (slot `TierTest`)
+
+- **Shop caches had never appeared** (Alice). Three client bugs, fixed in `75fa793`: shop patch
+  classes without `[HarmonyPatch]`, the window gated on the storefront, the wrong `ChangeMoney`
+  overload. Bought one end to end on a local seed.
+- **Secondary milestone hook was inert too** (Alice: fix it). Now credits each milestone at
+  completion, so a run ended at the victory screen still gets Capital City (seen live). The dev
+  milestone key now calls the game's own completion, so milestone screens, shops and the victory
+  screen all run in tests. Metropolis/Endless branch not reached (seed lacks Endless).
+- **Bank recharge counted a real win** ("come back in 2 wins" after the first victory).
+- Side finds, not yet fixed: Recent items shows **"Mechanic: AdvancedPaints"** (raw name); the
+  victory screen showed **Martial at Level 0** right after its tier 1 arrived mid-victory (row 70's
+  level sync may lose to the end-screen animation).
+
 ## 2026-12-11 (later still) — third seed (archipelago.gg room, slot `Alice`)
 
 Room: Alice (Combolands), Autopelago, OpenTTD. Same options; apworld `e842c5fb`, client as of

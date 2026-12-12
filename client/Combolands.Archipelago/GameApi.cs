@@ -102,7 +102,6 @@ namespace Combolands.Archipelago
         internal const string CurrentMilestoneIndex = "CurrentMilestoneIndex";           // MilestoneManager
         internal const string Milestones = "Milestones";                                  // MilestoneManager
         internal const string StartCurrentMilestone = "StartCurrentMilestone";            // MilestoneManager
-        internal const string DebugSetCurrentMilestone = "DebugSetCurrentMilestone";      // MilestoneManager
         internal const string ChangeScore = "ChangeScore";                              // ScoreController
         internal const string ScoreController = "ScoreController";                       // GameState
         internal const string ShopManager = "ShopManager";                               // GameState
@@ -169,6 +168,7 @@ namespace Combolands.Archipelago
         internal const string ShopNumPacks = "numPacks";                                  // ShopConfig
         internal const string ShopVisitsReq = "visitsReq";                                // ShopConfig
         internal const string EndlessIndex = "EndlessIndex";                              // MilestoneManager, int
+        internal const string CompleteMilestoneRoutine = "_completeCurrentMilestoneRoutine"; // MilestoneManager, IEnumerator
         internal const string CouncilQuestController = "CouncilQuestController";          // Quests
         internal const string GenerateQuests = "GenerateQuests";                          // CouncilQuestController (GameTag[], int[])
         internal const string GenerateInitialFavourQuests = "GenerateInitialFavourQuests"; // CouncilQuestController (GameTag[])
@@ -904,24 +904,18 @@ namespace Combolands.Archipelago
                 return false;
             }
 
-            // CompleteCurrentMilestone() alone is a silent no-op: the real completion is driven by
-            // EndOfTriggersRoutine once the score requirement is met. DebugSetCurrentMilestone(int)
-            // moves the index directly, and StartCurrentMilestone() is what every real advance calls,
-            // so this exercises the same hook the game does.
-            var before = CurrentMilestoneIndex();
-
-            var setter = FindMethod(manager.GetType(), Symbols.DebugSetCurrentMilestone, 1);
-            var starter = FindMethod(manager.GetType(), Symbols.StartCurrentMilestone, 0);
-            if (setter == null || starter == null)
+            // The game's own completion, as a score win or the bribe button calls it: the milestone
+            // screen, shop visit, council request and victory screen all follow. (An earlier note
+            // called this a no-op; that was Patch_CompleteCurrentMilestone being unpatched.)
+            var complete = FindMethod(manager.GetType(), Symbols.CompleteCurrentMilestone, 0);
+            if (complete == null)
             {
-                Log.Once("diag:milestone:missing", "DebugSetCurrentMilestone(int) / StartCurrentMilestone() not found.");
+                Log.Once("diag:milestone:missing", "MilestoneManager.CompleteCurrentMilestone() not found.");
                 return false;
             }
 
-            Invoke(setter, manager, before + 1);
-            Invoke(starter, manager);
-
-            Log.Info("diagnostics: milestone index " + before + " -> " + CurrentMilestoneIndex() + ".");
+            Invoke(complete, manager);
+            Log.Info("diagnostics: completing milestone index " + CurrentMilestoneIndex() + ".");
             return true;
         }
 

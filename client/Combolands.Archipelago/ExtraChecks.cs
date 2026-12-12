@@ -41,6 +41,11 @@ namespace Combolands.Archipelago
         {
             int depth;
             if (!GameApi.TryInt(GameApi.Member(GameApi.FindSingleton(Symbols.MilestoneManager), Symbols.EndlessIndex), out depth)) return;
+            OnEndlessDepth(depth);
+        }
+
+        internal static void OnEndlessDepth(int depth)
+        {
             for (var i = 0; i < EndlessDepths.Length; i++)
             {
                 if (depth >= EndlessDepths[i]) Hooks.Emit(Ids.EndlessDepth(EndlessDepths[i]));
