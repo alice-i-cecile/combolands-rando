@@ -6,6 +6,22 @@ what was seen; a fix goes in only once it has been decided (see `DESIGN.md` §13
 Spoiler rule: no notes about where this seed's items are placed, or what the logs reveal about it,
 until the seed is finished.
 
+## 2026-12-11 (later) — second seed (archipelago.gg room, slot `Alice`)
+
+Room: Alice (Combolands), Autopelago, OpenTTD. Options: `goal: pairs`, `pairs_required: 21`,
+`shuffle_building_tiers: true`, `council_rumours` default (12). Client and apworld as of `20b6e0c`.
+Connected first try.
+
+### Notes
+
+- **Openings that cannot score.** Row 67 hands Starter roles to the first buildings of the dealt
+  starting set, with no check that they earn points. This seed: Civic's Starters are Temple wings
+  (the four-wing unit took both Starter slots and the Secondary), Commercial's are Reliquary and
+  Vault, Marine's Lighthouse and Canal — support pieces with nothing to score from at milestone 1.
+  **Decided (row 81, option A):** one vanilla Starter pinned per guild as a guaranteed opener;
+  Temple wings, Irrigation, Quay, Canal and Statue never take a Starter role. Pinning changes the
+  deal, so this seed's tiers shift once when the update is installed.
+
 ## Status after the same evening's fixes
 
 Every note below was triaged with Alice and decided in `DESIGN.md` §13, rows 66–79:

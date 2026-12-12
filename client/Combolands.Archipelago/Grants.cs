@@ -835,7 +835,71 @@ namespace Combolands.Archipelago
                 }
             }
 
-            return TierShuffle.Deal(tiers, ApState.Data.BuildingTierSeed, guild, TempleUnit);
+            // Row 81: one of the guild's vanilla Starters stays in the starting set, outside the deal, so
+            // every opening has a building made to open with. Which one is fixed by the seed.
+            var pinned = PinnedStarter(guild);
+            if (pinned != 0)
+            {
+                foreach (var tier in tiers) tier.RemoveAll(tag => tag == pinned);
+            }
+            var deal = TierShuffle.Deal(tiers, ApState.Data.BuildingTierSeed, guild, TempleUnit);
+            if (pinned != 0) deal[0].Insert(0, pinned);
+            return deal;
+        }
+
+        /// <summary>
+        /// Each major guild's vanilla Starter buildings and Secondary count, as measured from the game's
+        /// data (v1.0.7a, 2026-12-11). A fixed table, not a runtime read, so the deal comes out the same
+        /// on every launch, even before the game's building behaviours exist.
+        /// </summary>
+        static readonly Dictionary<string, string[]> VanillaStarters = new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            { "Agricultural", new[] { "Apiary", "BerryPicker" } },
+            { "Civic", new[] { "HousePlot", "Fountain" } },
+            { "Commercial", new[] { "BotanyStall", "GoldPan" } },
+            { "Frontier", new[] { "HuntingLodge", "Herbalist" } },
+            { "Industrial", new[] { "Nitrary", "Stockpile" } },
+            { "Marine", new[] { "FishingBoat", "SeaweedFarm" } },
+            { "Martial", new[] { "Barracks", "TrainingRing" } },
+        };
+
+        static readonly Dictionary<string, int> VanillaSecondaries = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            { "Agricultural", 2 }, { "Civic", 1 }, { "Commercial", 4 }, { "Frontier", 3 },
+            { "Industrial", 2 }, { "Marine", 2 }, { "Martial", 2 },
+        };
+
+        /// <summary>
+        /// Buildings that cannot open a run on their own, so never take a Starter role: the Temple wings
+        /// (one unit, and they swallowed a whole opening in the second seed), and buildings that need a
+        /// partner built first (Irrigation needs a Reservoir, Quay a port, Canal water works, Statue the
+        /// Council).
+        /// </summary>
+        static readonly string[] NeverStarters =
+        {
+            "TempleNorthWing", "TempleWestWing", "TempleEastWing", "TempleSouthWing",
+            "Irrigation", "Quay", "Canal", "Statue",
+        };
+
+        static int TagId(string name)
+        {
+            var tagType = GameApi.FindType("GameTag");
+            if (tagType == null) return 0;
+            try { return Convert.ToInt32(Enum.Parse(tagType, name)); }
+            catch (Exception) { return 0; }
+        }
+
+        /// <summary>The vanilla Starter this seed keeps in the guild's starting set, or 0.</summary>
+        static int PinnedStarter(string guild)
+        {
+            string[] starters;
+            if (!VanillaStarters.TryGetValue(guild, out starters)) return 0;
+            uint hash = 2166136261u;
+            foreach (var c in guild) hash = unchecked((hash ^ c) * 16777619u);
+            var pick = starters[(int)((ApState.Data.BuildingTierSeed ^ hash) % (uint)starters.Length)];
+            var id = TagId(pick);
+            if (id == 0) Log.Once("pin:" + guild, "tier shuffle: vanilla Starter '" + pick + "' not found; " + guild + " gets no pinned opener.");
+            return id;
         }
 
         // Row 67: under the tier shuffle, draft roles belong to the starting set's slots, not to buildings.
@@ -850,28 +914,47 @@ namespace Combolands.Archipelago
         /// </summary>
         static void AssignDraftRoles(string guild, object config, List<List<int>> deal)
         {
-            var buildings = new List<int>();
-            var heirlooms = new List<int>();
-            GameApi.ReadTagList(config, Symbols.StartingBuildings, buildings, heirlooms);
-            int starters = 0, secondaries = 0;
-            for (var i = 0; i < buildings.Count; i++)
+            string[] vanillaStarters;
+            var starters = VanillaStarters.TryGetValue(guild, out vanillaStarters) ? vanillaStarters.Length : 0;
+            int secondaries;
+            VanillaSecondaries.TryGetValue(guild, out secondaries);
+
+            var never = new HashSet<int>();
+            foreach (var name in NeverStarters)
             {
-                var group = GameApi.GetBuildingDraftGroup(buildings[i]);
-                if (group == "Starter") starters++;
-                else if (group == "Secondary") secondaries++;
+                var id = TagId(name);
+                if (id != 0) never.Add(id);
+            }
+
+            // Everything defaults to Default; the starting set then fills its slots in deal order. The
+            // pinned vanilla Starter (row 81) is first; buildings that cannot open (NeverStarters) skip
+            // the Starter slots and may take a Secondary one.
+            foreach (var tier in deal) foreach (var tag in tier) _draftRoles[tag] = "Default";
+            var startingSet = deal.Count > 0 ? deal[0] : new List<int>();
+            var starterCount = 0;
+            var used = new HashSet<int>();
+            foreach (var tag in startingSet)
+            {
+                if (starterCount >= starters) break;
+                if (never.Contains(tag)) continue;
+                _draftRoles[tag] = "Starter";
+                used.Add(tag);
+                starterCount++;
+            }
+            var secondaryCount = 0;
+            foreach (var tag in startingSet)
+            {
+                if (secondaryCount >= secondaries) break;
+                if (used.Contains(tag)) continue;
+                _draftRoles[tag] = "Secondary";
+                secondaryCount++;
             }
 
             var named = new List<string>();
-            for (var slot = 0; slot < deal.Count; slot++)
+            foreach (var tag in startingSet)
             {
-                for (var i = 0; i < deal[slot].Count; i++)
-                {
-                    var role = slot == 0 && i < starters ? "Starter"
-                             : slot == 0 && i < starters + secondaries ? "Secondary"
-                             : "Default";
-                    _draftRoles[deal[slot][i]] = role;
-                    if (role != "Default") named.Add(TagNames(new List<int> { deal[slot][i] }) + ":" + role);
-                }
+                var role = _draftRoles[tag];
+                if (role != "Default") named.Add(TagNames(new List<int> { tag }) + ":" + role);
             }
             Log.Once("draftroles:" + guild, "draft roles: " + guild + " " + starters + " Starter + " + secondaries +
                                             " Secondary slots [" + string.Join(", ", named.ToArray()) + "].");
