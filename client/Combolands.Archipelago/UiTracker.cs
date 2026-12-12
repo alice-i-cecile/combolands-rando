@@ -294,6 +294,9 @@ namespace Combolands.Archipelago
                     var text = got >= total ? Paint(label, ItemColor, true) : Paint(label, got > 0 ? Theme.Ink : MutedColor, false);
                     // A hint reveals every copy, so hints and the button live on the unlock's line only.
                     var key = asGift ? Filler.Title(name) : ItemLabel(name, kind.Prefix);
+                    // Paints sort together, basic before advanced, rather than by their first letter.
+                    if (name == "Mechanic.BasicPaints") key = "Paints 1";
+                    else if (name == "Mechanic.AdvancedPaints") key = "Paints 2";
                     group.Lines.Add(asGift ? new Row(text, key: key) : new Row(text, name, got < total, key));
                 }
                 SortRows(group.Lines, sortFrom);
