@@ -176,6 +176,38 @@ namespace Combolands.Archipelago
             }
         }
 
+        static string _tooltip;
+        static string _hoverText;
+        static Vector2 _hoverAt;
+
+        /// <summary>
+        /// Show <paramref name="text"/> when the mouse is over the last layout rect. IMGUI's own tooltip
+        /// did not come through the window's scroll view, so rows report their hover here.
+        /// </summary>
+        static void HoverText(string text)
+        {
+            if (string.IsNullOrEmpty(text) || Event.current.type != EventType.Repaint) return;
+            if (!GUILayoutUtility.GetLastRect().Contains(Event.current.mousePosition)) return;
+            _hoverText = text;
+            _hoverAt = GUIUtility.GUIToScreenPoint(Event.current.mousePosition);
+        }
+
+        /// <summary>
+        /// Hover text (where a hinted item is), drawn last inside the window beside the mouse. Windows
+        /// always cover the main GUI pass, so a tooltip drawn outside would hide behind this one.
+        /// </summary>
+        static void DrawTooltip()
+        {
+            if (string.IsNullOrEmpty(_tooltip)) return;
+            var content = new GUIContent(_tooltip);
+            var size = _toastStyle.CalcSize(content);
+            var mouse = GUIUtility.ScreenToGUIPoint(_hoverAt);
+            var rect = new Rect(mouse.x + 18f, mouse.y + 10f, size.x, size.y);
+            if (rect.xMax > _window.width - 6f) rect.x = Mathf.Max(6f, _window.width - 6f - rect.width);
+            if (rect.yMax > _window.height - 6f) rect.y = Mathf.Max(6f, mouse.y - 10f - rect.height);
+            GUI.Label(rect, content, _toastStyle);
+        }
+
         /// <summary>
         /// Keep a draggable window grabbable. GUI.DragWindow has no bounds, so a window dragged past
         /// the screen edge stays there and F8 toggles something invisible. At least <c>Grip</c> pixels
@@ -492,6 +524,12 @@ namespace Combolands.Archipelago
                     break;
             }
 
+            if (Event.current.type == EventType.Repaint)
+            {
+                _tooltip = _hoverText;
+                _hoverText = null;
+                DrawTooltip();
+            }
             GUI.DragWindow();
         }
 

@@ -342,9 +342,7 @@ namespace Combolands.Archipelago
             for (var i = 0; i < groups.Count; i++)
             {
                 if (!Expanded.Contains(groups[i].Title)) continue;
-                var lines = Math.Max(1, groups[i].Lines.Count);
-                foreach (var row in groups[i].Lines) if (row.Item != null) lines += Hints.ForItem(row.Item).Count;
-                height += lines * 18f * Theme.Scale;
+                height += Math.Max(1, groups[i].Lines.Count) * 18f * Theme.Scale;
             }
             height = Mathf.Min(height, Screen.height * 0.6f);
             // IMGUI finds a scrollbar's thumb by style name in the active skin, so the flat thumb is
@@ -397,17 +395,33 @@ namespace Combolands.Archipelago
         static string _hintConfirm;
         static float _hintConfirmUntil;
 
-        /// <summary>A line, its Hint button if the item is still missing, and every hint held for it.</summary>
+        /// <summary>
+        /// A line, its Hint button if the item is still missing, and a pin with a count if hints are
+        /// held for it; hovering the line lists where (the window used to print every location, which
+        /// read as a wall of brown).
+        /// </summary>
         static void DrawRow(Row row)
         {
-            if (row.Item == null || !row.Missing || Plugin.Client == null || !ApRuntime.Connected)
+            var hints = row.Item == null ? null : Hints.ForItem(row.Item);
+            string where = null;
+            if (hints != null && hints.Count > 0)
             {
-                GUILayout.Label("      " + row.Text, _textStyle);
+                var lines = new List<string>();
+                foreach (var hint in hints) lines.Add(Hints.Where(hint));
+                where = string.Join("\n", lines.ToArray());
             }
-            else
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(new GUIContent("      " + row.Text, where), _textStyle, GUILayout.ExpandWidth(false));
+            if (where != null)
             {
-                GUILayout.BeginHorizontal();
-                GUILayout.Label("      " + row.Text, _textStyle, GUILayout.ExpandWidth(true));
+                DrawIcon();
+                if (hints.Count > 1) GUILayout.Label(new GUIContent(hints.Count.ToString(), where), _mutedStyle, GUILayout.ExpandWidth(false));
+            }
+            GUILayout.FlexibleSpace();
+
+            if (row.Item != null && row.Missing && Plugin.Client != null && ApRuntime.Connected)
+            {
                 var confirming = _hintConfirm == row.Item && Time.unscaledTime < _hintConfirmUntil;
                 if (GameButton(confirming ? "sure?" : "hint", confirming, GUILayout.Width(58f * Theme.Scale), GUILayout.Height(LineHeight())))
                 {
@@ -424,14 +438,9 @@ namespace Combolands.Archipelago
                         _hintConfirmUntil = Time.unscaledTime + 4f;
                     }
                 }
-                GUILayout.EndHorizontal();
             }
-
-            if (row.Item == null) return;
-            foreach (var hint in Hints.ForItem(row.Item))
-            {
-                GUILayout.Label("          > " + Hints.Where(hint), _mutedStyle);
-            }
+            GUILayout.EndHorizontal();
+            HoverText(where);
         }
 
         /// <summary>"SmallTown" -> "Small Town", "EarnPointsOfCategory" -> "Earn Points Of Category".</summary>

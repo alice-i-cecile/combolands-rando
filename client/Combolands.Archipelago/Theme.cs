@@ -59,6 +59,41 @@ namespace Combolands.Archipelago
             return QualitySettings.activeColorSpace == ColorSpace.Linear ? color.gamma : color;
         }
 
+        static Texture2D _hintIcon;
+
+        /// <summary>A small map pin in the window's palette, marking hints (pixel art, point-filtered).</summary>
+        internal static Texture2D HintIcon
+        {
+            get
+            {
+                if (_hintIcon != null) return _hintIcon;
+                string[] art =
+                {
+                    "..XXXX..",
+                    ".XggggX.",
+                    "XggXXggX",
+                    "XggXXggX",
+                    ".XggggX.",
+                    "..XggX..",
+                    "...XX...",
+                    "...XX...",
+                };
+                var texture = new Texture2D(8, 8, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+                var clear = new Color(0f, 0f, 0f, 0f);
+                for (var y = 0; y < 8; y++)
+                {
+                    for (var x = 0; x < 8; x++)
+                    {
+                        var c = art[7 - y][x]; // texture rows run bottom-up
+                        texture.SetPixel(x, y, c == 'X' ? WoodDark : c == 'g' ? Gold : clear);
+                    }
+                }
+                texture.Apply();
+                _hintIcon = texture;
+                return _hintIcon;
+            }
+        }
+
         static Color Hex(int rgb)
         {
             return new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, 1f);

@@ -48,7 +48,7 @@ namespace Combolands.Archipelago
             mine.Sort(order);
             wanted.Sort(order);
 
-            var lines = 3 + Math.Max(1, mine.Count * 2) + Math.Max(1, wanted.Count) + (_showFoundHints ? found.Count : 0);
+            var lines = 4 + Math.Max(1, mine.Count * 2) + Math.Max(1, wanted.Count) + (_showFoundHints ? found.Count : 0);
             var height = Mathf.Min(lines * 20f * Theme.Scale + 30f, Screen.height * 0.6f);
             var stockThumb = GUI.skin.verticalScrollbarThumb;
             GUI.skin.verticalScrollbarThumb = _scrollbarThumbStyle;
@@ -59,12 +59,23 @@ namespace Combolands.Archipelago
 
                 GUILayout.Label("YOUR ITEMS", _headingStyle);
                 if (mine.Count == 0) GUILayout.Label("      no hints yet", _mutedStyle);
-                foreach (var hint in mine) DrawMyHint(hint);
+                // Group copies of the same item, keeping the priority-first order of their first copy.
+                var byItem = new List<List<HintView>>();
+                var index = new Dictionary<string, int>(StringComparer.Ordinal);
+                foreach (var hint in mine)
+                {
+                    int at;
+                    if (!index.TryGetValue(hint.Item, out at)) { at = byItem.Count; index[hint.Item] = at; byItem.Add(new List<HintView>()); }
+                    byItem[at].Add(hint);
+                }
+                foreach (var copies in byItem) DrawMyItem(copies);
 
+                GUILayout.Space(6f);
                 GUILayout.Label("WANTED FROM YOU", _headingStyle);
                 if (wanted.Count == 0) GUILayout.Label("      nobody is waiting on your checks", _mutedStyle);
                 foreach (var hint in wanted)
                 {
+                    GUILayout.Space(3f);
                     GUILayout.Label("      " + StatusTag(hint.Status) + Bold(FriendlyLocation(hint.Location)) + "   " +
                                     Paint(hint.Receiver + "'s " + hint.Item, hint.Progression ? ItemColor : Theme.Ink, hint.Progression), _textStyle);
                 }
@@ -92,22 +103,41 @@ namespace Combolands.Archipelago
             }
         }
 
-        static void DrawMyHint(HintView hint)
+        /// <summary>One item's name once, then a pinned line per hinted copy with its own status button.</summary>
+        static void DrawMyItem(List<HintView> copies)
         {
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("      " + StatusTag(hint.Status) + Paint(hint.Item, ItemColor, true), _textStyle, GUILayout.ExpandWidth(true));
-            if (Plugin.Client != null && ApRuntime.Connected &&
-                GameButton(Hints.StatusLabel(hint.Status), false, GUILayout.Width(100f * Theme.Scale), GUILayout.Height(LineHeight())))
+            GUILayout.Label("      " + Paint(copies[0].Item, ItemColor, true), _textStyle);
+            foreach (var hint in copies)
             {
-                var next = StatusCycle[0];
-                for (var i = 0; i < StatusCycle.Length; i++)
+                GUILayout.BeginHorizontal();
+                GUILayout.Space(30f * Theme.Scale);
+                DrawIcon();
+                GUILayout.Space(5f);
+                GUILayout.Label(Hints.Where(hint), _mutedStyle, GUILayout.ExpandWidth(true));
+                if (Plugin.Client != null && ApRuntime.Connected &&
+                    GameButton(Hints.StatusLabel(hint.Status), false, GUILayout.Width(100f * Theme.Scale), GUILayout.Height(LineHeight())))
                 {
-                    if (StatusCycle[i] == hint.Status) next = StatusCycle[(i + 1) % StatusCycle.Length];
+                    var next = StatusCycle[0];
+                    for (var i = 0; i < StatusCycle.Length; i++)
+                    {
+                        if (StatusCycle[i] == hint.Status) next = StatusCycle[(i + 1) % StatusCycle.Length];
+                    }
+                    Plugin.Client.SetHintStatus(hint.FindingPlayer, hint.LocationId, next);
                 }
-                Plugin.Client.SetHintStatus(hint.FindingPlayer, hint.LocationId, next);
+                GUILayout.EndHorizontal();
             }
-            GUILayout.EndHorizontal();
-            GUILayout.Label("            " + Hints.Where(hint), _mutedStyle);
+            GUILayout.Space(8f);
+        }
+
+        /// <summary>The hint pin, at a pixel-art multiple, centred on a text line.</summary>
+        internal static void DrawIcon()
+        {
+            var size = 16f * Theme.Scale;
+            var rect = GUILayoutUtility.GetRect(size, LineHeight(), GUILayout.Width(size), GUILayout.Height(LineHeight()));
+            if (Event.current.type != EventType.Repaint) return;
+            var pixel = Mathf.Max(1f, Mathf.Floor(Mathf.Min(rect.width, rect.height) / 8f));
+            var side = pixel * 8f;
+            GUI.DrawTexture(new Rect(rect.x + (rect.width - side) / 2f, rect.y + (rect.height - side) / 2f, side, side), Theme.HintIcon);
         }
 
         /// <summary>One text line, so an inline button does not push the next line down.</summary>
