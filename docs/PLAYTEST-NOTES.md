@@ -17,6 +17,8 @@ Room: Alice (Combolands), Autopelago, OpenTTD. Same options; apworld `e842c5fb`,
   82 (`BuildingGate`), pending install. Reroll/remove-only buildings followed as row 83 (Arsenal,
   Grove, Kelp Field, Lantern, Wheat Field).
 
+- **Summary should show recent checks and what they sent** (Alice). Done as row 84, pending install.
+
 ## 2026-12-11 (later) — second seed (archipelago.gg room, slot `Alice`)
 
 Room: Alice (Combolands), Autopelago, OpenTTD. Options: `goal: pairs`, `pairs_required: 21`,

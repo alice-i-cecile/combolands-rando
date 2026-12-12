@@ -47,6 +47,20 @@ namespace Combolands.Archipelago
         const float FloaterRise = 70f;
         static readonly Color LockedColor = Theme.Red;
         static readonly List<string> RecentItems = new List<string>();
+        static readonly List<string> RecentChecks = new List<string>();
+        const int MaxRecentChecks = 6;
+
+        /// <summary>
+        /// One of our checks and what it sent, from the server's item announcement (ApClient). Newest
+        /// first; kept for this session only.
+        /// </summary>
+        internal static void RecordCheck(string location, string item, string receiver, bool toUs, bool progression)
+        {
+            var place = FriendlyLocation(location);
+            var what = toUs ? "your " + item : receiver + "'s " + item;
+            RecentChecks.Insert(0, place + "   " + Paint(what, progression ? ItemColor : Theme.Ink, progression));
+            while (RecentChecks.Count > MaxRecentChecks) RecentChecks.RemoveAt(RecentChecks.Count - 1);
+        }
 
         // Height 0: GUILayout.Window grows a window to fit its content but never shrinks it, so the
         // height is reset every frame (see Draw) and the window always hugs what it shows.
@@ -556,6 +570,12 @@ namespace Combolands.Archipelago
             GUILayout.Label("Max difficulty  " + Bold((Progression.ProgressionRank)maxRank + " (" + maxRank + "/10)"), _textStyle);
             GUILayout.Label("Checks " + Bold(ApState.CheckedCount.ToString()) +
                             "     Items " + Bold(ApState.ReceivedCount.ToString()), _textStyle);
+
+            if (RecentChecks.Count > 0)
+            {
+                GUILayout.Label("RECENT CHECKS", _headingStyle);
+                for (var i = 0; i < RecentChecks.Count; i++) GUILayout.Label(RecentChecks[i], _textStyle);
+            }
 
             if (RecentItems.Count > 0)
             {

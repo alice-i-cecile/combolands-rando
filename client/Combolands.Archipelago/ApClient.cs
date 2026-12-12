@@ -5,6 +5,7 @@ using System.Net;
 using System.Threading;
 using Archipelago.MultiClient.Net;
 using Archipelago.MultiClient.Net.Enums;
+using Archipelago.MultiClient.Net.MessageLog.Messages;
 using Archipelago.MultiClient.Net.Models;
 using Newtonsoft.Json;
 
@@ -386,6 +387,7 @@ namespace Combolands.Archipelago
             }
 
             TrackHints(session, login.Slot);
+            WatchOwnChecks(session);
             if (Plugin.MarkProgression) ScoutProgression(session);
 
             var captured = slotData;
@@ -588,6 +590,40 @@ namespace Combolands.Archipelago
             catch (Exception e)
             {
                 Log.Warn("could not scout locations for progression markers: " + e.Message);
+            }
+        }
+
+        /// <summary>
+        /// The server announces every item a check sends. Keep the ones from our world (not hints, not
+        /// admin cheats) for the Summary tab's Recent checks.
+        /// </summary>
+        static void WatchOwnChecks(ArchipelagoSession session)
+        {
+            try
+            {
+                session.MessageLog.OnMessageReceived += message =>
+                {
+                    try
+                    {
+                        var send = message as ItemSendLogMessage;
+                        if (send == null || send is HintItemSendLogMessage || send is ItemCheatLogMessage) return;
+                        if (!send.IsSenderTheActivePlayer || send.Item == null) return;
+                        var location = send.Item.LocationName ?? ("location " + send.Item.LocationId);
+                        var item = send.Item.ItemName ?? ("item " + send.Item.ItemId);
+                        var receiver = send.Receiver == null ? "someone" : (send.Receiver.Alias ?? send.Receiver.Name);
+                        var toUs = send.IsReceiverTheActivePlayer;
+                        var progression = (send.Item.Flags & ItemFlags.Advancement) != 0;
+                        MainThread.Post(() => Ui.RecordCheck(location, item, receiver, toUs, progression));
+                    }
+                    catch (Exception e)
+                    {
+                        Log.Once("checks:announce", "could not read an item announcement: " + e.Message);
+                    }
+                };
+            }
+            catch (Exception e)
+            {
+                Log.Warn("could not watch item announcements: " + e.Message);
             }
         }
 
