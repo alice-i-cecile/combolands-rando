@@ -16,9 +16,16 @@ until the seed is finished.
   milestone key now calls the game's own completion, so milestone screens, shops and the victory
   screen all run in tests. Metropolis/Endless branch not reached (seed lacks Endless).
 - **Bank recharge counted a real win** ("come back in 2 wins" after the first victory).
-- Side finds, not yet fixed: Recent items shows **"Mechanic: AdvancedPaints"** (raw name); the
-  victory screen showed **Martial at Level 0** right after its tier 1 arrived mid-victory (row 70's
-  level sync may lose to the end-screen animation).
+- Side finds: Recent items showed **"Mechanic: AdvancedPaints"** (raw name; fixed with the checks
+  batch: "Advanced Paints unlocked"). Not yet fixed: the end screen showed **Martial at Level 0** right
+  after its tier 1 arrived mid-victory, and **Civic at Level 0** after a tier arrived mid-run (row 70's
+  level sync may lose to the end-screen animation, or skip items received mid-run).
+- **Checks batch (rows 90-94)** built and tried on a local seed: new Checks groups, Council Reward 1
+  sent from a hard request, Free Blueprint / Heirloom / Pack claimed, "Have 10 Buildings" at the
+  right count. Two bugs found and fixed on the way: scenery counted as buildings (all five building
+  rungs fired on turn one), and the map's special buildings (Bandit Camp, Treasure Chest, Magic
+  Portal) counted toward the nine guilds. Not completed in a test: the ban-everything and nine-guild
+  challenges, Fill the map, any activation rung (peak was 2).
 
 ## 2026-12-11 (later still) — third seed (archipelago.gg room, slot `Alice`)
 

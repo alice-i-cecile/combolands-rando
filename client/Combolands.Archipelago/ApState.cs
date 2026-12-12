@@ -326,6 +326,12 @@ namespace Combolands.Archipelago
             Save();
         }
 
+        /// <summary>True if this seed has the location (from the server's list; false before the first connect).</summary>
+        internal static bool InSeed(string location)
+        {
+            return !string.IsNullOrEmpty(location) && _data.AllLocations != null && _data.AllLocations.Contains(location);
+        }
+
         internal static bool IsChecked(string location)
         {
             return !string.IsNullOrEmpty(location) && CheckedSet.Contains(location);

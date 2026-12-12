@@ -1250,7 +1250,12 @@ namespace Combolands.Archipelago
             if (TryPrefix(item, HeirloomsPrefix, out value)) return "Heirlooms unlocked: " + DescribeTier(value);
             if (TryPrefix(item, BuildingsPrefix, out value)) return "Buildings unlocked: " + DescribeTier(value);
             if (TryPrefix(item, CouncillorPrefix, out value)) return "Councillor: " + value;
-            if (TryPrefix(item, MechanicPrefix, out value)) return "Mechanic: " + value;
+            if (TryPrefix(item, MechanicPrefix, out value))
+            {
+                // The seed's readable name ("Advanced Paints"), or the bare one spaced for older seeds.
+                var shown = Names.DisplayItem(item);
+                return (shown != item ? shown : Ui.Spaced(value)) + " unlocked";
+            }
             if (Filler.IsFiller(item)) return Filler.Describe(item);
             if (item == "Progressive Rewind") return "Progressive Rewind: one more rewind in every run";
             if (string.Equals(item, CouncillorPack, StringComparison.Ordinal))

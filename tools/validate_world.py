@@ -34,7 +34,6 @@ EXPECTED_LOCATION_COUNTS = {
     "Cache": 10,
     "Endless": 5,
     "Clear": 2,
-    "Wins": 16,
     "Temple": 1,
     "Collection": 2,
     "Gold": 5,
@@ -42,6 +41,10 @@ EXPECTED_LOCATION_COUNTS = {
     "Council": 15,
     "Hold": 9,
     "Score": 5,
+    "Reward": 20,
+    "Challenge": 2,
+    "Buildings": 6,
+    "Activations": 6,
 }
 TOTAL_LOCATIONS = sum(EXPECTED_LOCATION_COUNTS.values())
 TOTAL_ITEMS = TOTAL_LOCATIONS  # exactly one item per location
@@ -90,7 +93,6 @@ def check_locations(data: ModuleType) -> str:
         "Cache": "Cache.Shop.",
         "Endless": "Endless.",
         "Clear": "Clear.",
-        "Wins": "Wins.",
         "Temple": "Temple.",
         "Collection": "Collection.",
         "Gold": "Gold.",
@@ -98,6 +100,10 @@ def check_locations(data: ModuleType) -> str:
         "Council": "Council.",
         "Hold": "Hold.",
         "Score": "Score.",
+        "Reward": "Reward.Council.",
+        "Challenge": "Challenge.",
+        "Buildings": "Buildings.",
+        "Activations": "Activations.",
     }
     for group, prefix in prefixes.items():
         found = sum(name.startswith(prefix) for name in locations)
@@ -115,11 +121,13 @@ def check_locations(data: ModuleType) -> str:
     require(len(set(data.PAIR_LOCATIONS)) == 21, "duplicate pair")
 
     ids = data.build_location_registry()
-    require(set(ids) == set(locations), "location registry does not match the location list")
-    require(len(set(ids.values())) == TOTAL_LOCATIONS, "duplicate location id")
+    require(set(ids) == set(locations) | data.RETIRED_LOCATIONS, "location registry does not match the location list")
+    require(not set(locations) & data.RETIRED_LOCATIONS, "a retired location is still created")
+    require(len(set(ids.values())) == len(ids), "duplicate location id")
+    require(all(not name.startswith("Wins.") for name in locations), "win-count checks are retired (row 90+)")
 
     return (
-        f"{TOTAL_LOCATIONS} locations, {len(set(ids.values()))} unique ids "
+        f"{TOTAL_LOCATIONS} locations, {len(set(ids.values()))} unique ids ({len(data.RETIRED_LOCATIONS)} retired) "
         f"({', '.join(f'{group} {count}' for group, count in EXPECTED_LOCATION_COUNTS.items())})"
     )
 
@@ -189,13 +197,11 @@ def check_rules(data: ModuleType) -> str:
         )
         require(data.guild_copies(guild, False) == 0, f"{guild}: secret guilds ship no item")
 
-    for count, location in enumerate(data.WIN_COUNT_LOCATIONS, start=1):
-        spec = rules[location]
-        require(
-            spec.kind == data.RULE_RANK_ITEMS and spec.rank_items == (count - 1) // 2,
-            f"{location}: wins must need one more difficulty item every two wins",
-        )
-        require(spec.rank_items <= data.RANK_UP_COUNT, f"{location}: needs more items than exist")
+    copies = [rules[location].council_copies for location in data.COUNCIL_REWARD_LOCATIONS]
+    require(copies == sorted(copies) and copies[-1] <= data.COUNCIL_COPIES,
+            "council rewards must need more of the chain as they rise, and no more than exists")
+    for location in data.COUNCIL_REWARD_LOCATIONS:
+        require(data.MECHANIC_COUNCIL in rules[location].items, f"{location} must need the Council")
 
     expected_ranks = [rules[location].rank_items for location in data.SCORE_LOCATIONS]
     require(

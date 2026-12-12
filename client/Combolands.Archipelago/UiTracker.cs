@@ -86,7 +86,7 @@ namespace Combolands.Archipelago
             new[] { "Rank.", "Difficulty ranks" },
             new[] { "Milestone.", "Milestones" },
             new[] { "Quest.", "Council quests" },
-            new[] { "Faction.", "Faction wins" },
+            new[] { "Faction.", "Guild wins" },
             new[] { "Wins.", "Win count" },
             new[] { "Endless.", "Endless" },
             new[] { "Temple.", "Temple" },
@@ -97,6 +97,10 @@ namespace Combolands.Archipelago
             new[] { "Unlock.", "Secret guilds" },
             new[] { "Council.", "Councillor top tiers" },
             new[] { "Clear.", "Full clears" },
+            new[] { "Reward.", "Council rewards" },
+            new[] { "Buildings.", "Buildings on the map" },
+            new[] { "Activations.", "Activations in one turn" },
+            new[] { "Challenge.", "Challenges" },
             new[] { "Cache.", "Shop caches" },
         };
 
@@ -174,6 +178,11 @@ namespace Combolands.Archipelago
                 case "Gold.": return "Hold " + rest.Replace("Hold.", "") + " gold at once";
                 case "Council.": return "Max out the " + rest;
                 case "Cache.": return "Shop cache " + rest.Substring(rest.LastIndexOf('.') + 1).TrimStart('0');
+                case "Faction.": return "Win with " + rest;
+                case "Reward.": return "Council reward " + rest.Substring(rest.LastIndexOf('.') + 1).TrimStart('0');
+                case "Buildings.": return rest == "Fill" ? "Fill the map (every buildable tile)" : "Have " + rest + " buildings at once";
+                case "Activations.": return rest + " activations in one turn";
+                case "Challenge.": return rest == "BanAll" ? "Ban every building in your pool" : "Build from all nine guilds in one run";
                 case "Unlock.": return rest == "Arcane" ? "Summon the Arcane (first Wizard vote)" : "Summon the Rogues (first Spymaster vote)";
                 case "Quest.": return Spaced(rest);
                 case "Milestone.": return "Finish " + Spaced(rest);
@@ -222,7 +231,8 @@ namespace Combolands.Archipelago
             var bundles = new[] { "Progressive Rerolls", "Progressive Removes", "Progressive Bans", "Progressive Potions", "Progressive Supplies" };
             var gifts = new[]
             {
-                Filler.GoldPurse, Filler.CouncilFavour, Filler.ExtraWeek, Rumours.Item,
+                Filler.GoldPurse, Filler.CouncilFavour, Filler.ExtraWeek, Filler.FreeBlueprint, Filler.FreeHeirloom,
+                Filler.FreePack, Rumours.Item,
                 "Progressive Rerolls", "Progressive Removes", "Progressive Bans", "Progressive Potions", "Progressive Supplies",
             };
             var kinds = new[]
@@ -533,7 +543,7 @@ namespace Combolands.Archipelago
         }
 
         /// <summary>"SmallTown" -> "Small Town", "EarnPointsOfCategory" -> "Earn Points Of Category".</summary>
-        static string Spaced(string text)
+        internal static string Spaced(string text)
         {
             if (string.IsNullOrEmpty(text)) return text;
             var result = new System.Text.StringBuilder(text.Length + 8);

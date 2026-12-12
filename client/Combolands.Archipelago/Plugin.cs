@@ -119,6 +119,8 @@ namespace Combolands.Archipelago
                 GuildLevels.Install(_harmony);
                 EndScreen.Install(_harmony);
                 ExtraChecks.Install(_harmony);
+                MapChecks.Install(_harmony);
+                CouncilRewards.Install(_harmony);
                 PaintGate.Install(_harmony);
 
                 SceneManager.sceneLoaded += OnSceneLoaded;

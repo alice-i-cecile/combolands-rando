@@ -63,6 +63,7 @@ def make_rule(
             # An item this seed never sends is free from the start (slot_data.free_mechanics),
             # so it is not a requirement here either.
             items, copies = split(spec.items)
+            copies = max(copies, spec.council_copies)
             return lambda state: all(state.has(name, player) for name in items) and (
                 copies == 0 or state.has(data.COUNCIL_ITEM, player, copies)
             )

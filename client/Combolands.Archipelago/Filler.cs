@@ -21,6 +21,9 @@ namespace Combolands.Archipelago
         internal const string GoldPurse = "Gold Purse";
         internal const string CouncilFavour = "Council Favour";
         internal const string ExtraWeek = "Extra Week";
+        internal const string FreeBlueprint = "Free Blueprint";
+        internal const string FreeHeirloom = "Free Heirloom";
+        internal const string FreePack = "Free Pack";
 
         /// <summary>Progressive item -> the mechanic its first copy unlocks (worlds/combolands/data.py).</summary>
         static readonly Dictionary<string, string> Unlocks = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -35,7 +38,8 @@ namespace Combolands.Archipelago
         static readonly string[] Kinds =
         {
             GoldPurse, "Progressive Rerolls", "Progressive Removes", "Progressive Bans",
-            "Progressive Potions", "Progressive Supplies", CouncilFavour, ExtraWeek
+            "Progressive Potions", "Progressive Supplies", CouncilFavour, ExtraWeek,
+            FreeBlueprint, FreeHeirloom, FreePack
         };
 
 
@@ -115,6 +119,9 @@ namespace Combolands.Archipelago
                 case "Progressive Supplies": return "a random building supply";
                 case CouncilFavour: return "a vote for a random councillor";
                 case ExtraWeek: return "+1 week this stage";
+                case FreeBlueprint: return "a blueprint of a random unlocked building";
+                case FreeHeirloom: return "a random heirloom";
+                case FreePack: return "a pack to open now";
                 default: return "";
             }
         }
@@ -147,7 +154,10 @@ namespace Combolands.Archipelago
             if (kind == GoldPurse) return null;
             var state = GameApi.Member(GameApi.FindSingleton(Symbols.InteractionController), Symbols.CurrentInteractionState);
             if (state == null || state.GetType().Name != Symbols.SelectingBuilding) return "claim while choosing a building";
-            if ((kind == "Progressive Potions" || kind == "Progressive Supplies") && !HasFreeSlot()) return "no free consumable slot";
+            if ((kind == "Progressive Potions" || kind == "Progressive Supplies" || kind == FreeBlueprint) && !HasFreeSlot()) return "no free consumable slot";
+            if (kind == FreeBlueprint && !Grants.MechanicGranted("Blueprints")) return "needs Blueprints";
+            if (kind == FreeHeirloom && !HasFreeHeirloomSlot()) return "no free heirloom slot";
+            if (kind == FreePack && !PackAvailable()) return "no pack unlocked yet";
             return null;
         }
 
@@ -226,6 +236,9 @@ namespace Combolands.Archipelago
                 case "Progressive Potions": return GiveConsumable(Symbols.GetSpellSingle);
                 case "Progressive Supplies": return GiveConsumable(Symbols.GetBuildingSupplySingle);
                 case CouncilFavour: return GiveVote();
+                case FreeBlueprint: return GiveConsumable(Symbols.GetBlueprintSingle);
+                case FreeHeirloom: return GiveHeirloom();
+                case FreePack: return GivePack();
                 case ExtraWeek:
                     if (!GameApi.InvokeByName(GameApi.FindSingleton(Symbols.GameController), Symbols.AddExtraWeek)) return false;
                     // Refresh "N weeks remaining", as the game does after a rewind.
@@ -233,6 +246,66 @@ namespace Combolands.Archipelago
                     return true;
                 default: return false;
             }
+        }
+
+        static bool HasFreeHeirloomSlot()
+        {
+            // Not HeirloomsPanel.HasSpace: that also flashes "no space" on the shop panel.
+            var panel = GameApi.FindSingleton(Symbols.HeirloomsPanel);
+            var first = panel == null ? null : GameApi.FindMethod(panel.GetType(), Symbols.GetFirstAvailableSlot, 0);
+            return first != null && GameApi.Invoke(first, panel) != null;
+        }
+
+        /// <summary>A random heirloom, rolled as a council request's heirloom reward is.</summary>
+        static bool GiveHeirloom()
+        {
+            if (!HasFreeHeirloomSlot()) return false;
+            var pool = GameApi.FindSingleton(Symbols.ItemPool);
+            var panel = GameApi.FindSingleton(Symbols.HeirloomsPanel);
+            var targets = GameApi.FindType(Symbols.GameTagExtensions);
+            var targetTags = targets == null ? null : targets.GetMethod(Symbols.RandomTargetHeirloomTags, BindingFlags.Public | BindingFlags.Static);
+            var roll = pool == null ? null : GameApi.FindMethod(pool.GetType(), Symbols.GetSingleRoll, 2);
+            if (panel == null || roll == null || targetTags == null) return false;
+
+            var tag = roll.Invoke(pool, new[] { (object)true, targetTags.Invoke(null, null) });
+            if (tag == null || Convert.ToInt32(tag) == 0) return false;
+            return GameApi.InvokeByName(panel, Symbols.AddHeirloom, tag, null);
+        }
+
+        /// <summary>The shop's skip-reward pack: a vanilla QuestReward(SkipPack), processed as the shop does.</summary>
+        static bool GivePack()
+        {
+            var reward = NewSkipPack();
+            if (reward == null) return false;
+            var process = GameApi.FindMethod(reward.GetType(), Symbols.ProcessReward, 2);
+            var result = GameApi.Invoke(process, reward, Vector3.zero, false);
+            return result is bool && (bool)result;
+        }
+
+        /// <summary>
+        /// A rolled skip-pack reward, or null when no pack kind is unlocked yet (every pack is gated by
+        /// its mechanic and pack tier, so a fresh seed has none; the game's bag is then empty).
+        /// </summary>
+        // The Bank tab asks every frame; rolling a pack that often is wasteful, so the answer is kept briefly.
+        static float _packCheckedAt = -10f;
+        static bool _packAvailable;
+
+        static bool PackAvailable()
+        {
+            if (Time.unscaledTime - _packCheckedAt < 1f) return _packAvailable;
+            _packCheckedAt = Time.unscaledTime;
+            _packAvailable = NewSkipPack() != null;
+            return _packAvailable;
+        }
+
+        static object NewSkipPack()
+        {
+            var rewardType = GameApi.FindType(Symbols.QuestReward);
+            var kindType = GameApi.FindType(Symbols.CouncilQuestRewardType);
+            var ctor = rewardType == null || kindType == null ? null : rewardType.GetConstructor(new[] { kindType });
+            if (ctor == null) return null;
+            var reward = ctor.Invoke(new[] { Enum.Parse(kindType, "SkipPack") });
+            return GameApi.Member(reward, Symbols.RewardPackData) == null ? null : reward;
         }
 
         /// <summary>Roll one consumable the way the game does; waits for a free slot.</summary>

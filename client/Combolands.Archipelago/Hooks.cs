@@ -186,6 +186,7 @@ namespace Combolands.Archipelago
         internal static void BeginRun()
         {
             ExtraChecks.OnRunBoundary();
+            MapChecks.OnRunBoundary();
             Log.Info("run started at rank " + Rank + ".");
         }
 
@@ -270,6 +271,14 @@ namespace Combolands.Archipelago
         {
             if (!ApRuntime.Authoritative) return;
             if (string.IsNullOrEmpty(location)) return;
+
+            // A seed from an older world lacks newer checks (and newer seeds lack retired ones). Once the
+            // server's list is known, those are not recorded at all, so they never show as Recent checks.
+            if (ApState.Data.AllLocations != null && ApState.Data.AllLocations.Count > 0 && !ApState.InSeed(location))
+            {
+                Log.Once("notinseed:" + location, "'" + location + "' is not a location in this seed; ignored.");
+                return;
+            }
 
             if (!ApState.MarkChecked(location)) return;
 

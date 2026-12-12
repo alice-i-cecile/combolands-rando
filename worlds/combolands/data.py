@@ -150,20 +150,47 @@ FACTION_LOCATIONS: tuple[str, ...] = tuple(f"Faction.{guild}" for guild in GUILD
 
 WIN_COUNT = 16
 WIN_COUNT_LOCATIONS: tuple[str, ...] = tuple(f"Wins.{count}" for count in range(1, WIN_COUNT + 1))
-"""The 1st..16th victory in this slot, any pair, any rank (DESIGN.md 13, rows 24 and 37)."""
+"""Retired (DESIGN.md 13, rows 24 and 37 → 90+): the 1st..16th victory. Kept in the id registry so
+later ids stay put; never created in a seed. The client still sends them for older seeds."""
 
-
-def win_rank_items(count: int) -> int:
-    """Difficulty items logic expects before the ``count``th win: 0, 0, 1, 1, 2, 2, ... 7, 7."""
-    return (count - 1) // 2
-
-
-EARLY_WIN_COUNT = 2
-LATE_LOCATIONS: frozenset[str] = frozenset(
-    WIN_COUNT_LOCATIONS[EARLY_WIN_COUNT:] + ("Gold.Hold.100",)
+COUNCIL_REWARD_COUNT = 20
+COUNCIL_REWARD_LOCATIONS: tuple[str, ...] = tuple(
+    f"Reward.Council.{index:02d}" for index in range(1, COUNCIL_REWARD_COUNT + 1)
 )
-"""Checks logic calls reachable from the start that take real time or luck in practice. An "early"
-item could land on the 16th win, so Council is barred from these (DESIGN.md 13, row 54)."""
+"""A hard council request that pays an Archipelago item instead of its reward (row 91), in order."""
+
+COUNCIL_REWARD_COPIES: tuple[int, ...] = (1, 4, 7, 10)
+"""Progressive Council copies needed for rewards 1-5, 6-10, 11-15 and 16-20."""
+
+
+def council_reward_copies(index: int) -> int:
+    return COUNCIL_REWARD_COPIES[(index - 1) // 5]
+
+
+CHALLENGE_LOCATIONS: tuple[str, ...] = ("Challenge.BanAll", "Challenge.NineGuilds")
+"""Ban every building in the run's pool; place buildings from all nine guilds in one run (row 93)."""
+
+BUILDING_THRESHOLDS: tuple[int, ...] = (10, 25, 50, 75, 100)
+BUILDING_LOCATIONS: tuple[str, ...] = tuple(f"Buildings.{count}" for count in BUILDING_THRESHOLDS) + (
+    "Buildings.Fill",
+)
+"""Buildings standing on the map at once; ``Fill`` is every buildable tile (row 94)."""
+
+ACTIVATION_THRESHOLDS: tuple[int, ...] = (10, 25, 50, 100, 250, 500)
+ACTIVATION_LOCATIONS: tuple[str, ...] = tuple(f"Activations.{count}" for count in ACTIVATION_THRESHOLDS)
+"""Building activations in one turn: a placement and its whole trigger chain (row 94)."""
+
+HARD_EXCLUDED_LOCATIONS: tuple[str, ...] = CHALLENGE_LOCATIONS + (
+    "Buildings.100",
+    "Buildings.Fill",
+    "Activations.250",
+    "Activations.500",
+)
+"""Filler-only: challenges and the top two rungs of each family (rows 93-94)."""
+
+LATE_LOCATIONS: frozenset[str] = frozenset(("Gold.Hold.100", "Buildings.75", "Activations.100"))
+"""Checks logic calls reachable from the start that take real time or luck in practice, so Council
+is barred from them (DESIGN.md 13, row 54)."""
 
 ENDLESS_DEPTHS: tuple[int, ...] = (1, 3, 5, 10, 15)
 ENDLESS_DEPTH_LOCATIONS: tuple[str, ...] = tuple(f"Endless.{depth}" for depth in ENDLESS_DEPTHS)
@@ -212,7 +239,7 @@ SPECIAL_LOCATIONS: tuple[str, ...] = (
     CLEAR_ALL_PAIRS_RANK10_LOCATION,
 )
 
-LOCATION_ORDER: tuple[str, ...] = (
+_REGISTRY_ORDER: tuple[str, ...] = (
     PAIR_LOCATIONS
     + RANK_LOCATIONS
     + MILESTONE_LOCATIONS
@@ -232,8 +259,18 @@ LOCATION_ORDER: tuple[str, ...] = (
     ))
     + HOLD_LOCATIONS
     + SCORE_LOCATIONS
+    + COUNCIL_REWARD_LOCATIONS
+    + CHALLENGE_LOCATIONS
+    + BUILDING_LOCATIONS
+    + ACTIVATION_LOCATIONS
 )
-"""Every location in canonical order.  Append-only: location ids are positional."""
+"""Every location ever registered, in id order.  Append-only: location ids are positional."""
+
+RETIRED_LOCATIONS: frozenset[str] = frozenset(WIN_COUNT_LOCATIONS)
+"""Registered (their ids stay reserved) but no longer created in a seed."""
+
+LOCATION_ORDER: tuple[str, ...] = tuple(name for name in _REGISTRY_ORDER if name not in RETIRED_LOCATIONS)
+"""Every location a seed has, in canonical order."""
 
 # ---------------------------------------------------------------------------
 # Access rules, as data
@@ -279,6 +316,8 @@ class RuleSpec:
     steps: tuple[tuple[str, str], ...] = ()
     """(guild, step) pairs: enough copies of that guild's progressive item to have the step."""
     alternatives: tuple["RuleSpec", ...] = ()
+    council_copies: int = 0
+    """At least this many Progressive Council copies (``RULE_ITEMS``), whatever the seed's order."""
 
 
 def rule_items(spec: RuleSpec) -> frozenset[str]:
@@ -362,12 +401,6 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
     rules[CLEAR_ALL_PAIRS_LOCATION] = RuleSpec(RULE_ALL_PAIRS)
     rules[CLEAR_ALL_PAIRS_RANK10_LOCATION] = RuleSpec(RULE_ALL_PAIRS_RANK10)
 
-    # Any seeded pair can win at the starting rank, so nothing is strictly needed. Pacing only: later
-    # wins expect more difficulty items, so a key item cannot hide on the 16th win while logic calls
-    # it reachable from the start (DESIGN.md 13, row 56).
-    for count, location in enumerate(WIN_COUNT_LOCATIONS, start=1):
-        rules[location] = RuleSpec(RULE_RANK_ITEMS, rank_items=win_rank_items(count))
-
     for location in ENDLESS_DEPTH_LOCATIONS:
         rules[location] = RuleSpec(RULE_ITEMS, items=(MECHANIC_ENDLESS,))
 
@@ -419,6 +452,23 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
 
     for score, rank_items in SCORE_RANK_ITEMS:
         rules[f"Score.{score}"] = RuleSpec(RULE_RANK_ITEMS, rank_items=rank_items)
+
+    # Council rewards (row 91): the Council, then more of the chain for later ones.
+    for index, location in enumerate(COUNCIL_REWARD_LOCATIONS, start=1):
+        rules[location] = RuleSpec(RULE_ITEMS, items=(MECHANIC_COUNCIL,), council_copies=council_reward_copies(index))
+
+    # Challenges (row 93), both filler-only.
+    rules["Challenge.BanAll"] = RuleSpec(RULE_ITEMS, items=(mechanic_item("Dismisses"),))
+    # Arcane and Rogues are earned, not items: winning with them needs their routes (row 85).
+    rules["Challenge.NineGuilds"] = RuleSpec(
+        RULE_REQUIRES,
+        guilds=MAJOR_GUILDS,
+        items=tuple(dict.fromkeys((mechanic_item("Blueprints"), *earned["Wizard"].items, *earned["Spymaster"].items))),
+    )
+
+    # Map and combo rungs (row 94): reachable from the start; the top two are filler-only.
+    for location in BUILDING_LOCATIONS + ACTIVATION_LOCATIONS:
+        rules[location] = RuleSpec(RULE_ALWAYS)
     return rules
 
 
@@ -594,7 +644,7 @@ FILLER_ITEM = "Gold Purse"
 
 FILLER_WEIGHTS = MappingProxyType(
     {
-        FILLER_ITEM: 7,
+        FILLER_ITEM: 4,
         PROGRESSIVE_MECHANICS["Rerolls"]: 3,
         PROGRESSIVE_MECHANICS["Removes"]: 3,
         PROGRESSIVE_MECHANICS["Dismisses"]: 2,
@@ -603,6 +653,10 @@ FILLER_WEIGHTS = MappingProxyType(
         "Council Favour": 4,
         "Extra Week": 1,
         RUMOUR_ITEM: 2,
+        # Row 92: granted through the game's own quest-reward paths.
+        "Free Blueprint": 3,
+        "Free Heirloom": 2,
+        "Free Pack": 3,
     }
 )
 """What pads the pool up to the location count, and how often. Council Favour is a vote for a random
@@ -772,6 +826,14 @@ def display_location(name: str) -> str:
         return "Win with All Pairs" + (" at Rank 10" if rest == "AllPairsRank10" else "")
     if kind == "Cache":
         return "Shop Cache " + rest.split(".")[-1]
+    if kind == "Reward":
+        return "Council Reward " + str(int(rest.split(".")[-1]))
+    if kind == "Challenge":
+        return "Ban Every Building in Your Pool" if rest == "BanAll" else "Build from All Nine Guilds in One Run"
+    if kind == "Buildings":
+        return "Fill the Map" if rest == "Fill" else f"Have {rest} Buildings at Once"
+    if kind == "Activations":
+        return f"{rest} Activations in One Turn"
     return name
 
 
@@ -784,4 +846,4 @@ def display_names() -> dict[str, dict[str, str]]:
 
 def build_location_registry() -> dict[str, int]:
     """Location name to id.  Ids are positional, so append to ``LOCATION_ORDER`` only."""
-    return {name: index for index, name in enumerate(LOCATION_ORDER, start=1)}
+    return {name: index for index, name in enumerate(_REGISTRY_ORDER, start=1)}

@@ -18,7 +18,8 @@ LOCATION_NAME_TO_ID: dict[str, int] = {
     data.display_location(name): code for name, code in data.build_location_registry().items()
 }
 INTERNAL_LOCATION: dict[str, str] = {data.display_location(name): name for name in data.LOCATION_ORDER}
-assert len(LOCATION_NAME_TO_ID) == len(data.LOCATION_ORDER), "location registry is incomplete"
+assert len(LOCATION_NAME_TO_ID) == len(data.build_location_registry()), "two locations share a readable name"
+assert set(data.LOCATION_ORDER) <= set(data.build_location_registry()), "location registry is incomplete"
 assert len(set(LOCATION_NAME_TO_ID.values())) == len(LOCATION_NAME_TO_ID), "duplicate location id"
 
 _EXCLUDED_LOCATIONS = frozenset(
@@ -26,6 +27,7 @@ _EXCLUDED_LOCATIONS = frozenset(
     + data.GOLD_EXCLUDED_LOCATIONS
     + data.HOLD_EXCLUDED_LOCATIONS
     + data.SCORE_EXCLUDED_LOCATIONS
+    + data.HARD_EXCLUDED_LOCATIONS
 )
 """Shop caches are genuinely missable, so they must never hold a progression item.
 
