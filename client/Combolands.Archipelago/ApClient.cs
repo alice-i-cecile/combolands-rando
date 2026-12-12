@@ -386,6 +386,7 @@ namespace Combolands.Archipelago
             }
 
             TrackHints(session, login.Slot);
+            if (Plugin.MarkProgression) ScoutProgression(session);
 
             var captured = slotData;
             MainThread.Post(() =>
@@ -554,6 +555,39 @@ namespace Combolands.Archipelago
             catch (Exception e)
             {
                 Log.Warn("could not track hints: " + e.Message);
+            }
+        }
+
+        /// <summary>
+        /// Row 78 (opt-in spoiler): silently scout our unchecked locations and remember which hold
+        /// anyone's progression item. No hint is created and no item name is kept.
+        /// </summary>
+        static void ScoutProgression(ArchipelagoSession session)
+        {
+            try
+            {
+                var missing = new List<long>(session.Locations.AllMissingLocations);
+                if (missing.Count == 0) return;
+                session.Locations.ScoutLocationsAsync(HintCreationPolicy.None, missing.ToArray()).ContinueWith(task =>
+                {
+                    if (task.IsFaulted || task.Result == null)
+                    {
+                        Log.Warn("could not scout locations for progression markers.");
+                        return;
+                    }
+                    var names = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (var pair in task.Result)
+                    {
+                        if ((pair.Value.Flags & ItemFlags.Advancement) == 0) continue;
+                        var name = session.Locations.GetLocationNameFromId(pair.Key, GameApi.GameName);
+                        if (!string.IsNullOrEmpty(name)) names.Add(name);
+                    }
+                    MainThread.Post(() => Hints.SetProgressionChecks(names));
+                });
+            }
+            catch (Exception e)
+            {
+                Log.Warn("could not scout locations for progression markers: " + e.Message);
             }
         }
 

@@ -33,6 +33,7 @@ namespace Combolands.Archipelago
         static ConfigEntry<string> _password;
         // Development aid, off by default: completes the current milestone so the
         // event -> check -> server -> item round trip can be tested without a full run.
+        static ConfigEntry<bool> _markProgression;
         static ConfigEntry<KeyCode> _debugMilestoneKey;
         static ConfigEntry<KeyCode> _debugShopKey;
         static ConfigEntry<KeyCode> _debugGoldKey;
@@ -42,6 +43,12 @@ namespace Combolands.Archipelago
         internal static string ServerText
         {
             get { return _server == null ? "" : _server.Value; }
+        }
+
+        /// <summary>Row 78: mark checks holding progression, a personal spoiler choice (client config, off).</summary>
+        internal static bool MarkProgression
+        {
+            get { return _markProgression != null && _markProgression.Value; }
         }
 
         internal static string SlotText
@@ -66,6 +73,10 @@ namespace Combolands.Archipelago
                     "Your player name in the Archipelago room. Leave empty to keep the game fully vanilla.");
                 _password = Config.Bind("connection", "password", "",
                     "Room password, if the room has one.");
+
+                _markProgression = Config.Bind("display", "MarkProgressionChecks", false,
+                    "Spoiler: mark checks in the AP window that hold someone's progression item (no names). " +
+                    "Read when connecting.");
 
                 _debugGoldKey = Config.Bind("diagnostics", "DebugAddGoldKey", KeyCode.None,
                     "Dev only: press to add 100 gold, to test cache purchases.");

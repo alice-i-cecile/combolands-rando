@@ -83,7 +83,8 @@ namespace Combolands.Archipelago
 
                     group.Total++;
                     if (ApState.IsDone(name)) group.Done++;
-                    else group.Lines.Add(new Row(LocationLabel(name, prefix) + HintedSuffix(name)));
+                    else group.Lines.Add(new Row(LocationLabel(name, prefix) + HintedSuffix(name) +
+                                                 (Hints.HoldsProgression(name) ? "   " + Paint("important", ItemColor, true) : "")));
                 }
                 if (group.Total > 0) groups.Add(group);
             }

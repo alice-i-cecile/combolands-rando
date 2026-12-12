@@ -37,9 +37,23 @@ namespace Combolands.Archipelago
         internal static volatile int Points;
         internal static volatile int Cost;
 
+        static HashSet<string> _progressionChecks = new HashSet<string>(StringComparer.Ordinal);
+
         internal static IList<HintView> All
         {
             get { return _all; }
+        }
+
+        internal static void SetProgressionChecks(HashSet<string> names)
+        {
+            _progressionChecks = names ?? new HashSet<string>(StringComparer.Ordinal);
+            Log.Info("progression markers: " + _progressionChecks.Count + " unchecked location(s) hold progression.");
+        }
+
+        /// <summary>True if the (opt-in) scout found someone's progression item here.</summary>
+        internal static bool HoldsProgression(string location)
+        {
+            return _progressionChecks.Contains(location);
         }
 
         internal static void Set(List<HintView> views)
