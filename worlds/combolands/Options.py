@@ -5,7 +5,7 @@ No DeathLink and no ruins: both are out of scope for v1 (DESIGN.md 10, 17).
 
 from dataclasses import dataclass
 
-from Options import Choice, PerGameCommonOptions, Toggle
+from Options import Choice, PerGameCommonOptions, Range, Toggle
 
 
 class Goal(Choice):
@@ -47,8 +47,23 @@ class ShuffleBuildingTiers(Toggle):
     display_name = "Shuffle Building Tiers"
 
 
+class CouncilRumours(Range):
+    """How many Council rumours this seed holds: in-game hints, each naming where one of your items is.
+
+    A rumour is revealed whenever you complete a council request, and by Rumour gifts. Rumours favour
+    progression items you can use soonest, then anything else you are missing. 0 turns them off (and
+    removes Rumour gifts from the filler).
+    """
+
+    display_name = "Council Rumours"
+    range_start = 0
+    range_end = 40
+    default = 12
+
+
 @dataclass
 class CombolandsOptions(PerGameCommonOptions):
     goal: Goal
     pairs_required: PairsRequired
     shuffle_building_tiers: ShuffleBuildingTiers
+    council_rumours: CouncilRumours

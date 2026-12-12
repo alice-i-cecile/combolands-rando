@@ -60,7 +60,9 @@ class CombolandsWorld(World):
 
         councillors = frozenset(self.random.sample(data.COUNCILLOR_NAMES, data.SEEDED_COUNCILLOR_COUNT))
         self.seeded_councillors = tuple(name for name in data.COUNCILLOR_NAMES if name in councillors)
-        self.pool_names = data.item_pool(self.seeded_guilds, self.seeded_councillors, self.random)
+        self.pool_names = data.item_pool(
+            self.seeded_guilds, self.seeded_councillors, self.random, rumours=self.options.council_rumours.value > 0
+        )
 
         self.building_tier_seed = (
             self.random.randint(1, 2**31 - 1) if self.options.shuffle_building_tiers else 0
@@ -109,7 +111,50 @@ class CombolandsWorld(World):
             "building_tier_seed": self.building_tier_seed,
             # Every item this slot can receive, with counts, for the client's item tracker.
             "item_pool": dict(Counter(self.pool_names)),
+            # In-game hints, revealed one at a time by the client (DESIGN.md 13, row 77).
+            "rumours": self.council_rumours(),
         }
+
+    def council_rumours(self) -> list[dict[str, Any]]:
+        """Where some of this player's items are, in reveal order: progression first, earliest sphere
+        first (each item name once before any repeats), then everything else, shuffled."""
+        count = self.options.council_rumours.value
+        if count <= 0:
+            return []
+        mine = [
+            location
+            for location in self.multiworld.get_filled_locations()
+            if location.item is not None
+            and location.item.player == self.player
+            and location.item.code is not None
+            and location.address is not None
+        ]
+        sphere_of: dict[Any, int] = {}
+        for index, sphere in enumerate(self.multiworld.get_spheres()):
+            for location in sphere:
+                sphere_of.setdefault(location, index)
+        self.random.shuffle(mine)
+        progression = sorted(
+            (location for location in mine if location.item.advancement),
+            key=lambda location: sphere_of.get(location, len(sphere_of)),
+        )
+        others = [location for location in mine if not location.item.advancement]
+
+        ordered: list[Any] = []
+        for group in (progression, others):
+            seen: set[str] = set()
+            firsts = [location for location in group if not (location.item.name in seen or seen.add(location.item.name))]
+            ordered += firsts + [location for location in group if location not in firsts]
+        return [
+            {
+                "player": location.player,
+                "location": location.address,
+                "item": location.item.name,
+                "where": location.name,
+                "finder": self.multiworld.get_player_name(location.player),
+            }
+            for location in ordered[:count]
+        ]
 
 
 # Module-level alias kept for the pre-0.5 world discovery convention.

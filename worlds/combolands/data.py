@@ -551,6 +551,9 @@ def guild_item_pool(seeded_guilds: Sequence[str]) -> tuple[str, ...]:
     return tuple(names) + (NEUTRAL_ITEM,) * len(NEUTRAL_STEPS)
 
 
+RUMOUR_ITEM = "Rumour"
+"""Filler that reveals the next Council rumour (DESIGN.md 13, row 77); only shipped with rumours on."""
+
 FILLER_ITEM = "Gold Purse"
 """+10 gold; also what core gets if it needs a spare item (DESIGN.md 13, row 39)."""
 
@@ -564,6 +567,7 @@ FILLER_WEIGHTS = MappingProxyType(
         PROGRESSIVE_MECHANICS["BuildingSupplies"]: 3,
         "Council Favour": 4,
         "Extra Week": 1,
+        RUMOUR_ITEM: 2,
     }
 )
 """What pads the pool up to the location count, and how often. Council Favour is a vote for a random
@@ -590,15 +594,19 @@ ITEM_NAME_GROUPS: Mapping[str, frozenset[str]] = MappingProxyType(
 ``!hint Slots``, ``!hint Councillors``."""
 
 
-def filler_items(count: int, rng: Random | None = None) -> tuple[str, ...]:
+def filler_items(count: int, rng: Random | None = None, rumours: bool = True) -> tuple[str, ...]:
     """``count`` weighted filler items, or plain Gold Purses without an ``rng``."""
     if rng is None:
         return (FILLER_ITEM,) * count
-    return tuple(rng.choices(tuple(FILLER_WEIGHTS), tuple(FILLER_WEIGHTS.values()), k=count))
+    weights = {name: weight for name, weight in FILLER_WEIGHTS.items() if rumours or name != RUMOUR_ITEM}
+    return tuple(rng.choices(tuple(weights), tuple(weights.values()), k=count))
 
 
 def item_pool(
-    seeded_guilds: Sequence[str], seeded_councillors: Sequence[str] = (), rng: Random | None = None
+    seeded_guilds: Sequence[str],
+    seeded_councillors: Sequence[str] = (),
+    rng: Random | None = None,
+    rumours: bool = True,
 ) -> tuple[str, ...]:
     """The complete item pool for one seed: exactly one item per location, padded with filler."""
     real = (
@@ -609,7 +617,7 @@ def item_pool(
     )
     padding = len(LOCATION_ORDER) - len(real)
     assert padding >= 0, f"{len(real)} items for {len(LOCATION_ORDER)} locations: add locations"
-    return real + filler_items(padding, rng)
+    return real + filler_items(padding, rng, rumours)
 
 
 def free_mechanics(pool: Sequence[str]) -> tuple[str, ...]:

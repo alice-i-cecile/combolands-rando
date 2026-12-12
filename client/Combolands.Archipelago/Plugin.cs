@@ -256,6 +256,7 @@ namespace Combolands.Archipelago
                 if (slotData != null)
                 {
                     ApState.Data.BuildingTierSeed = slotData.BuildingTierSeed;
+                    ApState.Data.Rumours = slotData.Rumours ?? new List<RumourData>();
                     ApState.Save();
                 }
 
@@ -332,6 +333,7 @@ namespace Combolands.Archipelago
 
                 Slots.OnSlotItem(item);
                 RerollLock.OnItem(item);
+                if (string.Equals(item, Rumours.Item, StringComparison.Ordinal)) Rumours.Reveal("gift");
                 GuildLevels.SyncAll();
             }
             catch (Exception e)

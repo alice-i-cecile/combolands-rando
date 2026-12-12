@@ -40,6 +40,9 @@ namespace Combolands.Archipelago
         /// <summary>Seed for the building-tier shuffle; 0 (or absent) means vanilla tiers.</summary>
         [JsonProperty("building_tier_seed")] public uint BuildingTierSeed { get; set; }
 
+        /// <summary>Council rumours in reveal order (DESIGN 13, row 77); absent from older worlds.</summary>
+        [JsonProperty("rumours")] public List<RumourData> Rumours { get; set; }
+
         /// <summary>Step order of the progressive guild items: "major" and "neutral".</summary>
         [JsonProperty("guild_steps")] public Dictionary<string, List<string>> GuildSteps { get; set; }
     }
@@ -241,6 +244,12 @@ namespace Combolands.Archipelago
         internal void SetHintStatus(int findingPlayer, long locationId, HintStatus status)
         {
             _commands.Enqueue(session => session.Hints.UpdateHintStatus(findingPlayer, locationId, status));
+        }
+
+        /// <summary>Record a rumour as a real server hint (free; the server skips one it already has).</summary>
+        internal void CreateHint(int findingPlayer, long locationId)
+        {
+            _commands.Enqueue(session => session.Hints.CreateHints(findingPlayer, HintStatus.Unspecified, locationId));
         }
 
         internal void ReportGoal()

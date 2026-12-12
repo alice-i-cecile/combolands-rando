@@ -67,6 +67,10 @@ namespace Combolands.Archipelago
         /// <summary>Seed for the building-tier shuffle (slot_data); 0 means vanilla tiers.</summary>
         public uint BuildingTierSeed;
 
+        /// <summary>Council rumours from slot_data, and how many have been revealed (row 77).</summary>
+        public List<RumourData> Rumours = new List<RumourData>();
+        public int RumoursRevealed;
+
         /// <summary>What each copy of a major guild's progressive item unlocks, in order (slot_data).</summary>
         public List<string> GuildSteps = new List<string>();
 

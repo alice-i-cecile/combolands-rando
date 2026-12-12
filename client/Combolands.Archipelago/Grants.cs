@@ -428,6 +428,7 @@ namespace Combolands.Archipelago
             if (string.Equals(item, SlotConsumable, StringComparison.Ordinal)) { _consumableSlots++; return; }
             if (string.Equals(item, ShopSlotIndividual, StringComparison.Ordinal)) { _shopIndividuals++; return; }
             if (string.Equals(item, ShopSlotPack, StringComparison.Ordinal)) { _shopPacks++; return; }
+            if (string.Equals(item, Rumours.Item, StringComparison.Ordinal)) return; // revealed by Plugin.OnServerItem
 
             if (_unknownItems.Add(item))
             {
@@ -1090,6 +1091,8 @@ namespace Combolands.Archipelago
                 var rank = Math.Min(1 + _rankUps, 10);
                 return "Progressive Difficulty: " + (Progression.ProgressionRank)rank + " (rank " + rank + ") now selectable";
             }
+
+            if (string.Equals(item, Rumours.Item, StringComparison.Ordinal)) return "Rumour: the Council has news";
 
             string value;
             if (TryPrefix(item, GuildPrefix, out value)) return "Guild unlocked: " + value;

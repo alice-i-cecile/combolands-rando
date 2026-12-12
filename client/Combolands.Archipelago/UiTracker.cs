@@ -174,7 +174,7 @@ namespace Combolands.Archipelago
             var consumables = new[] { "Progressive Potions", "Mechanic.Blueprints", "Progressive Supplies", "Mechanic.BasicPaints", "Mechanic.AdvancedPaints" };
             var economy = new[] { "Mechanic.ShopRefresh", "Mechanic.GoldPerWeekEarly" };
             var run = new[] { "Mechanic.Council", "Mechanic.Heirlooms", "Mechanic.Endless", "Mechanic.ChooseWhenToEndMilestone" };
-            var gifts = new[] { Filler.GoldPurse, Filler.CouncilFavour, Filler.ExtraWeek };
+            var gifts = new[] { Filler.GoldPurse, Filler.CouncilFavour, Filler.ExtraWeek, Rumours.Item };
             var kinds = new[]
             {
                 Kind("Difficulty", "Progressive Difficulty", null),
