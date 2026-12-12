@@ -31,6 +31,10 @@ Room: Alice (Combolands), Autopelago, OpenTTD. Same options; apworld `e842c5fb`,
 - **Other games saw dotted names ("Mechanic.Council")** (Alice). Row 88: readable item and location
   names; world change, from the next seed.
 
+- **Bank recharge** (Alice's idea, row 89): built, from the next seed. Side find while testing: the
+  dev milestone key into Endless queues a stray `Milestone.Metropolis` check (that location no longer
+  exists; the client logs and keeps it). Harmless; worth tidying.
+
 ## 2026-12-11 (later) — second seed (archipelago.gg room, slot `Alice`)
 
 Room: Alice (Combolands), Autopelago, OpenTTD. Options: `goal: pairs`, `pairs_required: 21`,

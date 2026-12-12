@@ -117,6 +117,8 @@ class CombolandsWorld(World):
             "item_pool": dict(Counter(self.pool_names)),
             # In-game hints, revealed one at a time by the client (DESIGN.md 13, row 77).
             "rumours": self.council_rumours(),
+            # Claimed bank gifts come back every this many wins (row 89).
+            "bank_recharge_wins": data.BANK_RECHARGE_WINS,
             # Internal -> readable item and location names, for the client's network edge (row 88).
             "display_names": data.display_names(),
         }

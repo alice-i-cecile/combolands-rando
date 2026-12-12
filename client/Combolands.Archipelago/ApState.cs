@@ -70,6 +70,10 @@ namespace Combolands.Archipelago
         /// <summary>Council rumours from slot_data, and how many have been revealed (row 77).</summary>
         public List<RumourData> Rumours = new List<RumourData>();
 
+        /// <summary>Row 89: the bank recharges every this many wins (slot_data; 0 = never), and the wins so far.</summary>
+        public int BankRechargeWins;
+        public int WinsSinceRecharge;
+
         /// <summary>Order councillors join through the Progressive Council (slot_data, row 86).</summary>
         public List<string> CouncilOrder = new List<string>();
         public int RumoursRevealed;

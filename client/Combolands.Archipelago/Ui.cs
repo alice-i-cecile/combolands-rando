@@ -599,13 +599,16 @@ namespace Combolands.Archipelago
         /// <summary>The bank (DESIGN 13, row 63): banked gifts and a Claim button for each kind.</summary>
         static void DrawBankTab()
         {
+            var recharge = Filler.RechargeLine();
             if (Filler.TotalBanked == 0)
             {
                 GUILayout.Label("Nothing banked. Gifts from the multiworld wait here until you claim them, in any run.", _mutedStyle);
+                if (recharge != null) GUILayout.Label(recharge, _mutedStyle);
                 return;
             }
 
             GUILayout.Label("Gifts wait here until you claim them. Each lasts for the run you claim it in.", _mutedStyle);
+            if (recharge != null) GUILayout.Label(recharge, _textStyle);
             var kinds = Filler.AllKinds;
             for (var i = 0; i < kinds.Count; i++)
             {

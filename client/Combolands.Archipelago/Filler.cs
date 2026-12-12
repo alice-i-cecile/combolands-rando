@@ -151,6 +151,36 @@ namespace Combolands.Archipelago
             return null;
         }
 
+        /// <summary>
+        /// Row 89: every <c>BankRechargeWins</c> wins (one shared timer, wins only, so resetting runs
+        /// earns nothing), every gift already claimed comes back. Off for seeds that do not send it.
+        /// </summary>
+        internal static void OnWin()
+        {
+            var every = ApState.Data.BankRechargeWins;
+            if (every <= 0 || !ApRuntime.Authoritative) return;
+            ApState.Data.WinsSinceRecharge++;
+            if (ApState.Data.WinsSinceRecharge >= every)
+            {
+                ApState.Data.WinsSinceRecharge = 0;
+                var returned = 0;
+                foreach (var paid in ApState.Data.FillerPaid.Values) returned += paid;
+                ApState.Data.FillerPaid.Clear();
+                if (returned > 0) Ui.Notice("The bank has recharged: " + returned + " claimed gift(s) are back", Ui.RankUpColor);
+                Log.Info("bank recharged after " + every + " wins: " + returned + " gift(s) back.");
+            }
+            ApState.Save();
+        }
+
+        /// <summary>"refreshes in 2 wins", or null when the seed's bank does not recharge.</summary>
+        internal static string RechargeLine()
+        {
+            var every = ApState.Data.BankRechargeWins;
+            if (every <= 0) return null;
+            var left = Math.Max(1, every - ApState.Data.WinsSinceRecharge);
+            return "Claimed gifts come back in " + left + (left == 1 ? " win" : " wins") + ".";
+        }
+
         /// <summary>Spend one banked gift. Recorded only if the game took it.</summary>
         internal static bool Claim(string kind)
         {

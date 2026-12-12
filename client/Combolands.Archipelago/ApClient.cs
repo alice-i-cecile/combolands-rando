@@ -50,6 +50,9 @@ namespace Combolands.Archipelago
         /// <summary>Internal -> readable item and location names (row 88); absent before it.</summary>
         [JsonProperty("display_names")] public Dictionary<string, Dictionary<string, string>> DisplayNames { get; set; }
 
+        /// <summary>Claimed bank gifts come back every this many wins (row 89); 0 or absent: never.</summary>
+        [JsonProperty("bank_recharge_wins")] public int BankRechargeWins { get; set; }
+
         /// <summary>Step order of the progressive guild items: "major" and "neutral".</summary>
         [JsonProperty("guild_steps")] public Dictionary<string, List<string>> GuildSteps { get; set; }
     }

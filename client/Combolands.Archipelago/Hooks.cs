@@ -297,6 +297,7 @@ namespace Combolands.Archipelago
             if (!GameApi.TryInt(args[2], out rank)) rank = -1;
 
             RecordVictory(guildA, guildB, rank);
+            Filler.OnWin();
             RunContext.BeginRun();
         }
 

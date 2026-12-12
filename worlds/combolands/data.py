@@ -582,6 +582,10 @@ def guild_item_pool(seeded_guilds: Sequence[str]) -> tuple[str, ...]:
     return tuple(names) + (NEUTRAL_ITEM,) * len(NEUTRAL_STEPS)
 
 
+BANK_RECHARGE_WINS = 3
+"""Every third win, gifts already claimed from the bank come back (DESIGN.md 13, row 89). Sent in
+slot_data so seeds from before it keep a bank that never recharges."""
+
 RUMOUR_ITEM = "Rumour"
 """Filler that reveals the next Council rumour (DESIGN.md 13, row 77); only shipped with rumours on."""
 
