@@ -47,18 +47,24 @@ class ShuffleBuildingTiers(Toggle):
     display_name = "Shuffle Building Tiers"
 
 
-class CouncilRumours(Range):
-    """How many Council rumours this seed holds: in-game hints, each naming where one of your items is.
+class CouncilRumours(Choice):
+    """How often the Council reveals a rumour: an in-game hint naming where one of your items is.
 
-    A rumour is revealed whenever you complete a council request, and by Rumour gifts. Rumours favour
-    progression items you can use soonest, then anything else you are missing. 0 turns them off (and
-    removes Rumour gifts from the filler).
+    Rumours point at items you are still missing, the ones you can use soonest first; there is one for
+    every real item you have not found, so they last the whole seed. Rumour gifts each reveal one.
+
+    off: no rumours, and no Rumour gifts.
+    sparse: a completed hard request reveals one.
+    normal: a medium request reveals one, a hard request two. Easy requests reveal none.
+    generous: every completed request reveals one, a hard request two.
     """
 
     display_name = "Council Rumours"
-    range_start = 0
-    range_end = 40
-    default = 12
+    option_off = 0
+    option_sparse = 1
+    option_normal = 2
+    option_generous = 3
+    default = 2
 
 
 @dataclass

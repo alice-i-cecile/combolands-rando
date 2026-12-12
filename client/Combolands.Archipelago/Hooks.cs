@@ -434,7 +434,7 @@ namespace Combolands.Archipelago
             if (string.Equals(questType, "None", StringComparison.Ordinal)) return;
 
             Emit(Ids.Quest(questType));
-            Rumours.Reveal("request");
+            Rumours.OnRequestCompleted(quest);
         }
 
         // ---- endless ----

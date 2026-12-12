@@ -53,6 +53,9 @@ namespace Combolands.Archipelago
         /// <summary>Claimed bank gifts come back every this many wins (row 89); 0 or absent: never.</summary>
         [JsonProperty("bank_recharge_wins")] public int BankRechargeWins { get; set; }
 
+        /// <summary>Row 96: "off", "sparse", "normal" or "generous"; absent in older seeds.</summary>
+        [JsonProperty("rumour_rate")] public string RumourRate { get; set; }
+
         /// <summary>Step order of the progressive guild items: "major" and "neutral".</summary>
         [JsonProperty("guild_steps")] public Dictionary<string, List<string>> GuildSteps { get; set; }
     }
@@ -492,6 +495,7 @@ namespace Combolands.Archipelago
 
                 var captured = name;
                 var source = ItemSource(session, item);
+                if (item.Player != null && item.LocationId >= 0) Rumours.NoteReceived(item.Player.Slot, item.LocationId);
                 MainThread.Post(() => Plugin.OnServerItem(captured, source));
             }
         }

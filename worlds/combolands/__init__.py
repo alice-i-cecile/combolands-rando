@@ -117,6 +117,7 @@ class CombolandsWorld(World):
             "item_pool": dict(Counter(self.pool_names)),
             # In-game hints, revealed one at a time by the client (DESIGN.md 13, row 77).
             "rumours": self.council_rumours(),
+            "rumour_rate": self.options.council_rumours.current_key,
             # Claimed bank gifts come back every this many wins (row 89).
             "bank_recharge_wins": data.BANK_RECHARGE_WINS,
             # Internal -> readable item and location names, for the client's network edge (row 88).
@@ -124,11 +125,13 @@ class CombolandsWorld(World):
         }
 
     def council_rumours(self) -> list[dict[str, Any]]:
-        """Where some of this player's items are, in reveal order: progression first, earliest sphere
-        first (each item name once before any repeats), then everything else, shuffled."""
-        count = self.options.council_rumours.value
-        if count <= 0:
+        """Where this player's real items are, in reveal order: progression first, earliest sphere first
+        (each item name once before any repeats), then everything else, shuffled. Every real item is
+        listed, so rumours never run out before the seed does (row 96); gifts are left out. The client
+        skips entries that have gone stale (item found, location checked or already hinted)."""
+        if self.options.council_rumours.value == 0:
             return []
+        gifts = frozenset(data.display_item(name) for name in data.FILLER_WEIGHTS)
         mine = [
             location
             for location in self.multiworld.get_filled_locations()
@@ -136,6 +139,8 @@ class CombolandsWorld(World):
             and location.item.player == self.player
             and location.item.code is not None
             and location.address is not None
+            # A progressive mechanic's first copy is its unlock (progression); later copies are gifts.
+            and (location.item.advancement or location.item.name not in gifts)
         ]
         sphere_of: dict[Any, int] = {}
         for index, sphere in enumerate(self.multiworld.get_spheres()):
@@ -161,7 +166,7 @@ class CombolandsWorld(World):
                 "where": location.name,
                 "finder": self.multiworld.get_player_name(location.player),
             }
-            for location in ordered[:count]
+            for location in ordered
         ]
 
 

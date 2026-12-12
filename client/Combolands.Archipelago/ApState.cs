@@ -72,6 +72,9 @@ namespace Combolands.Archipelago
 
         /// <summary>Row 89: the bank recharges every this many wins (slot_data; 0 = never), and the wins so far.</summary>
         public int BankRechargeWins;
+
+        /// <summary>Row 96 rumour rate from slot_data; null for older seeds (every request reveals one).</summary>
+        public string RumourRate;
         public int WinsSinceRecharge;
 
         /// <summary>Order councillors join through the Progressive Council (slot_data, row 86).</summary>
