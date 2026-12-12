@@ -40,6 +40,12 @@ namespace Combolands.Archipelago
         static Harmony _harmony;
         static bool _poolRefreshPending;
 
+        /// <summary>Rebuild the draft pool on the next frame (new content outside the item stream).</summary>
+        internal static void RequestPoolRefresh()
+        {
+            _poolRefreshPending = true;
+        }
+
         internal static string ServerText
         {
             get { return _server == null ? "" : _server.Value; }

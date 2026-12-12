@@ -19,6 +19,9 @@ Room: Alice (Combolands), Autopelago, OpenTTD. Same options; apworld `e842c5fb`,
 
 - **Summary should show recent checks and what they sent** (Alice). Done as row 84, pending install.
 
+- **Arcane arrived as an item, without its quest** (Alice). Row 85: the secret guilds are now earned
+  by their councillor's first vote; world change, so from the next seed.
+
 ## 2026-12-11 (later) — second seed (archipelago.gg room, slot `Alice`)
 
 Room: Alice (Combolands), Autopelago, OpenTTD. Options: `goal: pairs`, `pairs_required: 21`,

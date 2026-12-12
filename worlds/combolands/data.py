@@ -72,9 +72,13 @@ def guild_item_name(guild: str) -> str:
 
 
 def guild_copies(guild: str, seeded: bool) -> int:
-    """How many copies of ``guild_item_name(guild)`` one seed ships."""
+    """How many copies of ``guild_item_name(guild)`` one seed ships.
+
+    The secret guilds ship none: Arcane and Rogues are earned in play, by the first Wizard / Spymaster
+    vote (``Unlock.<G>``), as in vanilla (DESIGN.md 13, row 85). Their ``Guild.<G>`` names stay
+    registered so ids are stable."""
     if guild in MINOR_GUILDS:
-        return 1
+        return 0
     return len(GUILD_STEPS) - (1 if seeded else 0)
 
 
@@ -349,6 +353,7 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
         rules[f"Quest.{quest}"] = RuleSpec(RULE_ITEMS, items=items)
 
     for guild in GUILDS:
+        # The secret guilds' entries are replaced below, once their earned route is defined (row 85).
         rules[f"Faction.{guild}"] = RuleSpec(RULE_GUILDS, guilds=(guild,))
 
     for location in CACHE_LOCATIONS:
@@ -400,6 +405,9 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
     }
     rules["Unlock.Arcane"] = earned["Wizard"]
     rules["Unlock.Rogues"] = earned["Spymaster"]
+    # The secret guilds are earned by those same votes (row 85), so winning with one needs that route.
+    rules["Faction.Arcane"] = earned["Wizard"]
+    rules["Faction.Rogues"] = earned["Spymaster"]
     for name in ALL_COUNCILLORS:
         rules[f"{COUNCIL_TIER_PREFIX}{name}"] = earned.get(name) or RuleSpec(
             RULE_ITEMS, items=(MECHANIC_COUNCIL, councillor_item_name(name))
@@ -524,7 +532,7 @@ FIXED_ITEMS: tuple[str, ...] = (
 """Shipped in every seed regardless of options, besides Rank Ups and guilds."""
 
 GUILD_POOL_COUNT = (
-    len(MAJOR_GUILDS) * len(GUILD_STEPS) - SEEDED_GUILD_COUNT + len(MINOR_GUILDS) + len(NEUTRAL_STEPS)
+    len(MAJOR_GUILDS) * len(GUILD_STEPS) - SEEDED_GUILD_COUNT + len(NEUTRAL_STEPS)
 )
 """Every guild-item copy in a seed; constant, because seeding always removes three first steps."""
 
@@ -575,9 +583,9 @@ councillor the player has; Extra Week adds one to the current stage (row 62)."""
 
 ITEM_NAME_GROUPS: Mapping[str, frozenset[str]] = MappingProxyType(
     {
-        **{guild: frozenset({guild_item_name(guild)}) for guild in GUILDS},
+        **{guild: frozenset({guild_item_name(guild)}) for guild in MAJOR_GUILDS},
         NEUTRAL: frozenset({NEUTRAL_ITEM}),
-        "Guilds": frozenset(GUILD_ITEM_NAMES + (NEUTRAL_ITEM,)),
+        "Guilds": frozenset(tuple(guild_item_name(guild) for guild in MAJOR_GUILDS) + (NEUTRAL_ITEM,)),
         "Councillors": frozenset(COUNCILLOR_ITEMS),
         "Mechanics": frozenset(MECHANIC_ITEMS),
         "Paints": frozenset({mechanic_item("BasicPaints"), mechanic_item("AdvancedPaints")}),

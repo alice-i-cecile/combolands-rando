@@ -1101,6 +1101,10 @@ namespace Combolands.Archipelago
             // heirlooms hold the Bookshelf, the Jewellery Box, the Uncommon Tome and most gems
             // (DESIGN 13, row 48), so they must come with it from the start, as in vanilla.
             if (string.Equals(guild, "Neutral", StringComparison.Ordinal)) return true;
+            // The secret guilds are earned by their first vote's check (row 85); older seeds still send
+            // Guild.Arcane / Guild.Rogues as items, which keep working.
+            if (string.Equals(guild, "Arcane", StringComparison.Ordinal) && ApState.IsDone("Unlock.Arcane")) return true;
+            if (string.Equals(guild, "Rogues", StringComparison.Ordinal) && ApState.IsDone("Unlock.Rogues")) return true;
             return _seededGuilds.Contains(guild) || _guilds.Contains(guild);
         }
 

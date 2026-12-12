@@ -175,12 +175,19 @@ def check_rules(data: ModuleType) -> str:
             f"Quest.{quest}: should need {expected}",
         )
 
-    for guild in data.GUILDS:
+    for guild in data.MAJOR_GUILDS:
         require(
             rules[f"Faction.{guild}"].kind == data.RULE_GUILDS
             and rules[f"Faction.{guild}"].guilds == (guild,),
             f"Faction.{guild}: must need Guild.{guild}",
         )
+    # The secret guilds are earned by their first vote, so winning with one needs that route (row 85).
+    for guild in data.MINOR_GUILDS:
+        require(
+            rules[f"Faction.{guild}"] == rules[f"Unlock.{guild}"],
+            f"Faction.{guild}: must follow Unlock.{guild}",
+        )
+        require(data.guild_copies(guild, False) == 0, f"{guild}: secret guilds ship no item")
 
     for count, location in enumerate(data.WIN_COUNT_LOCATIONS, start=1):
         spec = rules[location]

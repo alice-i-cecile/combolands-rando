@@ -252,7 +252,13 @@ namespace Combolands.Archipelago
                 var group = new Group { Title = kind.Title, Lines = new List<Row>() };
 
                 // Guilds: each progressive item's progress and what comes next, then Arcane and Rogues.
-                if (kind.Prefix == "Guild.") AddGuildProgress(ref group, pool, received);
+                if (kind.Prefix == "Guild.")
+                {
+                    AddGuildProgress(ref group, pool, received);
+                    // Seeds from row 85 on earn the secret guilds instead of sending them.
+                    if (!pool.ContainsKey("Guild.Arcane")) AddEarnedGuild(ref group, "Arcane", "Unlock.Arcane", "Wizard");
+                    if (!pool.ContainsKey("Guild.Rogues")) AddEarnedGuild(ref group, "Rogues", "Unlock.Rogues", "Spymaster");
+                }
                 if (kind.Prefix == "Councillor.")
                 {
                     AddStarting(ref group, ApState.Data.SeededCouncillors, "start");
@@ -359,6 +365,17 @@ namespace Combolands.Archipelago
                 group.Done++;
                 group.Lines.Add(new Row(Paint(Spaced(names[i]), ItemColor, true) + "   " + Paint(tag, GoalColor, true)));
             }
+        }
+
+        /// <summary>A secret guild, earned by its councillor's first vote rather than sent (row 85).</summary>
+        static void AddEarnedGuild(ref Group group, string guild, string check, string councillor)
+        {
+            var done = ApState.IsDone(check);
+            group.Total++;
+            if (done) group.Done++;
+            var note = "earned with the first " + councillor + " vote";
+            group.Lines.Add(new Row((done ? Paint(guild, ItemColor, true) : Paint(guild, MutedColor, false)) + "   " +
+                                    Paint(note, done ? GoalColor : MutedColor, done)));
         }
 
         /// <summary>The Wizard and the Spymaster are earned by their unlock checks, never sent as items.</summary>

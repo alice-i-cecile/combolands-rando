@@ -304,8 +304,16 @@ namespace Combolands.Archipelago
                         var unlock = name == "Wizard" ? "Unlock.Arcane" : "Unlock.Rogues";
                         var first = !ApState.IsDone(unlock);
                         Hooks.Emit(unlock);
-                        // That check unlocks the councillor for good; let their favours roll from now on.
-                        if (first) GameApi.InvokeByName(GameApi.FindSingleton(Symbols.ConsumablesPool), Symbols.RefreshPool);
+                        // That check unlocks the councillor for good, and the secret guild with it (row 85):
+                        // let their favours roll and the guild's content draft from now on.
+                        if (first)
+                        {
+                            GameApi.InvokeByName(GameApi.FindSingleton(Symbols.ConsumablesPool), Symbols.RefreshPool);
+                            Grants.InvalidateTagCache();
+                            Plugin.RequestPoolRefresh();
+                            GuildLevels.SyncAll();
+                            Ui.Notice("Secret guild found: " + (name == "Wizard" ? "Arcane" : "Rogues"), Ui.RankUpColor);
+                        }
                     }
 
                     CheckTopTier(__instance, character, name);
