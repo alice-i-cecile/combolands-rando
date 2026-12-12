@@ -28,6 +28,10 @@ namespace Combolands.Archipelago
         internal const string HeirloomsPrefix = "Heirlooms.";
         internal const string ProgressivePrefix = "Progressive ";
         internal const string CouncillorPrefix = "Councillor.";
+        /// <summary>Row 86: the Council and every councillor as one chain, in slot_data's council_order.</summary>
+        internal const string CouncilItem = "Progressive Council";
+        const int CouncilOpening = 3;
+        static int _councilCopies;
         internal const string MechanicPrefix = "Mechanic.";
         internal const string BlueprintPack = "Progressive Blueprint Pack";
         internal const string HeirloomPack = "Progressive Heirloom Pack";
@@ -162,7 +166,7 @@ namespace Combolands.Archipelago
         {
             return item.StartsWith(ProgressivePrefix, StringComparison.Ordinal) &&
                    item != RankUp && item != BlueprintPack && item != HeirloomPack && item != CouncillorPack &&
-                   item != "Progressive Rewind" &&
+                   item != "Progressive Rewind" && item != CouncilItem &&
                    !Filler.IsFiller(item);
         }
 
@@ -183,6 +187,7 @@ namespace Combolands.Archipelago
             _seededGuilds.Clear();
             _councillors.Clear();
             _mechanics.Clear();
+            _councilCopies = 0;
             _blueprintPackTier = 0;
             _heirloomPackTier = 0;
             _councillorPackTier = 0;
@@ -232,6 +237,7 @@ namespace Combolands.Archipelago
             var received = ApState.Data.Received;
             for (var i = 0; i < received.Count; i++) Parse(received[i]);
             ExpandGuildSteps();
+            ExpandCouncil();
 
             // Tag batches are resolved lazily, on the first predicate that needs them: a login can
             // replay dozens of items at once, and resolving every guild track per item would be a
@@ -242,6 +248,37 @@ namespace Combolands.Archipelago
             _fingerprint = fingerprint;
             if (changed) _contentVersion++;
             return changed;
+        }
+
+        /// <summary>
+        /// Row 86: the first Progressive Council unlocks the Council and the first three councillors
+        /// of the seed's order; each further copy adds the next councillor.
+        /// </summary>
+        static void ExpandCouncil()
+        {
+            if (_councilCopies <= 0) return;
+            _mechanics.Add("Council");
+            var order = ApState.Data.CouncilOrder;
+            if (order == null) return;
+            var count = Math.Min(order.Count, CouncilOpening + _councilCopies - 1);
+            for (var i = 0; i < count; i++) _councillors.Add(order[i]);
+        }
+
+        /// <summary>The councillors held through the chain, in the order they joined.</summary>
+        internal static List<string> CouncilMembers()
+        {
+            var result = new List<string>();
+            var order = ApState.Data.CouncilOrder;
+            if (_councilCopies <= 0 || order == null) return result;
+            var count = Math.Min(order.Count, CouncilOpening + _councilCopies - 1);
+            for (var i = 0; i < count; i++) result.Add(order[i]);
+            return result;
+        }
+
+        /// <summary>True when this seed sends the Council as a chain (row 86).</summary>
+        internal static bool CouncilIsChain
+        {
+            get { return IsSeedItem(CouncilItem); }
         }
 
         /// <summary>
@@ -375,6 +412,11 @@ namespace Combolands.Archipelago
             if (string.Equals(item, RankUp, StringComparison.Ordinal))
             {
                 _rankUps++;
+                return;
+            }
+            if (string.Equals(item, CouncilItem, StringComparison.Ordinal))
+            {
+                _councilCopies++;
                 return;
             }
 
@@ -595,10 +637,19 @@ namespace Combolands.Archipelago
                 GameApi.ReadNameList(track.Config, Symbols.StartingMechanics, names);
                 // Anything this seed sends as an item stays an item: Neutral, which is always held, starts
                 // with Heirlooms, Blueprints, BuildingSupplies and GoldPerWeekEarly in vanilla (row 52).
-                for (var i = 0; i < names.Count; i++) if (!IsSeedItem(Filler.ItemForMechanic(names[i]))) _baselineMechanics.Add(names[i]);
+                for (var i = 0; i < names.Count; i++)
+                {
+                    if (names[i] == "Council" && CouncilIsChain) continue; // the chain's first copy (row 86)
+                    if (!IsSeedItem(Filler.ItemForMechanic(names[i]))) _baselineMechanics.Add(names[i]);
+                }
 
                 GameApi.ReadNameList(track.Config, Symbols.StartingCharacters, names);
-                for (var i = 0; i < names.Count; i++) if (!IsSeedItem(CouncillorPrefix + names[i])) _baselineCouncillors.Add(names[i]);
+                // With the chain (row 86) no councillor starts unlocked; otherwise vanilla's starting ones
+                // are free unless the seed sends them.
+                for (var i = 0; i < names.Count; i++)
+                {
+                    if (!CouncilIsChain && !IsSeedItem(CouncillorPrefix + names[i])) _baselineCouncillors.Add(names[i]);
+                }
             }
 
             // Where do the collection pieces come from? Not from any level (no placement line), so check
@@ -1181,6 +1232,12 @@ namespace Combolands.Archipelago
             }
 
             if (string.Equals(item, Rumours.Item, StringComparison.Ordinal)) return "Rumour: the Council has news";
+            if (string.Equals(item, CouncilItem, StringComparison.Ordinal))
+            {
+                var members = CouncilMembers();
+                if (_councilCopies == 1) return "Council unlocked: " + string.Join(", ", members.ToArray());
+                return members.Count > 0 ? "Councillor joined: " + members[members.Count - 1] : "Progressive Council";
+            }
 
             string value;
             if (TryPrefix(item, GuildPrefix, out value)) return "Guild unlocked: " + value;

@@ -69,6 +69,9 @@ namespace Combolands.Archipelago
 
         /// <summary>Council rumours from slot_data, and how many have been revealed (row 77).</summary>
         public List<RumourData> Rumours = new List<RumourData>();
+
+        /// <summary>Order councillors join through the Progressive Council (slot_data, row 86).</summary>
+        public List<string> CouncilOrder = new List<string>();
         public int RumoursRevealed;
 
         /// <summary>What each copy of a major guild's progressive item unlocks, in order (slot_data).</summary>

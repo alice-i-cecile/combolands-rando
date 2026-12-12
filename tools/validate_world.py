@@ -232,9 +232,19 @@ def check_rules(data: ModuleType) -> str:
 
 
 def check_item_counts(data: ModuleType) -> str:
-    content = len(data.content_item_names(data.COUNCILLOR_NAMES[: data.SEEDED_COUNCILLOR_COUNT]))
-    expected_content = len(data.COUNCILLOR_ITEMS) - data.SEEDED_COUNCILLOR_COUNT
+    content = len(data.content_item_names())
+    # The Council chain: one copy for the Council and its first three, one per further councillor (row 86).
+    expected_content = 1 + len(data.COUNCILLOR_NAMES) - data.COUNCIL_OPENING
     require(content == expected_content, f"content items: {content}, expected {expected_content}")
+    order = data.council_order(random.Random(7))
+    require(sorted(order) == sorted(data.COUNCILLOR_NAMES), "council_order must list every itemised councillor once")
+    needed = data.council_copies(order)
+    require(needed[data.MECHANIC_COUNCIL] == 1, "the Council comes with the first Progressive Council")
+    require(max(needed.values()) == data.COUNCIL_COPIES, "the last councillor needs every Progressive Council copy")
+    require(
+        sorted(needed[data.councillor_item_name(name)] for name in order[: data.COUNCIL_OPENING]) == [1] * data.COUNCIL_OPENING,
+        "the first three councillors come with the Council",
+    )
     filler = TOTAL_ITEMS - data.FIXED_ITEM_COUNT - content
     require(filler >= 0, f"fixed {data.FIXED_ITEM_COUNT} + content {content} exceed the location count {TOTAL_ITEMS}")
     council = tuple(name.split(".", 1)[1] for name in data.LOCATION_ORDER if name.startswith(data.COUNCIL_TIER_PREFIX))
@@ -282,11 +292,12 @@ def check_item_pools(data: ModuleType) -> str:
             missing = set(pool) - set(registry)
             require(not missing, f"{context}: unregistered item names {sorted(missing)}")
 
-            seeded_items = {data.councillor_item_name(name) for name in councillors}
             require(
-                not seeded_items & set(pool),
-                f"{context}: seeded councillors {sorted(seeded_items & set(pool))} are also items",
+                not set(data.COUNCILLOR_ITEMS) & set(pool) and data.MECHANIC_COUNCIL not in pool,
+                f"{context}: councillors and the Council come only through the Progressive Council (row 86)",
             )
+            council = sum(name == data.COUNCIL_ITEM for name in pool)
+            require(council == data.COUNCIL_COPIES, f"{context}: {council} Progressive Council copies")
 
             # Every seed ships every mechanic (DESIGN.md 13, row 23), so none is ever free.
             missing_mechanics = sorted(set(data.MECHANIC_ITEMS) - set(pool))

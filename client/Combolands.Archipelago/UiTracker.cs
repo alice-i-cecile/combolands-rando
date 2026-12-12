@@ -261,6 +261,7 @@ namespace Combolands.Archipelago
                 }
                 if (kind.Prefix == "Councillor.")
                 {
+                    AddCouncilChain(ref group, pool, received);
                     AddStarting(ref group, ApState.Data.SeededCouncillors, "start");
                     AddEarned(ref group, "Wizard", "Unlock.Arcane", "Arcane");
                     AddEarned(ref group, "Spymaster", "Unlock.Rogues", "Rogues");
@@ -364,6 +365,28 @@ namespace Combolands.Archipelago
                 group.Total++;
                 group.Done++;
                 group.Lines.Add(new Row(Paint(Spaced(names[i]), ItemColor, true) + "   " + Paint(tag, GoalColor, true)));
+            }
+        }
+
+        /// <summary>
+        /// Row 86: "Council  n/11" (hintable), then the councillors who have joined, in order. Who comes
+        /// next stays unknown, as the order is part of the seed.
+        /// </summary>
+        static void AddCouncilChain(ref Group group, Dictionary<string, int> pool, Dictionary<string, int> received)
+        {
+            int total;
+            if (!pool.TryGetValue(Grants.CouncilItem, out total)) return;
+            int got;
+            received.TryGetValue(Grants.CouncilItem, out got);
+            got = Math.Min(got, total);
+            group.Total += total;
+            group.Done += got;
+            var label = "Council  " + got + "/" + total + (got == 0 ? "   " + Paint("next: the Council and three councillors", MutedColor, false) : "");
+            group.Lines.Add(new Row(got >= total ? Paint(label, ItemColor, true) : Paint(label, got > 0 ? Theme.Ink : MutedColor, got > 0),
+                                    Grants.CouncilItem, got < total));
+            foreach (var member in Grants.CouncilMembers())
+            {
+                group.Lines.Add(new Row("   " + Paint(Spaced(member), ItemColor, true)));
             }
         }
 

@@ -465,6 +465,31 @@ COUNCILLOR_ITEMS: tuple[str, ...] = tuple(f"Councillor.{name}" for name in COUNC
 def councillor_item_name(name: str) -> str:
     return f"Councillor.{name}"
 
+
+COUNCIL_ITEM = "Progressive Council"
+"""One chain for the whole Council (DESIGN.md 13, row 86): the first copy unlocks the Council with
+its first ``COUNCIL_OPENING`` councillors (requests draw three), each later copy adds the next
+councillor in the seed's ``council_order``. Rules still name ``Mechanic.Council`` and
+``Councillor.<X>``; ``Rules.py`` turns them into copy counts with ``council_copies``."""
+
+COUNCIL_OPENING = 3
+
+COUNCIL_COPIES = 1 + len(COUNCILLOR_NAMES) - COUNCIL_OPENING
+"""Copies shipped: one for the Council and its first three, then one per remaining councillor."""
+
+
+def council_order(rng: Random) -> tuple[str, ...]:
+    """The order councillors join, fixed per seed."""
+    return tuple(rng.sample(COUNCILLOR_NAMES, len(COUNCILLOR_NAMES)))
+
+
+def council_copies(order: Sequence[str]) -> dict[str, int]:
+    """Rule item name → copies of ``COUNCIL_ITEM`` needed, for one seed's ``order``."""
+    needed = {MECHANIC_COUNCIL: 1}
+    for index, name in enumerate(order):
+        needed[councillor_item_name(name)] = 1 if index < COUNCIL_OPENING else index - COUNCIL_OPENING + 2
+    return needed
+
 # The GameMechanicUnlock names.  Ranks is omitted: Archipelago owns the rank gate.
 MECHANIC_NAMES: tuple[str, ...] = (
     # Every seed ships all of these (DESIGN.md 13, row 23). Absent: Shop (structural, always available), Gold (the run economy, always
@@ -476,10 +501,10 @@ MECHANIC_NAMES: tuple[str, ...] = (
     "Blueprints",
     "ChooseWhenToEndMilestone",
     "Endless",
-    "Council",
     "Rerolls",
     "Removes",
     "Dismisses",
+    # Council is absent too: it is the first step of the Progressive Council chain (row 86).
     # Heirlooms is deliberately absent too: runs start with it, so the one starting heirloom slot is
     # usable from the first run (DESIGN.md 13, row 80). Vanilla's Neutral starting mechanics grant it.
     "BuildingSupplies",
@@ -541,12 +566,11 @@ FIXED_ITEM_COUNT = RANK_UP_COUNT + GUILD_POOL_COUNT + len(FIXED_ITEMS)
 
 
 def content_item_names(seeded_councillors: Sequence[str] = ()) -> tuple[str, ...]:
-    """Every unseeded councillor. Buildings and heirlooms come through the guild items.
+    """The Council chain: the Council and every councillor, as ``COUNCIL_COPIES`` copies of one
+    progressive item (row 86). Buildings and heirlooms come through the guild items.
 
-    Every seed ships all of them, so no content is ever locked for a whole seed (DESIGN.md 13,
-    row 30, which retired ``item_bias``)."""
-    seeded = frozenset(councillor_item_name(name) for name in seeded_councillors)
-    return tuple(item for item in COUNCILLOR_ITEMS if item not in seeded)
+    ``seeded_councillors`` is kept for older callers and ignored: no councillor starts unlocked."""
+    return (COUNCIL_ITEM,) * COUNCIL_COPIES
 
 
 def guild_item_pool(seeded_guilds: Sequence[str]) -> tuple[str, ...]:
@@ -586,7 +610,8 @@ ITEM_NAME_GROUPS: Mapping[str, frozenset[str]] = MappingProxyType(
         **{guild: frozenset({guild_item_name(guild)}) for guild in MAJOR_GUILDS},
         NEUTRAL: frozenset({NEUTRAL_ITEM}),
         "Guilds": frozenset(tuple(guild_item_name(guild) for guild in MAJOR_GUILDS) + (NEUTRAL_ITEM,)),
-        "Councillors": frozenset(COUNCILLOR_ITEMS),
+        "Councillors": frozenset({COUNCIL_ITEM}),
+        "Council": frozenset({COUNCIL_ITEM}),
         "Mechanics": frozenset(MECHANIC_ITEMS),
         "Paints": frozenset({mechanic_item("BasicPaints"), mechanic_item("AdvancedPaints")}),
         "Slots": frozenset(SLOT_ITEMS),
@@ -651,6 +676,7 @@ def build_item_registry() -> dict[str, int]:
         + GUILD_ITEM_NAMES
         + (NEUTRAL_ITEM,)
         + COUNCILLOR_ITEMS
+        + (MECHANIC_COUNCIL, COUNCIL_ITEM)
         + MECHANIC_ITEMS
         + SLOT_ITEMS
         + SHOP_SLOT_ITEMS

@@ -44,6 +44,9 @@ namespace Combolands.Archipelago
         /// <summary>Council rumours in reveal order (DESIGN 13, row 77); absent from older worlds.</summary>
         [JsonProperty("rumours")] public List<RumourData> Rumours { get; set; }
 
+        /// <summary>The order councillors join through the Progressive Council (row 86); absent before it.</summary>
+        [JsonProperty("council_order")] public List<string> CouncilOrder { get; set; }
+
         /// <summary>Step order of the progressive guild items: "major" and "neutral".</summary>
         [JsonProperty("guild_steps")] public Dictionary<string, List<string>> GuildSteps { get; set; }
     }

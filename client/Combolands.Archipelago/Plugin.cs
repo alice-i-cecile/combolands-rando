@@ -275,6 +275,7 @@ namespace Combolands.Archipelago
                 {
                     ApState.Data.BuildingTierSeed = slotData.BuildingTierSeed;
                     ApState.Data.Rumours = slotData.Rumours ?? new List<RumourData>();
+                    ApState.Data.CouncilOrder = slotData.CouncilOrder ?? new List<string>();
                     ApState.Save();
                 }
 

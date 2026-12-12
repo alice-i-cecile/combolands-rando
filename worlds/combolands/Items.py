@@ -21,6 +21,7 @@ assert len(set(ITEM_NAME_TO_ID.values())) == len(ITEM_NAME_TO_ID), "duplicate it
 _PROGRESSION_ITEMS = frozenset(
     (
         data.RANK_UP_ITEM,
+        data.COUNCIL_ITEM,
         *data.GUILD_ITEM_NAMES,
         *data.LOGIC_REQUIRED_MECHANICS,
         # Anything any access rule can depend on, or the fill would not count it.

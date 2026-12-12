@@ -43,6 +43,7 @@ class CombolandsWorld(World):
     """The three major guilds unlocked from the start of this seed."""
 
     seeded_councillors: tuple[str, ...]
+    council_order: tuple[str, ...]
     """The three councillors unlocked from the start of this seed (bare names)."""
 
     building_tier_seed: int
@@ -58,8 +59,9 @@ class CombolandsWorld(World):
         chosen = frozenset(self.random.sample(data.MAJOR_GUILDS, data.SEEDED_GUILD_COUNT))
         self.seeded_guilds = tuple(guild for guild in data.MAJOR_GUILDS if guild in chosen)
 
-        councillors = frozenset(self.random.sample(data.COUNCILLOR_NAMES, data.SEEDED_COUNCILLOR_COUNT))
-        self.seeded_councillors = tuple(name for name in data.COUNCILLOR_NAMES if name in councillors)
+        # No councillor starts unlocked: the Council and all of them come as one chain (row 86).
+        self.seeded_councillors = ()
+        self.council_order = data.council_order(self.random)
         self.pool_names = data.item_pool(
             self.seeded_guilds, self.seeded_councillors, self.random, rumours=self.options.council_rumours.value > 0
         )
@@ -68,9 +70,9 @@ class CombolandsWorld(World):
             self.random.randint(1, 2**31 - 1) if self.options.shuffle_building_tiers else 0
         )
 
-        # Councillors (the three seeded ones included) do nothing until Council arrives, and 31
-        # checks wait on it, so ask the fill for an early spot (DESIGN.md 13, row 54).
-        self.multiworld.early_items[self.player][data.MECHANIC_COUNCIL] = 1
+        # The chain's first copy is the Council itself, and 31 checks wait on it, so ask the fill
+        # for an early spot (DESIGN.md 13, rows 54, 86).
+        self.multiworld.early_items[self.player][data.COUNCIL_ITEM] = 1
 
         if self.options.goal.value == Goal.option_pairs:
             pair_count = self.options.pairs_required.value
@@ -101,6 +103,8 @@ class CombolandsWorld(World):
             "game_build": data.GAME_BUILD,
             "seeded_guilds": list(self.seeded_guilds),
             "seeded_councillors": list(self.seeded_councillors),
+            # The order councillors join through the Progressive Council (row 86).
+            "council_order": list(self.council_order),
             "required_pairs": list(self.required_pairs),
             "goal": self.options.goal.current_key,
             "rank_ups_required": data.RANK_UP_COUNT,

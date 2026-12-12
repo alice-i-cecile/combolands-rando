@@ -44,4 +44,4 @@ def create_all_locations(world: CombolandsWorld) -> None:
         if location.name in _EXCLUDED_LOCATIONS:
             location.progress_type = LocationProgressType.EXCLUDED
         if location.name in data.LATE_LOCATIONS:
-            add_item_rule(location, lambda item: item.name != data.MECHANIC_COUNCIL)
+            add_item_rule(location, lambda item: item.name != data.COUNCIL_ITEM)

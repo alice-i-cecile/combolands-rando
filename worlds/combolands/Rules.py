@@ -30,9 +30,21 @@ def _all_pairs_reached(state: CollectionState, player: int) -> bool:
 
 
 def make_rule(
-    spec: data.RuleSpec, player: int, seeded_guilds: tuple[str, ...], pool: frozenset[str]
+    spec: data.RuleSpec,
+    player: int,
+    seeded_guilds: tuple[str, ...],
+    pool: frozenset[str],
+    council: dict[str, int] | None = None,
 ) -> AccessRule:
+    """``council`` maps ``Mechanic.Council`` / ``Councillor.<X>`` to copies of the Progressive
+    Council needed in this seed (``data.council_copies``); those names are never pool items."""
     seeded = frozenset(seeded_guilds)
+    council = council or {}
+
+    def split(names: tuple[str, ...]) -> tuple[tuple[str, ...], int]:
+        plain = tuple(name for name in names if name not in council and name in pool)
+        copies = max((council[name] for name in names if name in council), default=0)
+        return plain, copies
 
     match spec.kind:
         case data.RULE_ALWAYS:
@@ -45,15 +57,17 @@ def make_rule(
         case data.RULE_ITEMS:
             # An item this seed never sends is free from the start (slot_data.free_mechanics),
             # so it is not a requirement here either.
-            items = tuple(name for name in spec.items if name in pool)
-            return lambda state: all(state.has(name, player) for name in items)
+            items, copies = split(spec.items)
+            return lambda state: all(state.has(name, player) for name in items) and (
+                copies == 0 or state.has(data.COUNCIL_ITEM, player, copies)
+            )
         case data.RULE_RANK_ITEMS:
             return lambda state: has_rank_items(state, player, spec.rank_items)
         case data.RULE_REQUIRES:
             guilds = tuple(
                 data.guild_item_name(guild) for guild in spec.guilds if guild not in seeded
             )
-            items = tuple(name for name in spec.items if name in pool)
+            items, copies = split(spec.items)
             needed = guilds + items
             steps = tuple(
                 (data.guild_item_name(guild), data.copies_for_step(guild, step, guild in seeded))
@@ -62,9 +76,10 @@ def make_rule(
             return lambda state: (
                 all(state.has(name, player) for name in needed)
                 and all(state.has(name, player, count) for name, count in steps)
+                and (copies == 0 or state.has(data.COUNCIL_ITEM, player, copies))
             )
         case data.RULE_ANY:
-            options = tuple(make_rule(option, player, seeded_guilds, pool) for option in spec.alternatives)
+            options = tuple(make_rule(option, player, seeded_guilds, pool, council) for option in spec.alternatives)
             return lambda state: any(option(state) for option in options)
         case data.RULE_ALL_PAIRS:
             return lambda state: _all_pairs_reached(state, player)
@@ -82,8 +97,9 @@ def set_rules(world: CombolandsWorld) -> None:
     location_names = {location.name for location in run.locations}
     assert set(specs) == location_names, "every location must get exactly one rule"
     pool = frozenset(world.pool_names)
+    council = data.council_copies(world.council_order)
     for location in run.locations:
-        world.set_rule(location, make_rule(specs[location.name], world.player, world.seeded_guilds, pool))
+        world.set_rule(location, make_rule(specs[location.name], world.player, world.seeded_guilds, pool, council))
 
 
 def set_completion_condition(world: CombolandsWorld) -> None:
