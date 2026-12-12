@@ -119,6 +119,7 @@ Combolands:
   goal: pairs          # rank10 | pairs
   pairs_required: "10" # 5 | 10 | 21
   shuffle_building_tiers: false # true: redeal each faction's buildings, starters included, among its tiers
+  council_rumours: 12  # 0-40; in-game hints revealed by council requests and Rumour gifts (0 = off)
 ```
 
 Generate and host:
@@ -160,6 +161,11 @@ password =
 - `server` accepts `host`, `host:port`, or `ws://host:port`. `wss://` works; TLS 1.2 is force-enabled
   for Unity's Mono.
 - Changes take effect on the next launch. There is no hot reload.
+- `[display] MarkProgressionChecks = true` (off by default) is an opt-in spoiler: on connect the client
+  silently scouts your unchecked locations and marks those holding anyone's progression item as
+  "important" in the Checks tab. No hint is created.
+- `[diagnostics]` keys (shop, milestone, gold) are for development and default to `None`. The
+  milestone key skips the milestone screen, so it never opens council requests.
 
 ---
 

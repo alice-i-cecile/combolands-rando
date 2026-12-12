@@ -29,7 +29,12 @@ Combolands:
   goal: pairs          # or rank10
   pairs_required: "10" # 5, 10, 21 — only used when goal is pairs
   shuffle_building_tiers: false # true: redeal each faction's buildings, starters included, among its tiers
+  council_rumours: 12  # 0-40 in-game hints, revealed by council requests and Rumour gifts
 ```
+
+Hints work like any Archipelago game (`!hint Civic`, `!hint Slots`, and every item name), and the AP
+window shows them: a Hints tab, a hint button beside every missing item, and your held hints listed
+under each item until found.
 
 ## Verification status
 
@@ -52,8 +57,16 @@ What has actually been checked, and what has not:
 | Shop sized from shop-slot items (1 card + 0 packs at the start) | ✅ live, 2026-12-11 |
 | Other locks (removes/refresh/paint/packs/slots), new checks (Endless, Temple, collections, stockpiles, Arcane/Rogues, councillor tiers), progressive guilds | ⚠️ built and generating; **not yet seen in game** |
 | Shop cache offers | ❌ still never observed (caches are excluded, filler only) |
+| First real multiworld playtest (2026-12-11): fixes in `docs/PLAYTEST-NOTES.md`, rows 66–74 | see rows below |
+| Tier shuffle deals starting buildings; Temple wings as one unit; draft roles follow the deal | ✅ live: a Civic + Frontier opening offered the dealt Starters |
+| AP window text colours (gamma fix); owned items bold blue | ✅ live |
+| Guild levels from tiers; end screens say "Find X in the multiworld" / "next: tier 2" | ✅ live (level 7 at T3) |
+| Zero-card shop until a card mechanic is held | ✅ live: empty shop opens and closes cleanly |
+| Hints tab, hint buttons, inline hints, status re-marking, rumours as server hints | ✅ live on a two-player test seed |
+| Opt-in progression markers (`MarkProgressionChecks`) | ✅ live |
+| Red/Green paint gating, councillor heirlooms → gold, council requests filtered, Village/Small City ban bonus, mid-run ban button layout | ⚠️ built; **not yet seen in game** (need real play to reach) |
 
-The decisions behind all of the above are in `DESIGN.md` §13, rows 17–44.
+The decisions behind all of the above are in `DESIGN.md` §13, rows 17–79.
 
 ## Build
 

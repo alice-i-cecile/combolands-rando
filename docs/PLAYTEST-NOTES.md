@@ -6,6 +6,28 @@ what was seen; a fix goes in only once it has been decided (see `DESIGN.md` §13
 Spoiler rule: no notes about where this seed's items are placed, or what the logs reveal about it,
 until the seed is finished.
 
+## Status after the same evening's fixes
+
+Every note below was triaged with Alice and decided in `DESIGN.md` §13, rows 66–79:
+
+| Note | Outcome |
+|---|---|
+| Base buildings should be shuffled too | fixed, row 66 |
+| Opening drafts repeat the same two buildings / only Apiaries | fixed, row 67: the cause was draft groups, not rarity; Starter/Secondary roles now follow the deal |
+| Lodging House strong early | accepted as chaos, row 73 |
+| No heirloom slots at the start | as designed; the hidden-heirloom bug behind it fixed by row 68 |
+| Shop fallback sold heirlooms with nowhere to put them | fixed, row 72 (no single cards until a card type is held) |
+| Paints needing their mechanic (Green, Red) | fixed, row 69 |
+| Items tab: can't tell what's unlocked | fixed: all window text was gamma-darkened (`fe6aa11`); owned items bold blue |
+| Councillor heirloom rewards bypass the lock (Scythe) | fixed, row 68 (10 gold while Heirlooms is locked) |
+| End-of-run guild screen shows vanilla hints | fixed, rows 70–71 |
+| Bans unlocked mid-run, panel didn't make room | fixed (`47f2a85`) |
+| Guild-level ban bonuses never fire | fixed, row 70 |
+| Council requests only possible ones | fixed (`a0bb319`) |
+| First login timed out while the room woke up | row 74: friendlier status |
+| Archipelago hints (asked after the session) | rows 75–79: Hints tab, hint buttons, inline hints, Council rumours, item groups |
+| Tag randomization idea | parked at Alice's request |
+
 ## 2026-12-11 — first real multiworld (archipelago.gg room, slot `Alice`)
 
 Room: Alice (Combolands), Autopelago, OpenTTD. Options: `goal: pairs`, `pairs_required: 21`,

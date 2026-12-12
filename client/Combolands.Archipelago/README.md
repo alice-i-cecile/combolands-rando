@@ -99,6 +99,7 @@ relaunch.
 | `server` | `localhost:38281` | `host`, `host:port`, or `ws://host:port`. Port defaults to 38281. `wss://` is supported; TLS 1.2 is force-enabled for Unity's Mono. |
 | `slot` | *(empty)* | Your player name in the room. **Empty disables AP entirely**: no connection, no patches doing anything, the game is vanilla. |
 | `password` | *(empty)* | Room password, if any. |
+| `MarkProgressionChecks` | `false` | `[display]`. Opt-in spoiler: mark checks holding anyone's progression item. |
 
 Changes take effect on the next launch.
 
@@ -139,7 +140,7 @@ Changes take effect on the next launch.
 | `UnlockGate.cs` | the six unlock predicates + the five suppressed vanilla progression mutators + the rank ladder |
 | `Hooks.cs` | location ids, per-run state, event → check patches |
 | `Achievements.cs` | neuters `AchievementsHandler` |
-| `Ui.cs` | IMGUI window (collapsible, Summary/Checks/Items tabs), toasts, locked-gain markers |
+| `Ui.cs` | IMGUI window (collapsible, Summary/Checks/Items/Bank/Hints tabs), toasts and notices, locked-gain markers |
 | `Theme.cs` | the game's palette, framed textures and font lookup for the AP window |
 | `UiTracker.cs` | the Checks and Items tabs: what remains, grouped |
 | `Profile.cs` | per-slot fresh game profile (`archipelago/<slot>/`), tutorial skipped, runs started at 5 |
@@ -147,9 +148,17 @@ Changes take effect on the next launch.
 | `ShopGate.cs` | pack gate (mechanics + progressive blueprint/heirloom tiers), shop size from shop-slot items, empty-bag safety net |
 | `Slots.cs` | heirloom and consumable slots start at 1 and grow with Slot items |
 | `TierShuffle.cs` | the deterministic deal behind `shuffle_building_tiers` |
-| `PaintGate.cs` | one Paint unlock: paints stripped from the supply pool while locked |
+| `PaintGate.cs` | one Paint unlock: paints stripped from the supply pool while locked; Red/Green also need Removes/Rerolls |
 | `ExtraChecks.cs` | Endless depth, Temple, collections, gold hoards, Arcane/Rogues, councillor top tiers |
 | `Filler.cs` | filler items and the bank: gifts wait until claimed, counted so none is lost or doubled |
+| `QuestGate.cs` | council requests only offer types whose mechanic is held |
+| `CouncilGifts.cs` | councillor heirloom rewards become 10 gold while Heirlooms is locked |
+| `DraftRoles.cs` | tier shuffle: Starter/Secondary draft roles follow the dealt starting set |
+| `GuildLevels.cs` | guild levels and unlocked flags follow AP progress (milestone ban bonuses, screens) |
+| `EndScreen.cs` | end-of-run guild screens: "Find X in the multiworld", next step instead of XP |
+| `Hints.cs` | every hint involving this slot, resolved names, priority notices, opt-in progression markers |
+| `UiHints.cs` | the Hints tab: your items, wanted from you, found; status re-marking |
+| `Rumours.cs` | Council rumours from `slot_data`, revealed by council requests and Rumour gifts |
 
 `GameApi.cs` exists so that porting to a game update is one diff against one file: no other file
 names a game symbol by string. The single compile-time game type in the whole plugin is
