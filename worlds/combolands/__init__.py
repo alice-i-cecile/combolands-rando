@@ -32,7 +32,7 @@ class CombolandsWorld(World):
     options: CombolandsOptions
 
     item_name_to_id = Items.ITEM_NAME_TO_ID
-    item_name_groups = {name: set(items) for name, items in data.ITEM_NAME_GROUPS.items()}
+    item_name_groups = {name: {data.display_item(item) for item in items} for name, items in data.ITEM_NAME_GROUPS.items()}
     location_name_to_id = Locations.LOCATION_NAME_TO_ID
 
     # Access rules and the completion condition call can_reach on locations, so the
@@ -117,6 +117,8 @@ class CombolandsWorld(World):
             "item_pool": dict(Counter(self.pool_names)),
             # In-game hints, revealed one at a time by the client (DESIGN.md 13, row 77).
             "rumours": self.council_rumours(),
+            # Internal -> readable item and location names, for the client's network edge (row 88).
+            "display_names": data.display_names(),
         }
 
     def council_rumours(self) -> list[dict[str, Any]]:

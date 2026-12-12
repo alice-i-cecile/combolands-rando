@@ -28,6 +28,9 @@ Room: Alice (Combolands), Autopelago, OpenTTD. Same options; apworld `e842c5fb`,
 
 - **Recent items should say where they came from** (Alice). Row 87, pending install.
 
+- **Other games saw dotted names ("Mechanic.Council")** (Alice). Row 88: readable item and location
+  names; world change, from the next seed.
+
 ## 2026-12-11 (later) — second seed (archipelago.gg room, slot `Alice`)
 
 Room: Alice (Combolands), Autopelago, OpenTTD. Options: `goal: pairs`, `pairs_required: 21`,

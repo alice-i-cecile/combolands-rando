@@ -76,7 +76,7 @@ namespace Combolands.Archipelago
                 foreach (var hint in wanted)
                 {
                     GUILayout.Space(3f);
-                    GUILayout.Label("      " + StatusTag(hint.Status) + Bold(FriendlyLocation(hint.Location)) + "   " +
+                    GUILayout.Label("      " + StatusTag(hint.Status) + Bold(FriendlyLocation(hint.LocationKey)) + "   " +
                                     Paint(hint.Receiver + "'s " + hint.Item, hint.Progression ? ItemColor : Theme.Ink, hint.Progression), _textStyle);
                 }
 

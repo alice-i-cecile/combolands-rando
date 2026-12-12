@@ -11,8 +11,12 @@ namespace Combolands.Archipelago
         internal long LocationId;
         internal string Finder;
         internal string Receiver;
+        /// <summary>Readable names, for display.</summary>
         internal string Item;
         internal string Location;
+        /// <summary>Internal names when the item is ours / the location is in our world (row 88), for matching.</summary>
+        internal string ItemKey;
+        internal string LocationKey;
         internal string Entrance;
         internal bool Found;
         internal HintStatus Status;
@@ -71,7 +75,7 @@ namespace Combolands.Archipelago
                 fresh++;
                 if (first == null) first = view;
             }
-            if (fresh == 1) Ui.Notice(first.Receiver + " needs " + first.Item + " from your " + Ui.FriendlyLocation(first.Location), Ui.RankUpColor);
+            if (fresh == 1) Ui.Notice(first.Receiver + " needs " + first.Item + " from your " + Ui.FriendlyLocation(first.LocationKey), Ui.RankUpColor);
             else if (fresh > 1) Ui.Notice(fresh + " of your checks are wanted by other players (see Hints)", Ui.RankUpColor);
             _primed = true;
         }
@@ -82,7 +86,7 @@ namespace Combolands.Archipelago
             var result = new List<HintView>();
             foreach (var view in _all)
             {
-                if (view.Mine && !view.Found && string.Equals(view.Item, item, StringComparison.Ordinal)) result.Add(view);
+                if (view.Mine && !view.Found && string.Equals(view.ItemKey, item, StringComparison.Ordinal)) result.Add(view);
             }
             return result;
         }
@@ -92,7 +96,7 @@ namespace Combolands.Archipelago
         {
             foreach (var view in _all)
             {
-                if (view.InMyWorld && !view.Found && string.Equals(view.Location, location, StringComparison.Ordinal)) return view;
+                if (view.InMyWorld && !view.Found && string.Equals(view.LocationKey, location, StringComparison.Ordinal)) return view;
             }
             return null;
         }
@@ -101,7 +105,7 @@ namespace Combolands.Archipelago
         internal static string Where(HintView view)
         {
             var world = view.InMyWorld ? "your world" : view.Finder + "'s world";
-            var location = view.InMyWorld ? Ui.FriendlyLocation(view.Location) : view.Location;
+            var location = view.InMyWorld ? Ui.FriendlyLocation(view.LocationKey) : view.Location;
             var place = string.IsNullOrEmpty(view.Entrance) || view.Entrance == "Vanilla" ? location : location + " (" + view.Entrance + ")";
             return world + ": " + place;
         }

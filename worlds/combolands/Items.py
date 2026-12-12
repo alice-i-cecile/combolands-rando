@@ -15,7 +15,9 @@ from . import data
 if TYPE_CHECKING:
     from . import CombolandsWorld
 
-ITEM_NAME_TO_ID: dict[str, int] = data.build_item_registry()
+# Archipelago and the other players see readable names (row 88); logic keeps the internal ones.
+INTERNAL_ITEM: dict[str, str] = {data.display_item(name): name for name in data.build_item_registry()}
+ITEM_NAME_TO_ID: dict[str, int] = {data.display_item(name): code for name, code in data.build_item_registry().items()}
 assert len(set(ITEM_NAME_TO_ID.values())) == len(ITEM_NAME_TO_ID), "duplicate item id"
 
 _PROGRESSION_ITEMS = frozenset(
@@ -43,7 +45,10 @@ def item_classification(name: str) -> ItemClassification:
 
 
 def create_item(world: CombolandsWorld, name: str) -> CombolandsItem:
-    return CombolandsItem(name, item_classification(name), ITEM_NAME_TO_ID[name], world.player)
+    """``name`` may be internal or readable (Archipelago passes readable names, e.g. start_inventory)."""
+    internal = INTERNAL_ITEM.get(name, name)
+    shown = data.display_item(internal)
+    return CombolandsItem(shown, item_classification(internal), ITEM_NAME_TO_ID[shown], world.player)
 
 
 def create_all_items(world: CombolandsWorld) -> None:
@@ -52,7 +57,7 @@ def create_all_items(world: CombolandsWorld) -> None:
     assert len(item_names) == len(data.LOCATION_ORDER), (
         f"item pool has {len(item_names)} items for {len(data.LOCATION_ORDER)} locations"
     )
-    assert all(name in ITEM_NAME_TO_ID for name in item_names), "unregistered item name in pool"
+    assert all(data.display_item(name) in ITEM_NAME_TO_ID for name in item_names), "unregistered item name in pool"
     bundles = frozenset(data.PROGRESSIVE_MECHANICS.values())
     seen: set[str] = set()
     for name in item_names:
@@ -66,4 +71,4 @@ def create_all_items(world: CombolandsWorld) -> None:
 
 def filler_item_name(world: CombolandsWorld) -> str:
     """Used if core (or another world's plando) needs filler from this world."""
-    return data.FILLER_ITEM
+    return data.display_item(data.FILLER_ITEM)

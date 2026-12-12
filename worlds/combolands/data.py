@@ -689,6 +689,95 @@ def build_item_registry() -> dict[str, int]:
     return {name: index for index, name in enumerate(dict.fromkeys(names), start=1)}
 
 
+# ---------------------------------------------------------------------------
+# Display names (DESIGN.md 13, row 88)
+# ---------------------------------------------------------------------------
+# Logic, rules and the client keep the internal dotted names; what Archipelago and the other
+# players see (item lists, hints, spoilers, chat) are these readable names. slot_data carries the
+# table so the client translates at its network edge.
+
+
+def _spaced(text: str) -> str:
+    """'SmallTown' -> 'Small Town'."""
+    out: list[str] = []
+    for index, char in enumerate(text):
+        if index and char.isupper() and text[index - 1].islower():
+            out.append(" ")
+        out.append(char)
+    return "".join(out)
+
+
+_MECHANIC_DISPLAY = {
+    "Endless": "Endless Mode",
+    "ShopRefresh": "Shop Refresh",
+    "Council": "Council Mechanic",
+}
+
+
+def display_item(name: str) -> str:
+    """The readable name of an item (identity for names that are already readable)."""
+    if name.startswith("Mechanic."):
+        bare = name.split(".", 1)[1]
+        return _MECHANIC_DISPLAY.get(bare, _spaced(bare))
+    if name.startswith("Slot."):
+        return name.split(".", 1)[1] + " Slot"
+    if name == "ShopSlot.Individual":
+        return "Shop Card Slot"
+    if name == "ShopSlot.Pack":
+        return "Shop Pack Slot"
+    if name.startswith("Guild."):
+        return name.split(".", 1)[1] + " Guild"
+    if name.startswith("Councillor."):
+        return "Councillor " + name.split(".", 1)[1]
+    return name
+
+
+def display_location(name: str) -> str:
+    """The readable name of a location, worded as the client's Checks tab."""
+    kind, _, rest = name.partition(".")
+    if kind == "Pair":
+        return "Win with " + rest.replace(".", " + ")
+    if kind == "Rank":
+        return f"Win at Rank {rest} or Higher"
+    if kind == "Milestone":
+        return "Finish " + _spaced(rest)
+    if kind == "Quest":
+        return "Quest: " + _spaced(rest)
+    if kind == "Faction":
+        return "Win with " + rest
+    if kind == "Wins":
+        return f"Win {rest} Run" + ("" if rest == "1" else "s")
+    if kind == "Endless":
+        return f"Finish {rest} Endless Stage" + ("" if rest == "1" else "s")
+    if kind == "Temple":
+        return "Complete the Temple"
+    if kind == "Collection":
+        return "Fill the " + ("Bookshelf" if rest == "Bookshelf" else "Jewellery Box")
+    if kind == "Score":
+        return f"Score {rest} in One Run"
+    if kind == "Gold":
+        return "Hold " + rest.split(".")[-1] + " Gold"
+    if kind == "Hold":
+        resource, amount = rest.split(".")
+        return f"Hold {amount} " + ("Bans" if resource == "Dismisses" else resource)
+    if kind == "Council":
+        return "Max Out the " + rest
+    if kind == "Unlock":
+        return "Summon the " + rest
+    if kind == "Clear":
+        return "Win with All Pairs" + (" at Rank 10" if rest == "AllPairsRank10" else "")
+    if kind == "Cache":
+        return "Shop Cache " + rest.split(".")[-1]
+    return name
+
+
+def display_names() -> dict[str, dict[str, str]]:
+    """Every renamed item and location, internal -> readable, for slot_data."""
+    items = {name: display_item(name) for name in build_item_registry() if display_item(name) != name}
+    locations = {name: display_location(name) for name in LOCATION_ORDER if display_location(name) != name}
+    return {"items": items, "locations": locations}
+
+
 def build_location_registry() -> dict[str, int]:
     """Location name to id.  Ids are positional, so append to ``LOCATION_ORDER`` only."""
     return {name: index for index, name in enumerate(LOCATION_ORDER, start=1)}

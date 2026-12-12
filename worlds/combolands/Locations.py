@@ -13,7 +13,11 @@ from .Regions import RUN_REGION
 if TYPE_CHECKING:
     from . import CombolandsWorld
 
-LOCATION_NAME_TO_ID: dict[str, int] = data.build_location_registry()
+# Readable names for Archipelago and the other players (row 88); logic keeps the internal ones.
+LOCATION_NAME_TO_ID: dict[str, int] = {
+    data.display_location(name): code for name, code in data.build_location_registry().items()
+}
+INTERNAL_LOCATION: dict[str, str] = {data.display_location(name): name for name in data.LOCATION_ORDER}
 assert len(LOCATION_NAME_TO_ID) == len(data.LOCATION_ORDER), "location registry is incomplete"
 assert len(set(LOCATION_NAME_TO_ID.values())) == len(LOCATION_NAME_TO_ID), "duplicate location id"
 
@@ -37,11 +41,12 @@ class CombolandsLocation(Location):
 def create_all_locations(world: CombolandsWorld) -> None:
     run = world.multiworld.get_region(RUN_REGION, world.player)
     run.add_locations(
-        {name: LOCATION_NAME_TO_ID[name] for name in data.LOCATION_ORDER},
+        {data.display_location(name): LOCATION_NAME_TO_ID[data.display_location(name)] for name in data.LOCATION_ORDER},
         CombolandsLocation,
     )
     for location in run.locations:
-        if location.name in _EXCLUDED_LOCATIONS:
+        internal = INTERNAL_LOCATION[location.name]
+        if internal in _EXCLUDED_LOCATIONS:
             location.progress_type = LocationProgressType.EXCLUDED
-        if location.name in data.LATE_LOCATIONS:
+        if internal in data.LATE_LOCATIONS:
             add_item_rule(location, lambda item: item.name != data.COUNCIL_ITEM)

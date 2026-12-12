@@ -47,6 +47,9 @@ namespace Combolands.Archipelago
         /// <summary>The order councillors join through the Progressive Council (row 86); absent before it.</summary>
         [JsonProperty("council_order")] public List<string> CouncilOrder { get; set; }
 
+        /// <summary>Internal -> readable item and location names (row 88); absent before it.</summary>
+        [JsonProperty("display_names")] public Dictionary<string, Dictionary<string, string>> DisplayNames { get; set; }
+
         /// <summary>Step order of the progressive guild items: "major" and "neutral".</summary>
         [JsonProperty("guild_steps")] public Dictionary<string, List<string>> GuildSteps { get; set; }
     }
@@ -239,7 +242,7 @@ namespace Combolands.Archipelago
             if (string.IsNullOrEmpty(itemName)) return;
             _commands.Enqueue(session =>
             {
-                session.Say("!hint " + itemName);
+                session.Say("!hint " + Names.DisplayItem(itemName));
                 Log.Info("hint requested: " + itemName);
             });
         }
@@ -365,6 +368,9 @@ namespace Combolands.Archipelago
                 Log.Warn("could not parse slot_data (" + e.Message + "); using design defaults.");
             }
 
+            // Readable names first: everything below resolves through them (row 88).
+            Names.Load(slotData == null ? null : slotData.DisplayNames);
+
             // The location catalogue, for the check tracker. Names resolve on this thread (the session
             // owns the data package); the sidecar is written on the main thread.
             List<string> allLocations = null;
@@ -374,13 +380,13 @@ namespace Combolands.Archipelago
                 allLocations = new List<string>();
                 foreach (var id in session.Locations.AllLocations)
                 {
-                    var name = session.Locations.GetLocationNameFromId(id, GameApi.GameName);
+                    var name = Names.InternalLocation(session.Locations.GetLocationNameFromId(id, GameApi.GameName));
                     if (!string.IsNullOrEmpty(name)) allLocations.Add(name);
                 }
                 serverChecked = new List<string>();
                 foreach (var id in session.Locations.AllLocationsChecked)
                 {
-                    var name = session.Locations.GetLocationNameFromId(id, GameApi.GameName);
+                    var name = Names.InternalLocation(session.Locations.GetLocationNameFromId(id, GameApi.GameName));
                     if (!string.IsNullOrEmpty(name)) serverChecked.Add(name);
                 }
             }
@@ -457,7 +463,7 @@ namespace Combolands.Archipelago
                 }
                 if (item == null) return;
 
-                var name = ResolveItemName(item);
+                var name = Names.InternalItem(ResolveItemName(item));
                 if (string.IsNullOrEmpty(name))
                 {
                     if (_firstUnresolved == default(DateTime)) _firstUnresolved = DateTime.UtcNow;
@@ -498,7 +504,7 @@ namespace Combolands.Archipelago
                 if (item.LocationId < 0 || item.Player == null || item.Player.Slot == 0) return "the server";
                 var location = item.LocationName ?? ("location " + item.LocationId);
                 var sender = item.Player.Alias ?? item.Player.Name;
-                return sender == _slot ? "your " + location : sender + "'s " + location;
+                return sender == _slot ? "your " + Names.InternalLocation(location) : sender + "'s " + location;
             }
             catch (Exception)
             {
@@ -567,6 +573,9 @@ namespace Combolands.Archipelago
                                     Mine = hint.ReceivingPlayer == mySlot,
                                     InMyWorld = hint.FindingPlayer == mySlot,
                                 });
+                                var view = views[views.Count - 1];
+                                view.ItemKey = view.Mine ? Names.InternalItem(view.Item) : view.Item;
+                                view.LocationKey = view.InMyWorld ? Names.InternalLocation(view.Location) : view.Location;
                             }
                             catch (Exception e)
                             {
@@ -604,7 +613,7 @@ namespace Combolands.Archipelago
                     foreach (var pair in task.Result)
                     {
                         if ((pair.Value.Flags & ItemFlags.Advancement) == 0) continue;
-                        var name = session.Locations.GetLocationNameFromId(pair.Key, GameApi.GameName);
+                        var name = Names.InternalLocation(session.Locations.GetLocationNameFromId(pair.Key, GameApi.GameName));
                         if (!string.IsNullOrEmpty(name)) names.Add(name);
                     }
                     MainThread.Post(() => Hints.SetProgressionChecks(names));
@@ -631,7 +640,7 @@ namespace Combolands.Archipelago
                         var send = message as ItemSendLogMessage;
                         if (send == null || send is HintItemSendLogMessage || send is ItemCheatLogMessage) return;
                         if (!send.IsSenderTheActivePlayer || send.Item == null) return;
-                        var location = send.Item.LocationName ?? ("location " + send.Item.LocationId);
+                        var location = Names.InternalLocation(send.Item.LocationName ?? ("location " + send.Item.LocationId));
                         var item = send.Item.ItemName ?? ("item " + send.Item.ItemId);
                         var receiver = send.Receiver == null ? "someone" : (send.Receiver.Alias ?? send.Receiver.Name);
                         var toUs = send.IsReceiverTheActivePlayer;
@@ -670,7 +679,7 @@ namespace Combolands.Archipelago
                 long id;
                 try
                 {
-                    id = session.Locations.GetLocationIdFromName(GameApi.GameName, location);
+                    id = session.Locations.GetLocationIdFromName(GameApi.GameName, Names.DisplayLocation(location));
                 }
                 catch (Exception e)
                 {

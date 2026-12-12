@@ -25,8 +25,12 @@ def has_rank_items(state: CollectionState, player: int, count: int) -> bool:
     return state.has(data.RANK_UP_ITEM, player, count)
 
 
+_PAIRS_SHOWN = tuple(data.display_location(pair) for pair in data.PAIR_LOCATIONS)
+_RANK_10_SHOWN = data.display_location(data.RANK_10_LOCATION)
+
+
 def _all_pairs_reached(state: CollectionState, player: int) -> bool:
-    return all(state.can_reach(pair, "Location", player) for pair in data.PAIR_LOCATIONS)
+    return all(state.can_reach(pair, "Location", player) for pair in _PAIRS_SHOWN)
 
 
 def make_rule(
@@ -42,7 +46,8 @@ def make_rule(
     council = council or {}
 
     def split(names: tuple[str, ...]) -> tuple[tuple[str, ...], int]:
-        plain = tuple(name for name in names if name not in council and name in pool)
+        # Items are created under their readable names (row 88).
+        plain = tuple(data.display_item(name) for name in names if name not in council and name in pool)
         copies = max((council[name] for name in names if name in council), default=0)
         return plain, copies
 
@@ -51,7 +56,7 @@ def make_rule(
             return lambda state: True
         case data.RULE_GUILDS:
             required = tuple(
-                data.guild_item_name(guild) for guild in spec.guilds if guild not in seeded
+                data.display_item(data.guild_item_name(guild)) for guild in spec.guilds if guild not in seeded
             )
             return lambda state: all(state.has(name, player) for name in required)
         case data.RULE_ITEMS:
@@ -65,12 +70,12 @@ def make_rule(
             return lambda state: has_rank_items(state, player, spec.rank_items)
         case data.RULE_REQUIRES:
             guilds = tuple(
-                data.guild_item_name(guild) for guild in spec.guilds if guild not in seeded
+                data.display_item(data.guild_item_name(guild)) for guild in spec.guilds if guild not in seeded
             )
             items, copies = split(spec.items)
             needed = guilds + items
             steps = tuple(
-                (data.guild_item_name(guild), data.copies_for_step(guild, step, guild in seeded))
+                (data.display_item(data.guild_item_name(guild)), data.copies_for_step(guild, step, guild in seeded))
                 for guild, step in spec.steps
             )
             return lambda state: (
@@ -86,7 +91,7 @@ def make_rule(
         case data.RULE_ALL_PAIRS_RANK10:
             return lambda state: (
                 _all_pairs_reached(state, player)
-                and state.can_reach(data.RANK_10_LOCATION, "Location", player)
+                and state.can_reach(_RANK_10_SHOWN, "Location", player)
             )
     raise ValueError(f"unknown rule kind {spec.kind!r}")
 
@@ -94,21 +99,21 @@ def make_rule(
 def set_rules(world: CombolandsWorld) -> None:
     specs = data.build_location_rules(bool(world.building_tier_seed))
     run = world.multiworld.get_region(RUN_REGION, world.player)
-    location_names = {location.name for location in run.locations}
-    assert set(specs) == location_names, "every location must get exactly one rule"
+    by_shown = {data.display_location(name): name for name in specs}
+    assert set(by_shown) == {location.name for location in run.locations}, "every location must get exactly one rule"
     pool = frozenset(world.pool_names)
     council = data.council_copies(world.council_order)
     for location in run.locations:
-        world.set_rule(location, make_rule(specs[location.name], world.player, world.seeded_guilds, pool, council))
+        world.set_rule(location, make_rule(specs[by_shown[location.name]], world.player, world.seeded_guilds, pool, council))
 
 
 def set_completion_condition(world: CombolandsWorld) -> None:
     """Both goals are compound: ``Rank.10`` is always required (DESIGN.md 4, 11.7)."""
     player = world.player
-    required_pairs = world.required_pairs
+    required_pairs = tuple(data.display_location(pair) for pair in world.required_pairs)
 
     def completion(state: CollectionState) -> bool:
-        if not state.can_reach(data.RANK_10_LOCATION, "Location", player):
+        if not state.can_reach(_RANK_10_SHOWN, "Location", player):
             return False
         return all(state.can_reach(pair, "Location", player) for pair in required_pairs)
 
