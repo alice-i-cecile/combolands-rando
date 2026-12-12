@@ -6,6 +6,16 @@ what was seen; a fix goes in only once it has been decided (see `DESIGN.md` §13
 Spoiler rule: no notes about where this seed's items are placed, or what the logs reveal about it,
 until the seed is finished.
 
+## 2026-12-11 (later still) — third seed (archipelago.gg room, slot `Alice`)
+
+Room: Alice (Combolands), Autopelago, OpenTTD. Same options; apworld `e842c5fb`, client as of
+`394ab14` (row 81 openers, Guild Progress re-toggle).
+
+### Notes
+
+- **Wizard's Tower should need Potions** (Alice): it hands out a potion per activation. Done as row
+  82 (`BuildingGate`), pending install. Open: rerolls/removes-paying buildings.
+
 ## 2026-12-11 (later) — second seed (archipelago.gg room, slot `Alice`)
 
 Room: Alice (Combolands), Autopelago, OpenTTD. Options: `goal: pairs`, `pairs_required: 21`,

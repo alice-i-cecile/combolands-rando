@@ -109,6 +109,7 @@ namespace Combolands.Archipelago
                 QuestGate.Install(_harmony);
                 CouncilGifts.Install(_harmony);
                 DraftRoles.Install(_harmony);
+                BuildingGate.Install(_harmony);
                 GuildLevels.Install(_harmony);
                 EndScreen.Install(_harmony);
                 ExtraChecks.Install(_harmony);
