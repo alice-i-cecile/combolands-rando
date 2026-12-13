@@ -808,6 +808,16 @@ def display_item(name: str) -> str:
     return name
 
 
+QUEST_WORDING: Mapping[str, str] = MappingProxyType(
+    {
+        # The game's enum says UseSpells; the thing you spend is a potion (Alice, 2026-12-12).
+        "UseSpells": "Use Potions",
+    }
+)
+"""Quest types whose enum name is not what the game calls them. Mirrored in the client's
+``UiTracker.LocationLabel`` so the Checks tab and every other player's display agree."""
+
+
 def display_location(name: str) -> str:
     """The readable name of a location, worded as the client's Checks tab."""
     kind, _, rest = name.partition(".")
@@ -818,7 +828,7 @@ def display_location(name: str) -> str:
     if kind == "Milestone":
         return "Finish " + _spaced(rest)
     if kind == "Quest":
-        return "Quest: " + _spaced(rest)
+        return "Quest: " + QUEST_WORDING.get(rest, _spaced(rest))
     if kind == "Faction":
         return "Win with " + rest
     if kind == "Wins":

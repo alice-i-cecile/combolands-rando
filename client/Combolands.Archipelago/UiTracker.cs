@@ -194,7 +194,9 @@ namespace Combolands.Archipelago
                         default: return Spaced(rest);
                     }
                 case "Unlock.": return rest == "Arcane" ? "Summon the Arcane (first Wizard vote)" : "Summon the Rogues (first Spymaster vote)";
-                case "Quest.": return Spaced(rest);
+                // The enum says UseSpells; the thing you spend is a potion (Alice, 2026-12-12).
+                // Mirrored in the world's QUEST_WORDING so both sides word it the same.
+                case "Quest.": return rest == "UseSpells" ? "Use Potions" : Spaced(rest);
                 case "Milestone.": return "Finish " + Spaced(rest);
                 case "Clear.": return rest == "AllPairsRank10" ? "All pairs at Rank 10" : rest == "AllPairs" ? "All pairs" : Spaced(rest);
                 default: return Spaced(rest);
