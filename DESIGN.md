@@ -907,6 +907,30 @@ void CompleteQuest()                            // parameterless, instance
 CouncilQuestType get_Type()                     CouncilQuestData get_Data()
 ```
 
+The twelve types, matched to the game's own quest text (`strings` over `resources.assets`,
+2026-12-12 — 11 of them share the "…this milestone" phrasing, and `FinishEarly` is the twelfth):
+
+| Enum member | Quest text |
+|---|---|
+| `EarnPointsOfCategory` | Score [QuestAmountPoints] more with [QuestTargetCategory] this milestone |
+| `RerollTimes` | Gain [RerollCount] more [Reroll] this milestone |
+| `RemoveBuildings` | [Remove] [RemoveCount] more buildings this milestone |
+| `DismissBuildings` | [Dismiss] [DismissCount] more buildings this milestone |
+| `IncreaseBuildingMult` | Increase the {base} [Mult] of [QuestAmount] different buildings this milestone |
+| `EarnGold` | Earn [MoneyCount] more this milestone |
+| `FinishEarly` | *(no "this milestone" line: completing the milestone early, the mechanic `CanChooseToCompleteEarly` / "Complete milestone early")* |
+| `BuildBlueprints` | Create [QuestAmount] more unique [Blueprint] this milestone |
+| `UseBuildingSupplies` | Use [QuestAmount] more [BuildingUpgrade] this milestone |
+| `UseSpells` | Use [QuestAmount] more [Potion] this milestone |
+| `CreateBuildings` | Create [QuestAmount] more buildings this milestone |
+| `TransformBuildings` | Transform [QuestAmount] more buildings this milestone |
+
+Two naming traps this settles (Alice, 2026-12-12): `IncreaseBuildingMult` is the **multiplier**
+quest, not a building-upgrade one; "use building upgrades" is `UseBuildingSupplies`. And the game
+calls the spent item a **[BuildingUpgrade]** in that quest text while also having a "Building
+Supplies" item and mechanic, so the client's "Use Building Supplies" label may be the wrong one of
+two real names — unresolved.
+
 ### 19.5 Guild unlock config — `Progression.GuildUnlockConfig`
 
 ```csharp
