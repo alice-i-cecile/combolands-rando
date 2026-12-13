@@ -185,10 +185,8 @@ namespace Combolands.Archipelago
 
         internal static void BeginRun()
         {
-            ExtraChecks.OnRunBoundary();
-            MapChecks.OnRunBoundary();
-            MapChallenges.OnRunBoundary();
-            HeirloomChallenges.OnRunBoundary();
+            RunProgress.OnNewRun();
+            MapChecks.Forget();
             Log.Info("run started at rank " + Rank + ".");
         }
 
@@ -265,8 +263,8 @@ namespace Combolands.Archipelago
             if (!GameApi.TryInt(args[2], out rank)) rank = -1;
 
             RecordVictory(guildA, guildB, rank);
+            // Not the end of the run: it can go on into Endless, with everything it has built so far.
             Filler.OnWin();
-            RunContext.BeginRun();
         }
 
         /// <summary>
@@ -448,6 +446,7 @@ namespace Combolands.Archipelago
             {
                 try
                 {
+                    RunProgress.Store();
                     OnMilestoneStarted();
                 }
                 catch (Exception e)

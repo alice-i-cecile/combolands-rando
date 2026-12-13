@@ -20,29 +20,31 @@ namespace Combolands.Archipelago
         /// <summary>The building Furniture pays for; the game shows it as "Estate".</summary>
         const string EstateTag = "HouseResidence";
 
-        static int _bestPayout;
-
         internal static void Install(Harmony harmony)
         {
             GameApi.PatchGroup(harmony, typeof(Patch_AddHeirloom), "heirloom gained -> three-alike challenge");
             GameApi.PatchGroup(harmony, typeof(Patch_Furniture), "Furniture payout -> 10 gold challenge");
         }
 
-        internal static void OnRunBoundary()
+        static IEnumerable Held()
         {
-            _bestPayout = 0;
+            var held = GameApi.Member(GameApi.FindSingleton(Symbols.ItemHeirloomController), Symbols.ItemsIncludingExtraHeirloomPanels) as IEnumerable;
+            if (held == null) throw new MissingMemberException(Symbols.ItemsIncludingExtraHeirloomPanels);
+            return held;
+        }
+
+        internal static bool Holding(string heirloom)
+        {
+            foreach (var held in Held()) if (GameApi.NameOf(GameApi.Member(held, Symbols.Tag)) == heirloom) return true;
+            return false;
         }
 
         /// <summary>The most copies of one heirloom held now, gems and tomes in their containers included.</summary>
         static int MostAlike()
         {
-            var controller = GameApi.FindSingleton(Symbols.ItemHeirloomController);
-            var held = GameApi.Member(controller, Symbols.ItemsIncludingExtraHeirloomPanels) as IEnumerable;
-            if (held == null) return 0;
-
             var best = 0;
             var alike = new Dictionary<string, int>(StringComparer.Ordinal);
-            foreach (var heirloom in held)
+            foreach (var heirloom in Held())
             {
                 var tag = GameApi.NameOf(GameApi.Member(heirloom, Symbols.Tag));
                 if (string.IsNullOrEmpty(tag)) continue;
@@ -60,9 +62,21 @@ namespace Combolands.Archipelago
             switch (challenge)
             {
                 case "ThreeAlike": return MostAlike() + " now";
-                case "Furniture": return "best " + _bestPayout;
+                case "Furniture": return Estates() + " Estates now, best payout " + RunProgress.Now.BestFurniture;
                 default: return null;
             }
+        }
+
+        static int Estates()
+        {
+            var buildings = GameApi.Member(GameApi.FindSingleton(Symbols.BuildingController), Symbols.Buildings) as IEnumerable;
+            if (buildings == null) throw new MissingMemberException(Symbols.Buildings);
+            var estates = 0;
+            foreach (var building in buildings)
+            {
+                if (GameApi.NameOf(GameApi.Member(building, Symbols.Tag)) == EstateTag) estates++;
+            }
+            return estates;
         }
 
         static void OnFurniturePaid(object behaviour)
@@ -71,16 +85,8 @@ namespace Combolands.Archipelago
             var money = GameApi.FindMethod(behaviour.GetType(), Symbols.GetMoneyParam, 0);
             if (!GameApi.TryInt(GameApi.Invoke(money, behaviour), out each)) return;
 
-            var buildings = GameApi.Member(GameApi.FindSingleton(Symbols.BuildingController), Symbols.Buildings) as IEnumerable;
-            if (buildings == null) return;
-            var estates = 0;
-            foreach (var building in buildings)
-            {
-                if (GameApi.NameOf(GameApi.Member(building, Symbols.Tag)) == EstateTag) estates++;
-            }
-
-            var paid = estates * each;
-            if (paid > _bestPayout) _bestPayout = paid;
+            var paid = Estates() * each;
+            if (paid > RunProgress.Now.BestFurniture) RunProgress.Now.BestFurniture = paid;
             if (paid >= PayoutTarget) Hooks.Emit(FurnitureLocation);
         }
 

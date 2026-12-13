@@ -53,6 +53,14 @@ namespace Combolands.Archipelago
             return reward != null && GameApi.TryInt(GameApi.Member(reward, Symbols.RewardAmount), out amount) && amount == Marker;
         }
 
+        /// <summary>The request under way (or waiting to be claimed) pays an Archipelago item.</summary>
+        internal static bool OnOffer(object quest)
+        {
+            var reward = GameApi.Member(quest, Symbols.QuestReward);
+            var claimed = GameApi.Member(reward, Symbols.RewardClaimed);
+            return IsMarked(reward) && !(claimed is bool && (bool)claimed);
+        }
+
         static void OnQuestsGenerated(object[] args, Array quests)
         {
             if (!ApRuntime.Authoritative || quests == null || args == null || args.Length < 2) return;

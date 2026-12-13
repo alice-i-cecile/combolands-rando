@@ -279,6 +279,21 @@ namespace Combolands.Archipelago
         internal const string ShopSinglePlacementCount = "_placementCount";               // ShopSingle, BuildingPlacementCount
         internal const string PlacementCountParent = "_placementCountParent";             // BuildingPlacementCount, GameObject
 
+        // Progress readings, row 127 (2026-12-13).
+        internal const string RunHasBeenStarted = "RunHasBeenStarted";                    // GameController, bool
+        internal const string GuildCategories = "_guildCategories";                       // GameController, List<GamePieceCategory>
+        internal const string CurrentRank = "CurrentRank";                                // GameController, ProgressionRank
+        internal const string ScoreRequired = "ScoreRequired";                            // GameController, long
+        internal const string CurrentQuests = "_currentQuests";                           // CouncilQuestController, List<CouncilQuest>
+        internal const string TargetAmountRemaining = "TargetAmountRemaining";            // CouncilQuest, int
+        internal const string PanelItems = "_items";                                      // ExtraItemHeirloomPanel, List<ItemHeirloom>
+        internal const string PanelSlots = "_slots";                                      // ExtraItemHeirloomPanel, List<UiObjectSlot>
+        internal const string Items = "Items";                                            // ItemHeirloomController, List<ItemHeirloom>
+        internal const string SellPrice = "SellPrice";                                    // ItemHeirloom, int
+        internal const string MilestoneScoreTally = "MilestoneScoreTally";                // UI.MilestoneScreen
+        internal const string MilestoneScores = "MilestoneScores";                        // MilestoneScoreTally, Dictionary<CitySize, int>
+        internal const string QueueIsRunning = "IsRunning";                               // TriggerQueue, bool
+
         // Rows 101, 105 and 112-126 (2026-12-13).
         internal const string ItemHeirloomController = "ItemHeirloomController";          // Entities
         internal const string ItemsIncludingExtraHeirloomPanels = "ItemsIncludingExtraHeirloomPanels"; // ItemHeirloomController, List<ItemHeirloom>

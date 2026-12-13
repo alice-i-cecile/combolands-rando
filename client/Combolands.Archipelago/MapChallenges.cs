@@ -7,7 +7,7 @@ namespace Combolands.Archipelago
     /// <summary>
     /// The challenges that read the map at the end of a turn (DESIGN 13, rows 113-118 and 120-124).
     /// <see cref="MapChecks"/> walks the grid once a turn and hands every building over through
-    /// <see cref="Begin"/>, <see cref="Add"/> and <see cref="Settle"/>.
+    /// <see cref="Begin"/>, <see cref="Add"/> and <see cref="Settle"/>; <see cref="Send"/> makes the checks.
     /// </summary>
     internal static class MapChallenges
     {
@@ -43,17 +43,6 @@ namespace Combolands.Archipelago
         static readonly Dictionary<long, string> TagAt = new Dictionary<long, string>();
         static readonly List<object> Plazas = new List<object>();
         static int _nature;
-        static bool _read;
-
-        /// <summary>A map always starts with Nature on it, so "none left" only counts once some was seen.</summary>
-        static bool _natureSeen;
-
-        internal static void OnRunBoundary()
-        {
-            Counts.Clear();
-            _read = false;
-            _natureSeen = false;
-        }
 
         internal static void Begin()
         {
@@ -109,16 +98,20 @@ namespace Combolands.Archipelago
             var palisaded = GameApi.Member(buildings, Symbols.InsidePalisades) as IEnumerable;
             if (palisaded != null) foreach (var tile in palisaded) fenced++;
             Counts["Palisades"] = fenced;
-            _read = true;
+        }
 
+        /// <summary>Send the checks the last count reached (end of a turn only).</summary>
+        internal static void Send()
+        {
             foreach (var target in Targets)
             {
                 int count;
                 if (Counts.TryGetValue(target.Key, out count) && count >= target.Value) Hooks.Emit(Prefix + target.Key);
             }
 
-            if (_nature > 0) _natureSeen = true;
-            else if (_natureSeen) Hooks.Emit(Prefix + NoNature);
+            // A map always starts with Nature on it, so "none left" only counts once some was seen.
+            if (_nature > 0) RunProgress.Now.NatureSeen = true;
+            else if (RunProgress.Now.NatureSeen) Hooks.Emit(Prefix + NoNature);
         }
 
         /// <summary>
@@ -196,7 +189,6 @@ namespace Combolands.Archipelago
         /// <summary>"12 now" for the Checks tab, or null for a challenge this class does not count.</summary>
         internal static string Reading(string challenge)
         {
-            if (!_read) return null;
             if (challenge == NoNature) return _nature + " left";
             int count;
             return Targets.ContainsKey(challenge) && Counts.TryGetValue(challenge, out count) ? count + " now" : null;

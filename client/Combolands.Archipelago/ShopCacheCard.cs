@@ -29,6 +29,19 @@ namespace Combolands.Archipelago
         const string Title = "Archipelago Cache";
         const string Text = "Something from the multiworld, for you or for another player.";
 
+        static Component _forSale;
+
+        /// <summary>A cache card is in the shop the player is in.</summary>
+        internal static bool ForSale
+        {
+            get
+            {
+                if (_forSale == null) return false;
+                var state = GameApi.Member(GameApi.FindSingleton(Symbols.InteractionController), Symbols.CurrentInteractionState);
+                return state != null && state.GetType().Name == Symbols.Shopping;
+            }
+        }
+
         /// <summary>The cards dealt by the Populate call in progress, or null outside one.</summary>
         static List<Component> _dealt;
 
@@ -58,6 +71,7 @@ namespace Combolands.Archipelago
             var card = cards[cards.Count - 1];
             if (card == null) return;
             Restyle(card, location);
+            _forSale = card;
             Log.Info("shop cache on offer: " + location + " for " + Price + " gold, in place of 1 of " + cards.Count + " card(s).");
         }
 

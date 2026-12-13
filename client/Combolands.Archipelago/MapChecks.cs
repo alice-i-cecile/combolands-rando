@@ -38,15 +38,14 @@ namespace Combolands.Archipelago
         /// <summary>Map features with a real category: the ruins the map starts with.</summary>
         static readonly string[] MapFeatures = { "Ruin", "MagicRuin" };
 
+        // The map as last counted, for the Checks tab.
+        const float MapFreshSeconds = 2f;
+        static float _countedAt = -1f;
         static int _buildings;
-        static int _peakBuildings;
-        static int _peakActivations;
-        static float _peakMultiplier;
-        static float _peakEnchant;
-        static long _lowestScore;
-        static int _poolSize;
-        static int _poolBanned;
-        static readonly HashSet<string> GuildsBuilt = new HashSet<string>(StringComparer.Ordinal);
+        static int _tilesLeft;
+        static int _wings;
+
+        static readonly string[] TempleWings = { "TempleNorthWing", "TempleEastWing", "TempleWestWing", "TempleSouthWing" };
         static readonly Dictionary<string, string> CategoryOfTag = new Dictionary<string, string>(StringComparer.Ordinal);
 
         internal static void Install(Harmony harmony)
@@ -58,82 +57,44 @@ namespace Combolands.Archipelago
             GameApi.PatchGroup(harmony, typeof(Patch_ChangeEnchantment), "enchantment -> x10 enchantment challenge");
         }
 
-        /// <summary>Run start: report the last run's peaks (for retuning row 94), then reset.</summary>
-        internal static void OnRunBoundary()
+        /// <summary>A different run or scene: what was counted before says nothing about it.</summary>
+        internal static void Forget()
         {
-            if (_peakBuildings > 0 || _peakActivations > 0)
-            {
-                Log.Info("last run's peaks: " + _peakBuildings + " buildings on the map, " + _peakActivations +
-                         " activations in one turn, x" + _peakMultiplier.ToString("0.##") + " building multiplier, x" +
-                         (_peakEnchant + 1f).ToString("0.##") + " enchantment, lowest score " + _lowestScore + ".");
-            }
-            _buildings = 0;
-            _peakBuildings = 0;
-            _peakActivations = 0;
-            _peakMultiplier = 0f;
-            _peakEnchant = 0f;
-            _lowestScore = 0;
-            GuildsBuilt.Clear();
-            _poolSize = 0;
-            _poolBanned = 0;
+            _countedAt = -1f;
         }
 
         static void OnActivations(int count)
         {
-            if (count > _peakActivations) _peakActivations = count;
+            if (count > RunProgress.Now.PeakActivations) RunProgress.Now.PeakActivations = count;
             for (var i = 0; i < ActivationThresholds.Length; i++)
             {
                 if (count >= ActivationThresholds[i]) Hooks.Emit("Activations." + ActivationThresholds[i]);
             }
         }
 
-        /// <summary>
-        /// Count the map once the turn's chain has settled. Guilds are not taken from here: the map starts
-        /// with special buildings (a Bandit Camp is Rogues, a Magic Portal Arcane) the player never built.
-        /// </summary>
+        /// <summary>The turn's chain has settled: count the map and send whatever it has reached.</summary>
         static void OnTurnSettled()
         {
-            var grid = GameApi.Member(GameApi.FindSingleton(Symbols.MapController), Symbols.Grid) as IEnumerable;
-            if (grid == null) return;
+            float topMultiplier;
+            if (!CountMap(out topMultiplier)) return;
+            MapChallenges.Send();
 
-            var buildings = 0;
-            var topMultiplier = 0f;
-            var full = true;
-            var anyTile = false;
-            MapChallenges.Begin();
-            foreach (var tile in grid)
+            // The counter is cleared when the next chain starts, so it still holds this one's total.
+            int activations;
+            if (GameApi.TryInt(GameApi.Member(GameApi.FindSingleton(Symbols.TriggerQueue), Symbols.ScoringTriggerCounter), out activations))
             {
-                anyTile = true;
-                var building = GameApi.Member(tile, Symbols.TileBuilding);
-                // A destroyed Unity object is "null" to the game but not to C#.
-                if (building is UnityEngine.Object && (UnityEngine.Object)building == null) building = null;
-                if (building == null)
-                {
-                    // The game's own Ecumenopolis test: every tile built on or unbuildable.
-                    if (!(GameApi.Member(tile, Symbols.CantBuildOn) is bool && (bool)GameApi.Member(tile, Symbols.CantBuildOn))) full = false;
-                    continue;
-                }
-                var tag = GameApi.Member(building, Symbols.Tag);
-                var name = GameApi.NameOf(tag);
-                if (!string.IsNullOrEmpty(name)) MapChallenges.Add(tile, building, name, IsHazard(tag, name));
-                if (!IsCityBuilding(tag)) continue;
-                buildings++;
-                var multiplier = GameApi.Member(building, Symbols.Multiplier);
-                if (multiplier is float && (float)multiplier > topMultiplier) topMultiplier = (float)multiplier;
+                RunProgress.Now.LastActivations = activations;
             }
-            if (!anyTile) return;
-            MapChallenges.Settle();
 
-            _buildings = buildings;
-            if (buildings > _peakBuildings) _peakBuildings = buildings;
-            Log.Debug("map: " + buildings + " city buildings" + (full ? ", every tile filled" : "") + ".");
+            if (_buildings > RunProgress.Now.PeakBuildings) RunProgress.Now.PeakBuildings = _buildings;
+            Log.Debug("map: " + _buildings + " city buildings, " + _tilesLeft + " tile(s) left.");
             for (var i = 0; i < BuildingThresholds.Length; i++)
             {
-                if (buildings >= BuildingThresholds[i]) Hooks.Emit("Buildings." + BuildingThresholds[i]);
+                if (_buildings >= BuildingThresholds[i]) Hooks.Emit("Buildings." + BuildingThresholds[i]);
             }
-            if (full) Hooks.Emit(FillLocation);
+            if (_tilesLeft == 0) Hooks.Emit(FillLocation);
 
-            if (topMultiplier > _peakMultiplier) _peakMultiplier = topMultiplier;
+            if (topMultiplier > RunProgress.Now.PeakMultiplier) RunProgress.Now.PeakMultiplier = topMultiplier;
             for (var i = 0; i < MultiplierThresholds.Length; i++)
             {
                 var needed = float.Parse(MultiplierThresholds[i], System.Globalization.CultureInfo.InvariantCulture);
@@ -144,9 +105,65 @@ namespace Combolands.Archipelago
             long score;
             if (TryLong(GameApi.Member(GameApi.FindSingleton(Symbols.ScoreController), Symbols.Score), out score))
             {
-                if (score < _lowestScore) _lowestScore = score;
+                if (score < RunProgress.Now.LowestScore) RunProgress.Now.LowestScore = score;
                 if (score <= NegativeTarget) Hooks.Emit(NegativeLocation);
             }
+        }
+
+        /// <summary>Recount for the Checks tab. Sends nothing: checks are made at the end of a turn only.</summary>
+        static void CountIfStale()
+        {
+            if (_countedAt >= 0f && UnityEngine.Time.unscaledTime - _countedAt < MapFreshSeconds) return;
+            // Mid-chain the map is still changing; keep the last count until it settles.
+            var running = GameApi.Member(GameApi.FindSingleton(Symbols.TriggerQueue), Symbols.QueueIsRunning);
+            if (_countedAt >= 0f && running is bool && (bool)running) return;
+            float ignored;
+            if (!CountMap(out ignored)) throw new InvalidOperationException("the map could not be read");
+        }
+
+        /// <summary>
+        /// Walk the grid. Guilds are not taken from here: the map starts with special buildings (a Bandit
+        /// Camp is Rogues, a Magic Portal Arcane) the player never built.
+        /// </summary>
+        static bool CountMap(out float topMultiplier)
+        {
+            topMultiplier = 0f;
+            var grid = GameApi.Member(GameApi.FindSingleton(Symbols.MapController), Symbols.Grid) as IEnumerable;
+            if (grid == null) return false;
+
+            var buildings = 0;
+            var left = 0;
+            var anyTile = false;
+            var wings = new HashSet<string>(StringComparer.Ordinal);
+            MapChallenges.Begin();
+            foreach (var tile in grid)
+            {
+                anyTile = true;
+                var building = GameApi.Member(tile, Symbols.TileBuilding);
+                // A destroyed Unity object is "null" to the game but not to C#.
+                if (building is UnityEngine.Object && (UnityEngine.Object)building == null) building = null;
+                if (building == null)
+                {
+                    // The game's own Ecumenopolis test: every tile built on or unbuildable.
+                    if (!(GameApi.Member(tile, Symbols.CantBuildOn) is bool && (bool)GameApi.Member(tile, Symbols.CantBuildOn))) left++;
+                    continue;
+                }
+                var tag = GameApi.Member(building, Symbols.Tag);
+                var name = GameApi.NameOf(tag);
+                if (!string.IsNullOrEmpty(name)) MapChallenges.Add(tile, building, name, IsHazard(tag, name));
+                if (Array.IndexOf(TempleWings, name) >= 0) wings.Add(name);
+                if (!IsCityBuilding(tag)) continue;
+                buildings++;
+                var multiplier = GameApi.Member(building, Symbols.Multiplier);
+                if (multiplier is float && (float)multiplier > topMultiplier) topMultiplier = (float)multiplier;
+            }
+            if (!anyTile) return false;
+            MapChallenges.Settle();
+            _buildings = buildings;
+            _tilesLeft = left;
+            _wings = wings.Count;
+            _countedAt = UnityEngine.Time.unscaledTime;
+            return true;
         }
 
         static bool TryLong(object value, out long result)
@@ -163,7 +180,7 @@ namespace Combolands.Archipelago
             var value = GameApi.Member(scorer, Symbols.Enchant);
             if (!(value is float)) return;
             var enchant = (float)value;
-            if (enchant > _peakEnchant) _peakEnchant = enchant;
+            if (enchant > RunProgress.Now.PeakEnchant) RunProgress.Now.PeakEnchant = enchant;
             if (enchant + 1f >= EnchantTarget - 0.001f) Hooks.Emit(Enchant10Location);
         }
 
@@ -186,36 +203,57 @@ namespace Combolands.Archipelago
             return name.StartsWith(HazardPrefix, StringComparison.Ordinal) || CategoryOf(tag) == "Hazard";
         }
 
-        /// <summary>
-        /// This run's number behind one of these checks, for the Checks tab (row 102), or null. Buildings
-        /// is the count now; the others are this run's best, which is what their checks ask for.
-        /// </summary>
+        /// <summary>This run's progress towards one of these checks, for the Checks tab (rows 102 and 127).</summary>
         internal static string Reading(string prefix, string rest)
         {
+            var run = RunProgress.Now;
             switch (prefix)
             {
-                case "Buildings.": return rest == "Fill" ? null : _buildings + " now";
-                case "Activations.": return "best " + _peakActivations;
-                case "Multiplier.": return "best x" + Math.Max(1f, _peakMultiplier).ToString("0.##");
-                case "Challenge.":
-                    switch (rest)
-                    {
-                        case "NineGuilds": return GuildsBuilt.Count + " so far";
-                        case "Enchant10": return "best x" + (_peakEnchant + 1f).ToString("0.##");
-                        case "Negative10000": return "lowest " + _lowestScore;
-                        case "BanAll": return _poolSize > 0 ? _poolBanned + " of " + _poolSize : null;
-                        default: return MapChallenges.Reading(rest) ?? HeirloomChallenges.Reading(rest);
-                    }
+                case "Activations.": return "best " + run.PeakActivations + ", last turn " + run.LastActivations;
+                case "Multiplier.": return "best x" + Math.Max(1f, run.PeakMultiplier).ToString("0.##");
+                case "Buildings.":
+                    CountIfStale();
+                    return rest == "Fill" ? _tilesLeft + " tiles left" : _buildings + " now";
+                case "Temple.":
+                    CountIfStale();
+                    return _wings + " of " + TempleWings.Length + " wings";
+                case "Challenge.": break;
                 default: return null;
             }
+
+            switch (rest)
+            {
+                case "NineGuilds": return run.GuildsBuilt.Count + " of " + GuildCount + MissingGuilds(run.GuildsBuilt);
+                case "Enchant10":
+                    var enchant = GameApi.Member(GameApi.FindSingleton(Symbols.ScoreController), Symbols.Enchant);
+                    if (!(enchant is float)) throw new MissingMemberException(Symbols.Enchant);
+                    return "x" + ((float)enchant + 1f).ToString("0.##") + " now, best x" + (run.PeakEnchant + 1f).ToString("0.##");
+                case "Negative10000": return "lowest " + run.LowestScore;
+                case "BanAll":
+                    int banned, total;
+                    if (!CountBans(GameApi.FindSingleton(Symbols.BuildingPool), out banned, out total)) throw new MissingMemberException(Symbols.AllInPool);
+                    return banned + " of " + total;
+                default:
+                    CountIfStale();
+                    return MapChallenges.Reading(rest);
+            }
+        }
+
+        static string MissingGuilds(List<string> built)
+        {
+            var missing = new List<string>();
+            foreach (var guild in GuildCategories) if (!built.Contains(guild)) missing.Add(guild);
+            return missing.Count == 0 || missing.Count > 4 ? "" : ", missing " + string.Join(", ", missing.ToArray());
         }
 
         static void NoteGuild(object building)
         {
             var guild = GuildOf(GameApi.Member(building, Symbols.Tag));
-            if (guild == null || !GuildsBuilt.Add(guild)) return;
-            Log.Info("guilds built this run: " + GuildsBuilt.Count + " (" + guild + ").");
-            if (GuildsBuilt.Count >= GuildCount) Hooks.Emit(NineGuildsLocation);
+            var built = RunProgress.Now.GuildsBuilt;
+            if (guild == null || built.Contains(guild)) return;
+            built.Add(guild);
+            Log.Info("guilds built this run: " + built.Count + " (" + guild + ").");
+            if (built.Count >= GuildCount) Hooks.Emit(NineGuildsLocation);
         }
 
         /// <summary>The building's guild (its major category, if that is one of the nine).</summary>
@@ -253,19 +291,19 @@ namespace Combolands.Archipelago
         /// chosen guilds' buildings), narrowed to the ones unlocked, since a locked building can never be
         /// offered and so can never be banned.
         /// </summary>
-        static void CheckBanAll(object pool)
+        static bool CountBans(object pool, out int bannedCount, out int total)
         {
+            bannedCount = 0;
+            total = 0;
             var all = GameApi.Member(pool, Symbols.AllInPool) as IEnumerable;
             var banned = GameApi.Member(pool, Symbols.Dismissed) as IEnumerable;
-            if (all == null || banned == null) return;
+            if (all == null || banned == null) return false;
 
             var bannedNames = new HashSet<string>(StringComparer.Ordinal);
             foreach (var tag in banned) bannedNames.Add(GameApi.NameOf(tag));
 
             var behaviours = GameApi.StaticMember(Symbols.BuildingBehaviours, Symbols.Instance);
             var lookup = behaviours == null ? null : GameApi.FindMethod(behaviours.GetType(), Symbols.GetBehaviourFor, 1);
-            var remaining = 0;
-            var total = 0;
             foreach (var tag in all)
             {
                 var behaviour = GameApi.Invoke(lookup, behaviours, tag);
@@ -273,12 +311,17 @@ namespace Combolands.Archipelago
                 var isUnlocked = GameApi.Invoke(unlocked, behaviour);
                 if (!(isUnlocked is bool) || !(bool)isUnlocked) continue;
                 total++;
-                if (!bannedNames.Contains(GameApi.NameOf(tag))) remaining++;
+                if (bannedNames.Contains(GameApi.NameOf(tag))) bannedCount++;
             }
-            Log.Info("bans: " + (total - remaining) + "/" + total + " of this run's pool banned.");
-            _poolSize = total;
-            _poolBanned = total - remaining;
-            if (total > 0 && remaining == 0) Hooks.Emit(BanAllLocation);
+            return true;
+        }
+
+        static void CheckBanAll(object pool)
+        {
+            int banned, total;
+            if (!CountBans(pool, out banned, out total)) return;
+            Log.Info("bans: " + banned + "/" + total + " of this run's pool banned.");
+            if (total > 0 && banned == total) Hooks.Emit(BanAllLocation);
         }
 
         [HarmonyPatch]

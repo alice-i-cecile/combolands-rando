@@ -23,8 +23,6 @@ namespace Combolands.Archipelago
         const string BookshelfLocation = "Collection.Bookshelf";
         const string JewelleryBoxLocation = "Collection.JewelleryBox";
 
-        static int _peakGold;
-
         internal static void Install(Harmony harmony)
         {
             GameApi.PatchGroup(harmony, typeof(Patch_CreateBuilding), "temple -> temple check");
@@ -52,24 +50,15 @@ namespace Combolands.Archipelago
             }
         }
 
-        /// <summary>Called at run start: report the last run's peak gold (for tuning row 35), then reset.</summary>
-        internal static void OnRunBoundary()
+        /// <summary>How much of a stockpile the player holds now, for the Checks tab (row 102).</summary>
+        internal static int HeldNow(string resource)
         {
-            if (_peakGold > 0) Log.Info("peak gold held last run: " + _peakGold + ".");
-            _peakGold = 0;
-        }
-
-        /// <summary>How much of a stockpile the player holds now, for the Checks tab (row 102), or null outside a run.</summary>
-        internal static string HeldNow(string resource)
-        {
-            int held;
-            var scorer = GameApi.FindSingleton(Symbols.ScoreController);
-            return GameApi.TryInt(GameApi.Member(scorer, resource == "Gold" ? Symbols.Money : resource), out held) ? held + " now" : null;
+            return RunProgress.Int(GameApi.FindSingleton(Symbols.ScoreController), resource == "Gold" ? Symbols.Money : resource);
         }
 
         static void OnGold(int money)
         {
-            if (money > _peakGold) _peakGold = money;
+            if (money > RunProgress.Now.PeakGold) RunProgress.Now.PeakGold = money;
             for (var i = 0; i < GoldThresholds.Length; i++)
             {
                 if (money >= GoldThresholds[i]) Hooks.Emit("Hold.Gold." + GoldThresholds[i]);
@@ -271,25 +260,42 @@ namespace Combolands.Archipelago
         /// Council.&lt;Name&gt; (row 38): tier n needs n votes, and a councillor has one tier per effect
         /// line, exactly as the council hover lists them. Read from the game, never hardcoded.
         /// </summary>
-        static void CheckTopTier(object favour, object character, string name)
+        static bool TryVotes(object favour, object character, out int votes, out int tiers)
         {
-            if (favour == null || character == null || string.IsNullOrEmpty(name)) return;
-
-            int votes;
+            votes = 0;
+            tiers = 0;
+            if (favour == null || character == null) return false;
             var getVotes = favour.GetType().GetMethod(Symbols.GetVotesFor, new[] { character.GetType() });
-            if (getVotes == null || !GameApi.TryInt(getVotes.Invoke(favour, new[] { character }), out votes)) return;
+            if (getVotes == null || !GameApi.TryInt(getVotes.Invoke(favour, new[] { character }), out votes)) return false;
 
             var holder = GameApi.FindSingleton(Symbols.GamePieceDataHolder);
             var getData = holder == null ? null : holder.GetType().GetMethod(Symbols.GetCouncilDataFor, new[] { character.GetType() });
             var data = getData == null ? null : getData.Invoke(holder, new[] { character });
             var effects = GameApi.Member(data, Symbols.EffectStrings) as System.Collections.ICollection;
-            if (effects == null || effects.Count == 0)
+            if (effects == null || effects.Count == 0) return false;
+            tiers = effects.Count;
+            return true;
+        }
+
+        static void CheckTopTier(object favour, object character, string name)
+        {
+            if (string.IsNullOrEmpty(name)) return;
+            int votes, tiers;
+            if (!TryVotes(favour, character, out votes, out tiers))
             {
                 Log.Once("council:tiers:" + name, "could not read " + name + "'s tiers; its top-tier check waits.");
                 return;
             }
+            if (votes >= tiers) Hooks.Emit("Council." + name);
+        }
 
-            if (votes >= effects.Count) Hooks.Emit("Council." + name);
+        /// <summary>"2 of 4 votes" for the Checks tab; a secret guild's check needs only the first.</summary>
+        internal static string Votes(string councillor)
+        {
+            int votes, tiers;
+            var character = GameApi.MakeEnum("CouncilCharacter", councillor);
+            if (!TryVotes(GameApi.FindSingleton(Symbols.CouncilFavour), character, out votes, out tiers)) throw new MissingMemberException(councillor + "'s votes");
+            return votes + " of " + tiers + " votes";
         }
 
         [HarmonyPatch]

@@ -120,6 +120,7 @@ namespace Combolands.Archipelago
             for (var g = 0; g < LocationGroups.Length; g++)
             {
                 var prefix = LocationGroups[g][0];
+                var open = Expanded.Contains(LocationGroups[g][1]);
                 var group = new Group { Title = LocationGroups[g][1], Lines = new List<Row>() };
                 var done = new List<Row>();
                 var readings = new HashSet<string>(StringComparer.Ordinal);
@@ -135,7 +136,7 @@ namespace Combolands.Archipelago
                         var finished = LocationLabel(name, prefix, false);
                         done.Add(new Row(Paint(finished, MutedColor, false), key: finished, done: true));
                     }
-                    else group.Lines.Add(new Row(LocationLabel(name, prefix) + ReadingSuffix(name, prefix, readings) + HintedSuffix(name) +
+                    else group.Lines.Add(new Row(LocationLabel(name, prefix) + (open ? ReadingSuffix(name, prefix, readings) : "") + HintedSuffix(name) +
                                                  (Hints.HoldsProgression(name) ? "   " + Paint("important", ItemColor, true) : ""),
                                                  key: LocationLabel(name, prefix, false)));
                 }
@@ -148,35 +149,27 @@ namespace Combolands.Archipelago
                 if (group.Total > 0) groups.Add(group);
             }
 
+            GUILayout.Label(RunProgress.RunIsLive() ? "In brackets: your progress in this run." : "Start a run to see your progress beside each check.", _mutedStyle);
             DrawGroups(groups, "remaining");
         }
 
+        // Groups that count one thing towards several checks: the number goes on the next unfinished rung.
+        static readonly string[] LadderGroups = { "Rank.", "Endless.", "Score.", "Hold.", "Reward.", "Cache.", "Buildings.", "Activations.", "Multiplier." };
+
         /// <summary>
-        /// "   (12 now)": this run's number behind a check (row 102). A ladder shows it once, on its next
-        /// unfinished rung; <paramref name="shown"/> holds the ladders already done.
+        /// "   (12 now)": this run's progress towards a check (rows 102 and 127). A ladder shows it once, on
+        /// its next unfinished rung; <paramref name="shown"/> holds the ladders already done.
         /// </summary>
         static string ReadingSuffix(string name, string prefix, HashSet<string> shown)
         {
-            if (!RunIsLive()) return "";
-            var rest = name.Substring(prefix.Length);
-            string reading;
-            string ladder;
-            if (prefix == "Hold.")
+            if (Array.IndexOf(LadderGroups, prefix) >= 0)
             {
-                ladder = rest.Split('.')[0];
-                reading = ExtraChecks.HeldNow(ladder);
+                // Each stockpile is a ladder of its own, and filling the map is not a rung of the building counts.
+                var ladder = prefix == "Hold." ? name.Substring(prefix.Length).Split('.')[0] : name == "Buildings.Fill" ? name : prefix;
+                if (!shown.Add(ladder)) return "";
             }
-            else
-            {
-                ladder = prefix == "Challenge." ? rest : prefix;
-                reading = MapChecks.Reading(prefix, rest);
-            }
-            return reading == null || !shown.Add(ladder) ? "" : "   " + Paint("(" + reading + ")", MutedColor, false);
-        }
-
-        static bool RunIsLive()
-        {
-            return GameApi.FindSingleton(Symbols.ScoreController) != null && GameApi.FindSingleton(Symbols.MilestoneManager) != null;
+            var reading = RunProgress.Reading(name, prefix);
+            return string.IsNullOrEmpty(reading) ? "" : "   " + Paint("(" + reading + ")", MutedColor, false);
         }
 
         /// <summary>"   wanted: Bob's Hookshot" when another player's hint points at this check (row 75).</summary>
