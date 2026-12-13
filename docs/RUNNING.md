@@ -75,7 +75,7 @@ through **Steam Linux Runtime 4** (see below for why that matters):
 export COMBOLANDS_MANAGED="$HOME/.steam/steam/steamapps/common/Combolands/Combolands_Data/Managed"
 
 cd client/Combolands.Archipelago
-dotnet build -c Release -p:BepInExPlugins="$(dirname "$COMBOLANDS_MANAGED")/../../BepInEx/plugins/Combolands.Archipelago"
+dotnet build -c Release -p:BepInExPlugins="$(dirname "$COMBOLANDS_MANAGED")/../BepInEx/plugins/Combolands.Archipelago"
 ```
 
 On Windows, set `COMBOLANDS_MANAGED` to `...\Combolands_Data\Managed` and use the same command.
@@ -84,7 +84,9 @@ On Windows, set `COMBOLANDS_MANAGED` to `...\Combolands_Data\Managed` and use th
 `BepInEx.dll` and `0Harmony.dll` (BepInEx keeps those in `BepInEx/core`, not in `Managed`). The build
 fails early with an actionable message if any are missing.
 
-The `BepInExPlugins` argument deploys the three output DLLs. Omit it and copy them yourself from
+The `BepInExPlugins` argument deploys the three output DLLs. The build prints `Deployed ... to <path>`: check
+that it is inside the `Combolands` folder, since a wrong path is created silently and the game keeps
+running the old client. Omit it and copy them yourself from
 `bin/Release/` into `BepInEx/plugins/Combolands.Archipelago/`.
 
 ---
@@ -192,7 +194,7 @@ Start the game. Then read `BepInEx/LogOutput.log`. A healthy first launch looks 
 ...                                   (21 patch groups in total)
 [Info   :Combolands Archipelago] patched: achievements: Achieve neutered
 [Info   :Combolands Archipelago] connected to 127.0.0.1:38281 as 'Ambrose' (team 0, slot 1).
-[Info   :Combolands Archipelago] goal: pairs, 10 required pair(s), 9 Rank Up(s).
+[Info   :Combolands Archipelago] goal: pairs, 10 required pair(s), 10 Rank Up(s).
 ```
 
 Press **F8** for the client window; it shows server, slot, status, goal, item/check counts, resolved

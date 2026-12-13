@@ -8,6 +8,10 @@ until the seed is finished.
 
 ## 2026-12-12 (later) — long campaign (room `52291`, slot `Alice`)
 
+**Seed over (Alice, 2026-12-13).** It was played entirely on the 2026-12-12 00:32 client: that evening's builds
+(rows 97 and 99, "Use Potions", the Free Pack text) went to `common/BepInEx`, because the deploy command in
+`RUNNING.md` §3 and the client README climbs one folder too many. Fixed and installed 2026-12-13.
+
 - **A councillor pack was unlocked before any councillor** (Alice). `Progressive Councillor Pack`
   turns on the small package of favour packs (`ShopGate`: contents `CouncilVote`, pack tier 1), but the
   Council chain had not yet delivered a councillor, so there was nothing to spend a favour on. Dead on
@@ -16,6 +20,7 @@ until the seed is finished.
   cannot express it, since no rule names the pack. Not yet implemented. Row 55 shipped the pack "on
   top of `Mechanic.Council`" and row 86 then delivered councillors one copy at a time, which is the gap
   it fell through.
+  **Superseded (2026-12-13, row 109):** packs become steps of the Council and Blueprints chains instead.
 
 - **Heirloom slots grew and their box did not** (Alice: "the heirloom count increased, and we didn't relayout
   their box"). A `Slot.Heirloom` item arriving mid-run calls `HeirloomsPanel.AddSlot` (`Slots.OnSlotItem`)
@@ -23,6 +28,8 @@ until the seed is finished.
   consumable panel needed exactly this and got an explicit `RebuildLayout` call (`RerollLock`, `47f2a85`);
   the heirloom panel has no equivalent, and whether it exposes a private one like `ConsumablesPanel`
   does is unchecked. Same shape as the earlier "ban button appeared, the panel kept its old frame" note.
+  **Correction (2026-12-13):** vanilla `AddSlot` does re-lay the panel out, once, after 0.1 s. The frame is a nested
+  `ContentSizeFitter`, which likely needs a second pass (the consumables panel does two). Untested.
 
 - **The shop cache should be a normal shop slot** (Alice). Today it is a separate overlay window beside
   the shop (`Ui.DrawShopOffer`: 25 gold, rolled at 60% when the shop is stocked, cleared when you leave)
@@ -33,6 +40,7 @@ until the seed is finished.
   it likelier to appear, and the shop-card floor applies) or an extra one on top; does it keep a fixed 25
   gold or use the card's price; and "not bought" still means it goes back in the bag and may be offered
   again.
+  **Decided (2026-12-13, row 110):** it takes a normal card slot; price and chance unchanged.
 
 - **Council rumours toast badly** (Alice: "two at once, faded too quickly, and didn't have enough vertical
   space"). Three separate causes, all in the toast layer rather than in the rumour logic:
@@ -49,6 +57,7 @@ until the seed is finished.
   toast ("The Admiral whispers about two things", then both lines) or queue them a few seconds apart.
   Note the rumour is also a real server hint, so it is never *lost* — it is readable in the Hints tab —
   which makes this polish rather than a data bug.
+  **Decided (2026-12-13, row 111):** one combined, wrapping toast per request, about 15 seconds.
 
 - **The consumables panel still does not grow for a ban unlock** (Alice: "the resize of the right panel when
   getting bans didn't seem to work"). `47f2a85` re-lays the panel out on a mid-run Rerolls/Removes/Dismisses
@@ -80,6 +89,8 @@ until the seed is finished.
   which is the real defect. So the claim needs to *say* it: the refusal line should read as "kept in the bank
   until you have a free slot", not as a refusal. The vote-as-consumable change stands on its own and is the only
   code change here; everything is client-side.
+  **Correction (2026-12-13):** the vote consumable does exist: favours are consumables of type `CouncilVote`, rolled by
+  `ConsumablesPool.GetFavourSingle`.
 
 - **Is "activations in one turn" counting what it says?** (Alice: "I really feel like I should have hit 50 by now on
   this current run. Is it counting buildings triggering multiple times in the same turn correctly?"). The value is
@@ -93,6 +104,9 @@ until the seed is finished.
   final value, the number of `ExecuteNextTrigger` calls since the previous chain end, and the number of distinct
   buildings those calls touched. Counter == calls settles it as per-chain and honest; a counter that keeps climbing
   across turns settles it as per-run and means both the label and the thresholds are wrong.
+  **Answered (2026-12-13), no measurement needed:** `EndTurn` queues everything and calls `TriggerQueue.Run` once;
+  `Run` zeroes the counter, and every building firing adds one, repeats included (heirlooms do not count). The
+  readings are honest.
 
 ## 2026-12-12 — local test seed (slot `TierTest`)
 

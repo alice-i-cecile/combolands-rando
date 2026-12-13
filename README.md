@@ -19,7 +19,7 @@ An **unlock randomizer**: items are content grants (guilds, difficulty, building
 councillors, mechanics, slots, packs), and checks are one-shot events across a campaign of ~30-minute
 runs: pairs, difficulty ranks, milestones, quests, factions, a win ladder, Endless depth, the Temple,
 the Bookshelf and Jewellery Box, gold hoards and stockpiles, Arcane/Rogues, and every councillor's top tier.
-158 locations and 158 items (a random mix of small gifts pads the pool), two compound goals. Each AP slot plays on
+167 locations and 167 items (a random mix of small gifts pads the pool), two compound goals. Each AP slot plays on
 its own fresh game profile; your real save is never touched.
 
 You pick a goal in your yaml:
@@ -60,7 +60,7 @@ What has actually been checked, and what has not:
 | Reroll lock: a dropped gain shows its marker and plays its sound | ✅ live, 2026-12-11 |
 | Shop sized from shop-slot items (1 card + 0 packs at the start) | ✅ live, 2026-12-11 |
 | Other locks (removes/refresh/paint/packs/slots), new checks (Endless, Temple, collections, stockpiles, Arcane/Rogues, councillor tiers), progressive guilds | ⚠️ built and generating; **not yet seen in game** |
-| Shop cache offers: rolled on stocking, shown inside the shop, bought for 25 gold | ✅ local seed, 2026-12-12 (three bugs had hidden them; see client README) |
+| Shop caches as an ordinary shop card, 25 gold | Rebuilt 2026-12-13; not yet seen in game |
 | Building multiplier rungs and two more challenges (row 95) | ⚠️ built, generating; readings seen live at baseline, no rung reached yet |
 | Checks batch (rows 90-94): win ladder retired; council rewards; buildings on the map; activations in one turn; two filler-only challenges; Free Blueprint / Heirloom / Pack gifts | ✅ local seed, 2026-12-12: council reward sent, gifts claimed, building rung at the right count. ⚠️ Not completed in a test: both challenges, Fill the map, activation rungs |
 | First real multiworld playtest (2026-12-11): fixes in `docs/PLAYTEST-NOTES.md`, rows 66–74 | see rows below |
