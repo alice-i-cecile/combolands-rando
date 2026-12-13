@@ -709,6 +709,18 @@ unverified technical task: extracting `GuildUnlockConfig` (§18.1).
 
 ### Raised in playtest, not yet decided
 
+- **Wall and palisade enclosure checks** (Alice, 2026-12-12, idea). Two checks: close off a large area
+  with **walls**, and the same with **palisades** (the Frontier building). Cheap to detect, because the
+  game already keeps the bookkeeping rather than needing a flood fill of our own: `Wall` has
+  `get_InsideWallsCount`, the map keeps `_insideWalls` / `_insidePalisades`, and
+  `IsTileInsideWalls` / `IsTileInsidePalisades` answer per tile. The Wall's own effect is worded around
+  the same idea — "give [MultParam] for every [ActivationCount] tiles enclosed within [Wall]" — so the
+  number exists as a first-class game concept, not just as pixels. Open to decide: the thresholds (one
+  rung or a ladder, and whether palisades get their own scale or the same one), whether the count is
+  read at end of turn (cheapest, matching rows 94-95) or on the tile that closes the ring, whether
+  `Neutral` walls and `Frontier` palisades can be mixed on one ring, and whether either check needs its
+  building to be unlocked (walls and palisades are buildings, so their content is a seed item already).
+
 - **Starting rank ceiling** (rehearsal, 2026-12-11). Today Explorer *and* Villager (rank 1) are open
   from the start: `Rank.1` needs 0 `Rank Up`s and the client gate is `1 + RankUps`. Alice leans
   towards forcing **Explorer only** for the first run. Cost to weigh: rank 10 would then need 10
