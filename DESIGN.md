@@ -710,16 +710,17 @@ unverified technical task: extracting `GuildUnlockConfig` (§18.1).
 
 ### Raised in playtest, not yet decided
 
-- **Complete a round before completing a turn at all** (Alice, 2026-12-12, challenge idea; corrected from "before
-  placing a building" — the point is *zero completed turns*, not one skipped placement). So a whole round advances
-  with no placement ever made: every advance is a skip, which costs gold ("You may now skip buildings for [Gold] from
-  {Tiny Hamlet} onwards"), so it is a challenge of purse and nerve, not of drafting. Feasibility: the game already
-  exposes `SkipBuildingPanel` / `SkipSelection` / `EndTurn`, and the client patches the skip reward
-  (`lock: skip-a-building reward`), so "turns completed this round" is countable and "was this round all skips" falls
-  out of it. **Consequence worth deciding on purpose:** skipping only exists from Tiny Hamlet onwards, so the eligible
-  rounds are the milestones after it — the challenge cannot be reached earlier, and a player who reaches it has
-  necessarily placed buildings in earlier rounds. Open: which round counts (a milestone, or the shorter season), and
-  whether the check wants one such round or a ladder (two, three).
+- **Complete a round without completing a turn** (Alice, 2026-12-12, challenge idea; two corrections as the idea
+  sharpened — it is not "before placing a building", and **a skip must fail it too**: "skipping should also fail this
+  :). Think Activation Philtre"). So the round must be finished with the turn counter still at zero: no placement and
+  no skip, since a skip is an `EndTurn` like any other. The intended route is turn-free effects — the Trigger potion
+  (`Potion.Trigger`, the Activation Philtre) activates buildings without ending a turn — which makes this a
+  *Potions* challenge in the way `UseSpells` is a potion quest, and gives the mechanic logic weight the way rows
+  23/90 intend. Feasibility: the client already patches the skip reward (`lock: skip-a-building reward`), placements
+  are hooked for the buildings-on-map family (row 94), and `EndTurn` / `SkipBuildingPanel` / `SkipSelection` exist, so
+  "turns completed this round" is a counter with three writers and the check is `round complete && counter == 0`.
+  Open: which round counts (a milestone, or the shorter season), whether the check wants a ladder, and whether it
+  should gate in logic on `Mechanic.Potions` like the three mechanic-gated quests.
 
 - **Four more check ideas** (Alice, 2026-12-12, at the same sitting). Scouting done against the game's assets and
   assembly, since each turns on whether the concept already exists:
