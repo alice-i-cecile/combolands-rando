@@ -68,6 +68,18 @@ until the seed is finished.
   actually sizes the right-hand column. Needs a temporary log line (panel rect and button rect before and
   after, once per unlock) before guessing further.
 
+- **The bank refuses claims with full panels, and the vote gift should hand over a consumable** (Alice:
+  "the 'Random council vote' bank should generate the consumable when used. These all refuse to be used when your
+  consumable/heirloom slots are maxed"). What the code does today: `Filler.CannotClaim` refuses `Progressive
+  Potions`, `Progressive Supplies` and `Free Blueprint` when `ConsumablesPanel.HasSpace(false)` is false, and
+  `Free Heirloom` with no free heirloom slot; the gold purse, the reroll/remove/ban bundles, `Extra Week` and
+  `Free Pack` are not slot-gated. **`CouncilFavour` is not slot-gated either, because `GiveVote` applies
+  `AddVoteFor(random unlocked councillor)` directly and never creates an item** — so the "vote" Alice wants to
+  hold as a consumable does not exist yet; that half is a change of shape, not a bug.
+  Open, not decided — what a slot-bound gift should do when its panel is full: keep refusing and stay banked
+  (today, and the safest), claim anyway and let the game hold the item in the bag if it has room the panel does
+  not show, or hand over the nearest thing that fits (gold) and say so. Everything here is client-side.
+
 ## 2026-12-12 — local test seed (slot `TierTest`)
 
 - **Shop caches had never appeared** (Alice). Three client bugs, fixed in `75fa793`: shop patch
