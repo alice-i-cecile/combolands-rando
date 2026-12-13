@@ -279,6 +279,15 @@ namespace Combolands.Archipelago
         internal const string ShopSinglePlacementCount = "_placementCount";               // ShopSingle, BuildingPlacementCount
         internal const string PlacementCountParent = "_placementCountParent";             // BuildingPlacementCount, GameObject
 
+        // Rows 128-130 (2026-12-13).
+        internal const string OnPointerClick = "OnPointerClick";                          // ShopItem, buys the card
+        internal const string ShopItemAlreadyBought = "_alreadyBought";                   // ShopItem, bool
+        internal const string Price = "Price";                                            // PriceTag, int, after any discount
+        internal const string GetCurrentConsumables = "GetCurrentConsumables";            // ConsumablesPanel ()
+        internal const string IsBlueprint = "IsBlueprint";                                // Consumable, bool
+        internal const string PlacementCount = "PlacementCount";                          // Consumable, int: charges left
+        internal const string Range = "Range";                                            // Building, int
+
         // Progress readings, row 127 (2026-12-13).
         internal const string RunHasBeenStarted = "RunHasBeenStarted";                    // GameController, bool
         internal const string GuildCategories = "_guildCategories";                       // GameController, List<GamePieceCategory>

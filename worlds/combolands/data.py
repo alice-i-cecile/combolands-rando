@@ -203,12 +203,16 @@ LATER_CHALLENGE_LOCATIONS: tuple[str, ...] = (
     "Challenge.Hazards",
     "Challenge.ThreeAlike",
     "Challenge.Furniture",
+    "Challenge.BigHazard",
+    "Challenge.BigStack",
+    "Challenge.NoShop",
 )
 """Reach x10 Enchantment; end a turn at -10,000 points or lower (row 95). Then rows 112-118: finish a
 milestone with no week used, 20 Effigy Pyres, 25 Slums, 20 connected rails, 3 Magic Portals, 8 of one
 building beside a Plaza, 25 tiles inside walls and 36 inside palisades. Then rows 120-124: 20 Treasure
 Chests, 50 Flowers, no Nature left on the map, 20 connected quays, 5 Hazards. Rows 125-126:
-three copies of one heirloom held, and 10 gold from one Furniture payout."""
+three copies of one heirloom held, and 10 gold from one Furniture payout. Rows 128-130:
+a Hazard at its full range of 7, a blueprint with 20 charges, and a win with nothing bought."""
 
 HARD_EXCLUDED_LOCATIONS: tuple[str, ...] = CHALLENGE_LOCATIONS + LATER_CHALLENGE_LOCATIONS + (
     "Multiplier.25",
@@ -513,7 +517,7 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
     rules["Challenge.Enchant10"] = earned["Wizard"]
     rules["Challenge.Negative10000"] = RuleSpec(RULE_ALWAYS)
 
-    # Rows 112-126, all filler-only: the plainest requirement that makes each one possible. Starting and
+    # Rows 112-130, all filler-only: the plainest requirement that makes each one possible. Starting and
     # level 5 buildings can land in any tier when tiers are shuffled, so then it takes the whole track.
     potions = RuleSpec(RULE_ITEMS, items=(mechanic_item("Potions"),))
 
@@ -537,6 +541,10 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
     rules["Challenge.Hazards"] = RuleSpec(RULE_REQUIRES, items=potions.items)
     rules["Challenge.ThreeAlike"] = RuleSpec(RULE_ITEMS, items=(SLOT_HEIRLOOM_ITEM,))
     rules["Challenge.Furniture"] = needs("Civic", "H2")
+    # Hazards only spawn from Citizen (rank 3) up.
+    rules["Challenge.BigHazard"] = RuleSpec(RULE_RANK_ITEMS, rank_items=3)
+    rules["Challenge.BigStack"] = RuleSpec(RULE_ITEMS, items=(mechanic_item("Blueprints"),))
+    rules["Challenge.NoShop"] = RuleSpec(RULE_ALWAYS)
     return rules
 
 
@@ -923,6 +931,9 @@ def display_location(name: str) -> str:
             "Hazards": "Have 5 Hazards at Once",
             "ThreeAlike": "Hold 3 of the Same Heirloom at Once",
             "Furniture": "Gain 10 Gold at Once from Furniture",
+            "BigHazard": "Let a Hazard Grow to Range 7",
+            "BigStack": "Hold a Blueprint with 20 Charges",
+            "NoShop": "Win Without Buying Anything from the Shop",
         }[rest]
     if kind == "Buildings":
         return "Fill the Map" if rest == "Fill" else f"Have {rest} Buildings at Once"

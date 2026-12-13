@@ -41,7 +41,7 @@ EXPECTED_LOCATION_COUNTS = {
     "Hold": 14,
     "Score": 5,
     "Reward": 20,
-    "Challenge": 19,
+    "Challenge": 22,
     "Buildings": 6,
     "Activations": 6,
     "Multiplier": 6,

@@ -263,6 +263,7 @@ namespace Combolands.Archipelago
             if (!GameApi.TryInt(args[2], out rank)) rank = -1;
 
             RecordVictory(guildA, guildB, rank);
+            ShopChallenges.OnVictory();
             // Not the end of the run: it can go on into Endless, with everything it has built so far.
             Filler.OnWin();
         }

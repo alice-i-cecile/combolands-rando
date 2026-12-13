@@ -20,6 +20,9 @@ namespace Combolands.Archipelago
         public long LowestScore;
         public int BestFurniture;
         public bool NatureSeen;
+
+        /// <summary>The first thing bought from the shop this run, or empty (row 130).</summary>
+        public string FirstPurchase = "";
         public List<string> GuildsBuilt = new List<string>();
 
         internal RunCounters Copy()
@@ -155,7 +158,7 @@ namespace Combolands.Archipelago
                 case "Cache.": return ShopCacheCard.ForSale ? "in the shop now" : null;
                 case "Challenge.":
                     if (rest == "NoTurns") return Int(Game, Symbols.WeeksSoFar) + " turns used this milestone";
-                    return HeirloomChallenges.Reading(rest) ?? MapChecks.Reading(prefix, rest);
+                    return HeirloomChallenges.Reading(rest) ?? ShopChallenges.Reading(rest) ?? MapChecks.Reading(prefix, rest);
                 default: return MapChecks.Reading(prefix, rest);
             }
         }

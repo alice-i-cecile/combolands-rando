@@ -5,7 +5,7 @@ using System.Collections.Generic;
 namespace Combolands.Archipelago
 {
     /// <summary>
-    /// The challenges that read the map at the end of a turn (DESIGN 13, rows 113-118 and 120-124).
+    /// The challenges that read the map at the end of a turn (DESIGN 13, rows 113-118, 120-124 and 128).
     /// <see cref="MapChecks"/> walks the grid once a turn and hands every building over through
     /// <see cref="Begin"/>, <see cref="Add"/> and <see cref="Settle"/>; <see cref="Send"/> makes the checks.
     /// </summary>
@@ -19,7 +19,7 @@ namespace Combolands.Archipelago
         {
             { "Pyres", 20 }, { "Slums", 25 }, { "Rails", 20 }, { "Portals", 3 }, { "Plaza", 8 },
             { "Walls", 25 }, { "Palisades", 36 }, { "Chests", 20 }, { "Flowers", 50 }, { "Quays", 20 },
-            { "Hazards", 5 },
+            { "Hazards", 5 }, { "BigHazard", 7 },
         };
 
         /// <summary>Building -> the challenge that counts it.</summary>
@@ -65,7 +65,13 @@ namespace Combolands.Archipelago
 
             string challenge;
             if (Counted.TryGetValue(tag, out challenge)) Bump(challenge);
-            if (hazard) Bump("Hazards");
+            if (hazard)
+            {
+                Bump("Hazards");
+                int range, largest;
+                Counts.TryGetValue("BigHazard", out largest);
+                if (GameApi.TryInt(GameApi.Member(building, Symbols.Range), out range) && range > largest) Counts["BigHazard"] = range;
+            }
             if (tag == PlazaTag) Plazas.Add(building);
 
             var categories = GameApi.Member(building, Symbols.Categories) as IEnumerable;
@@ -190,8 +196,11 @@ namespace Combolands.Archipelago
         internal static string Reading(string challenge)
         {
             if (challenge == NoNature) return _nature + " left";
+            if (!Targets.ContainsKey(challenge)) return null;
             int count;
-            return Targets.ContainsKey(challenge) && Counts.TryGetValue(challenge, out count) ? count + " now" : null;
+            Counts.TryGetValue(challenge, out count);
+            if (challenge == "BigHazard") return count == 0 ? "no Hazard on the map" : "largest is range " + count;
+            return count + " now";
         }
     }
 }
