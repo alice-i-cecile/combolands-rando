@@ -710,6 +710,16 @@ unverified technical task: extracting `GuildUnlockConfig` (§18.1).
 
 ### Raised in playtest, not yet decided
 
+- **Complete a round before placing a building** (Alice, 2026-12-12, challenge idea). Feasible: the game has
+  skipping built in — `SkipBuildingPanel`, `SkipSelection`, `EndTurn`, and its own copy of the rule ("You may now
+  skip buildings for [Gold] from {Tiny Hamlet} onwards", "Whenever you skip buildings, give buildings on the map
+  corresponding to the skipped buildings [MultParam]") — and the client already patches the skip reward
+  (`lock: skip-a-building reward`), so there is a hook to hang the check on. **First question to settle is what
+  "a round" means**, because the answer changes the check: a turn (one placement and its trigger chain), a week, a
+  season, or a milestone. Then whether the challenge is "skip a placement, then finish the round" or "finish a
+  milestone placing nothing at all" — the latter is only reachable once skipping exists, i.e. from Tiny Hamlet, and
+  is arguably the sharper test. Also undecided: whether skipped-for-gold and skipped-by-choice count alike.
+
 - **Four more check ideas** (Alice, 2026-12-12, at the same sitting). Scouting done against the game's assets and
   assembly, since each turns on whether the concept already exists:
   - **A large number of slums.** The building is `Building.ShantyTown`; "Slums" appears in the assets as a label
