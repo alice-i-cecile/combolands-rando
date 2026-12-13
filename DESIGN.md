@@ -713,13 +713,15 @@ unverified technical task: extracting `GuildUnlockConfig` (§18.1).
 
 | Option | Values | Default | Notes |
 |---|---|---|---|
-| `goal` | `rank10`, `pairs` | `pairs` | Both compound (§4) |
-| `pairs_required` | 5, 10, 21 | 21 | Client-side count goal; all 21 locations always exist |
-| `item_bias` | `content`, `balanced`, `systemic` | `balanced` | Weighted split of one fixed location list (§7) |
-| `include_ruins` | bool | `false` | Map ruins caches; **v2** (§8) |
-| `caches` | int | 10 | Shop caches per seed (§8) |
-| `endless_checks` | 1–3 | 1 | Depth checks; minimises time in the degenerate endgame |
-| `deathlink` | bool | `false` | Excluded from v1 (§10) |
+| `goal` | `rank10`, `pairs` | `pairs` | Both compound (§4): `pairs` needs the pairs *and* a rank-10 win |
+| `pairs_required` | 5, 10, 21 | 21 | How many faction pairs the `pairs` goal needs; all 21 pair locations always exist and the surplus are optional (§11.7) |
+| `shuffle_building_tiers` | `true`, `false` | `false` | Redeal each faction's buildings among its own tiers, starters included; the four Temple wings always travel together (row 66) |
+| `council_rumours` | `off`, `sparse`, `normal`, `generous` | `normal` | Rate at which council requests reveal an in-game hint; `off` also removes the Rumour gift (row 96) |
+
+Retired or never built as options — do not put them in a yaml: `item_bias` (retired, row 30),
+`include_ruins` (§8, v2), `deathlink` (§10), and `caches` / `endless_checks`, whose counts are fixed in
+`data.py` (10 shop caches; Endless depths 1, 3, 5, 10, 15). Archipelago **silently ignores** option
+names it does not know, so a typo runs a seed on the defaults without complaint.
 
 ## 15. Save-state policy — decided
 

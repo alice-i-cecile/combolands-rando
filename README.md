@@ -29,8 +29,12 @@ Combolands:
   goal: pairs          # or rank10
   pairs_required: "10" # 5, 10, 21 — only used when goal is pairs
   shuffle_building_tiers: false # true: redeal each faction's buildings, starters included, among its tiers
-  council_rumours: 12  # 0-40 in-game hints, revealed by council requests and Rumour gifts
+  council_rumours: normal # off, sparse, normal, generous — how often council requests reveal a hint
 ```
+
+`council_rumours` is a word, not a number: the rumour list holds every real item, so the option picks
+how *often* a hint is revealed. There is no count to set. (Spell it right — Archipelago silently
+ignores option names it does not recognise.)
 
 Hints work like any Archipelago game (`!hint Civic`, `!hint Slots`, and every item name), and the AP
 window shows them: a Hints tab, a hint button beside every missing item, and your held hints listed

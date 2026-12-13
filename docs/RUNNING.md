@@ -100,7 +100,12 @@ cp combolands.apworld /path/to/Archipelago/custom_worlds/
 ```
 
 Whoever generates the seed needs this exact `.apworld`; a seed generated with an older copy will not
-match the client. A yaml that still carries the retired `item_bias` option only produces a warning.
+match the client.
+
+> **Unknown option names are silently ignored.** In 0.6.x neither the retired `item_bias` nor a typo
+> such as `council_rumour` produces a warning: the yaml generates happily with the defaults. A bad
+> *value* for a real option does fail loudly (`KeyError: Could not find option "12" for
+> "CouncilRumours"`), so check the spelling against the four options below.
 
 **From a source checkout:**
 
@@ -117,10 +122,14 @@ name: YourName
 game: Combolands
 Combolands:
   goal: pairs          # rank10 | pairs
-  pairs_required: "10" # 5 | 10 | 21
+  pairs_required: "10" # 5 | 10 | 21 — only used when goal is pairs
   shuffle_building_tiers: false # true: redeal each faction's buildings, starters included, among its tiers
-  council_rumours: 12  # 0-40; in-game hints revealed by council requests and Rumour gifts (0 = off)
+  council_rumours: normal # off | sparse | normal | generous — how often council requests reveal a hint
 ```
+
+`goal: pairs` also requires a rank-10 win; `rank10` ignores `pairs_required`. `council_rumours` is a
+rate, not a count (row 96): `sparse` = a completed hard request, `normal` = medium 1 and hard 2,
+`generous` = every request 1 and hard 2, `off` = no rumours and no Rumour gifts.
 
 Generate and host:
 
