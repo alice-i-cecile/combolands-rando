@@ -29,20 +29,19 @@ EXPECTED_LOCATION_COUNTS = {
     "Pair": 21,
     "Rank": 10,
     "Milestone": 8,
-    "Quest": 12,
-    "Faction": 9,
+    "Quest": 10,
+    "Faction": 7,
     "Cache": 10,
     "Endless": 5,
     "Clear": 2,
     "Temple": 1,
     "Collection": 2,
-    "Gold": 5,
     "Unlock": 2,
     "Council": 15,
-    "Hold": 9,
+    "Hold": 14,
     "Score": 5,
     "Reward": 20,
-    "Challenge": 4,
+    "Challenge": 17,
     "Buildings": 6,
     "Activations": 6,
     "Multiplier": 6,
@@ -96,7 +95,6 @@ def check_locations(data: ModuleType) -> str:
         "Clear": "Clear.",
         "Temple": "Temple.",
         "Collection": "Collection.",
-        "Gold": "Gold.",
         "Unlock": "Unlock.",
         "Council": "Council.",
         "Hold": "Hold.",
@@ -152,8 +150,8 @@ def check_rules(data: ModuleType) -> str:
     for rank in range(1, 11):
         require(
             rules[f"Rank.{rank}"].kind == data.RULE_RANK_ITEMS
-            and rules[f"Rank.{rank}"].rank_items == rank - 1,
-            f"Rank.{rank}: must need {rank - 1} rank items",
+            and rules[f"Rank.{rank}"].rank_items == rank,
+            f"Rank.{rank}: must need {rank} rank items",
         )
 
     for milestone in data.MILESTONES:
@@ -169,12 +167,11 @@ def check_rules(data: ModuleType) -> str:
             "RerollTimes": "Progressive Rerolls",
             "RemoveBuildings": "Progressive Removes",
             "DismissBuildings": "Progressive Bans",
-            "FinishEarly": "Mechanic.ChooseWhenToEndMilestone",
-            "BuildBlueprints": "Mechanic.Blueprints",
+            "BuildBlueprints": "Progressive Blueprints",
             "UseBuildingSupplies": "Progressive Supplies",
             "UseSpells": "Progressive Potions",
         },
-        "quest mechanic requirements do not match DESIGN.md 13 (rows 21-22)",
+        "quest mechanic requirements do not match DESIGN.md 13 (rows 21-22, 107, 109)",
     )
     for quest in data.QUEST_TYPES:
         spec = rules[f"Quest.{quest}"]
@@ -191,12 +188,9 @@ def check_rules(data: ModuleType) -> str:
             and rules[f"Faction.{guild}"].guilds == (guild,),
             f"Faction.{guild}: must need Guild.{guild}",
         )
-    # The secret guilds are earned by their first vote, so winning with one needs that route (row 85).
+    # The secret guilds are earned by their first vote (row 85) and have no win check (row 106).
     for guild in data.MINOR_GUILDS:
-        require(
-            rules[f"Faction.{guild}"] == rules[f"Unlock.{guild}"],
-            f"Faction.{guild}: must follow Unlock.{guild}",
-        )
+        require(f"Faction.{guild}" not in rules, f"Faction.{guild}: secret guilds have no win check")
         require(data.guild_copies(guild, False) == 0, f"{guild}: secret guilds ship no item")
 
     copies = [rules[location].council_copies for location in data.COUNCIL_REWARD_LOCATIONS]
@@ -241,8 +235,9 @@ def check_rules(data: ModuleType) -> str:
 
 def check_item_counts(data: ModuleType) -> str:
     content = len(data.content_item_names())
-    # The Council chain: one copy for the Council and its first three, one per further councillor (row 86).
-    expected_content = 1 + len(data.COUNCILLOR_NAMES) - data.COUNCIL_OPENING
+    # The Council chain: one copy for the Council and its first three, one per further councillor, one per
+    # favour pack size (rows 86 and 109).
+    expected_content = 1 + len(data.COUNCILLOR_NAMES) - data.COUNCIL_OPENING + len(data.COUNCIL_PACK_STEPS)
     require(content == expected_content, f"content items: {content}, expected {expected_content}")
     order = data.council_order(random.Random(7))
     require(sorted(order) == sorted(data.COUNCILLOR_NAMES), "council_order must list every itemised councillor once")
@@ -253,6 +248,12 @@ def check_item_counts(data: ModuleType) -> str:
         sorted(needed[data.councillor_item_name(name)] for name in order[: data.COUNCIL_OPENING]) == [1] * data.COUNCIL_OPENING,
         "the first three councillors come with the Council",
     )
+    copies = [needed[data.councillor_item_name(name)] for name in order]
+    require(not set(copies) & set(data.COUNCIL_PACK_STEPS), "a favour pack copy must not also bring a councillor")
+    big_pack = data.COUNCIL_PACK_STEPS[-1]
+    require(sum(copy < big_pack for copy in copies) == 6, "Big favour packs come right after the sixth councillor")
+    held = [sum(copy <= need for copy in copies) for need in data.COUNCIL_REWARD_COPIES]
+    require(held == [3, 6, 9, 12], f"council rewards should open at 3, 6, 9 and 12 councillors, not {held}")
     filler = TOTAL_ITEMS - data.FIXED_ITEM_COUNT - content
     require(filler >= 0, f"fixed {data.FIXED_ITEM_COUNT} + content {content} exceed the location count {TOTAL_ITEMS}")
     council = tuple(name.split(".", 1)[1] for name in data.LOCATION_ORDER if name.startswith(data.COUNCIL_TIER_PREFIX))

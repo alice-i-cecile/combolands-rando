@@ -42,7 +42,7 @@ canonical by construction (DESIGN.md 11.1: the pair key is always alphabetical).
 
 MINOR_GUILDS: tuple[str, ...] = ("Arcane", "Rogues")
 GUILDS: tuple[str, ...] = tuple(sorted(MAJOR_GUILDS + MINOR_GUILDS))
-"""All nine guilds that have a ``Faction.<G>`` check and a ``Guild.<G>`` item."""
+"""All nine guilds. Only the seven majors have a ``Faction.<G>`` check (DESIGN.md 13, row 106)."""
 
 SEEDED_GUILD_COUNT = 3
 SEEDED_COUNCILLOR_COUNT = 3
@@ -106,8 +106,8 @@ PAIR_LOCATIONS: tuple[str, ...] = tuple(
 MAX_RANK = 10
 RANK_UP_ITEM = "Progressive Difficulty"
 """Raises the highest selectable rank by one (DESIGN.md 13, row 44; was "Rank Up")."""
-RANK_UP_COUNT = 9
-"""Nine rank items reach rank 10; rank 1 is the starting state (DESIGN.md 5)."""
+RANK_UP_COUNT = 10
+"""Runs start with Explorer (rank 0) only; each copy opens the next rank, up to 10 (DESIGN.md 13, row 119)."""
 
 RANK_LOCATIONS: tuple[str, ...] = tuple(f"Rank.{rank}" for rank in range(1, MAX_RANK + 1))
 RANK_10_LOCATION = f"Rank.{MAX_RANK}"
@@ -125,15 +125,14 @@ MILESTONES: tuple[str, ...] = (
 
 MILESTONE_LOCATIONS: tuple[str, ...] = tuple(f"Milestone.{name}" for name in MILESTONES)
 
-# The twelve CouncilQuestType values, in the game's own order, excluding None.
+# The ten quests the game can offer, in CouncilQuestType order. FinishEarly and IncreaseBuildingMult are
+# in the enum but not in CouncilQuestController._possibleQuests (DESIGN.md 13, row 107).
 QUEST_TYPES: tuple[str, ...] = (
     "EarnPointsOfCategory",
     "RerollTimes",
     "RemoveBuildings",
     "DismissBuildings",
-    "IncreaseBuildingMult",
     "EarnGold",
-    "FinishEarly",
     "BuildBlueprints",
     "UseBuildingSupplies",
     "UseSpells",
@@ -146,7 +145,8 @@ CACHE_LOCATIONS: tuple[str, ...] = tuple(
     f"Cache.Shop.{index:02d}" for index in range(1, SHOP_CACHE_COUNT + 1)
 )
 
-FACTION_LOCATIONS: tuple[str, ...] = tuple(f"Faction.{guild}" for guild in GUILDS)
+FACTION_LOCATIONS: tuple[str, ...] = tuple(f"Faction.{guild}" for guild in MAJOR_GUILDS)
+"""Win with each major guild. Arcane and Rogues have ``Unlock.<G>`` instead (row 106)."""
 
 WIN_COUNT = 16
 WIN_COUNT_LOCATIONS: tuple[str, ...] = tuple(f"Wins.{count}" for count in range(1, WIN_COUNT + 1))
@@ -159,8 +159,9 @@ COUNCIL_REWARD_LOCATIONS: tuple[str, ...] = tuple(
 )
 """A hard council request that pays an Archipelago item instead of its reward (row 91), in order."""
 
-COUNCIL_REWARD_COPIES: tuple[int, ...] = (1, 4, 7, 10)
-"""Progressive Council copies needed for rewards 1-5, 6-10, 11-15 and 16-20."""
+COUNCIL_REWARD_COPIES: tuple[int, ...] = (1, 5, 9, 12)
+"""Progressive Council copies needed for rewards 1-5, 6-10, 11-15 and 16-20: 3, 6, 9 and 12
+councillors (row 109)."""
 
 
 def council_reward_copies(index: int) -> int:
@@ -184,8 +185,27 @@ MULTIPLIER_THRESHOLDS: tuple[str, ...] = ("1.5", "2", "5", "10", "25", "100")
 MULTIPLIER_LOCATIONS: tuple[str, ...] = tuple(f"Multiplier.{value}" for value in MULTIPLIER_THRESHOLDS)
 """The highest building multiplier on the map reaches this (row 95)."""
 
-LATER_CHALLENGE_LOCATIONS: tuple[str, ...] = ("Challenge.Enchant10", "Challenge.Negative10000")
-"""Reach x10 Enchantment; end a turn at -10,000 points or lower (row 95). Appended after row 94's."""
+LATER_CHALLENGE_LOCATIONS: tuple[str, ...] = (
+    "Challenge.Enchant10",
+    "Challenge.Negative10000",
+    "Challenge.NoTurns",
+    "Challenge.Pyres",
+    "Challenge.Slums",
+    "Challenge.Rails",
+    "Challenge.Portals",
+    "Challenge.Plaza",
+    "Challenge.Walls",
+    "Challenge.Palisades",
+    "Challenge.Chests",
+    "Challenge.Flowers",
+    "Challenge.NoNature",
+    "Challenge.Quays",
+    "Challenge.Hazards",
+)
+"""Reach x10 Enchantment; end a turn at -10,000 points or lower (row 95). Then rows 112-118: finish a
+milestone with no week used, 20 Effigy Pyres, 25 Slums, 20 connected rails, 3 Magic Portals, 8 of one
+building beside a Plaza, 25 tiles inside walls and 36 inside palisades. Then rows 120-124: 20 Treasure
+Chests, 50 Flowers, no Nature left on the map, 20 connected quays, 5 Hazards."""
 
 HARD_EXCLUDED_LOCATIONS: tuple[str, ...] = CHALLENGE_LOCATIONS + LATER_CHALLENGE_LOCATIONS + (
     "Multiplier.25",
@@ -197,7 +217,7 @@ HARD_EXCLUDED_LOCATIONS: tuple[str, ...] = CHALLENGE_LOCATIONS + LATER_CHALLENGE
 )
 """Filler-only: challenges and the top two rungs of each family (rows 93-94)."""
 
-LATE_LOCATIONS: frozenset[str] = frozenset(("Gold.Hold.100", "Buildings.75", "Activations.100"))
+LATE_LOCATIONS: frozenset[str] = frozenset(("Hold.Gold.100", "Buildings.75", "Activations.100"))
 """Checks logic calls reachable from the start that take real time or luck in practice, so Council
 is barred from them (DESIGN.md 13, row 54)."""
 
@@ -214,11 +234,11 @@ COLLECTION_LOCATIONS: tuple[str, ...] = ("Collection.Bookshelf", "Collection.Jew
 """A full Bookshelf / Jewellery Box is unequipped and transforms (row 34)."""
 
 GOLD_THRESHOLDS: tuple[int, ...] = (30, 60, 100, 200, 500)
-GOLD_LOCATIONS: tuple[str, ...] = tuple(f"Gold.Hold.{amount}" for amount in GOLD_THRESHOLDS)
-GOLD_EXCLUDED_LOCATIONS: tuple[str, ...] = ("Gold.Hold.200", "Gold.Hold.500")
-"""Hold that much gold at once (row 35). The top two are excluded until real numbers are seen."""
+GOLD_LOCATIONS: tuple[str, ...] = tuple(f"Hold.Gold.{amount}" for amount in GOLD_THRESHOLDS)
+GOLD_EXCLUDED_LOCATIONS: tuple[str, ...] = ("Hold.Gold.200", "Hold.Gold.500")
+"""Hold that much gold at once (row 35): a stockpile that needs no unlock (row 100). The top two are excluded until real numbers are seen."""
 
-SCORE_RANK_ITEMS: tuple[tuple[int, int], ...] = ((500, 0), (1000, 0), (2000, 2), (3500, 7), (5000, 9))
+SCORE_RANK_ITEMS: tuple[tuple[int, int], ...] = ((500, 0), (1000, 0), (2000, 3), (3500, 8), (5000, 10))
 """End-screen SCORE total -> difficulty items logic expects (DESIGN.md 13, row 61). The total is
 every finished stage's points plus leftovers (at most 1000), times 1 + rank/10. A bare win is 1125
 before the rank bonus; a good rank 1 win measured 2164; a flawless Regent win is about 5800."""
@@ -353,8 +373,15 @@ PROGRESSIVE_MECHANICS = MappingProxyType(
 the unlock it needs (DESIGN.md 13, row 62)."""
 
 
+BLUEPRINTS_ITEM = "Progressive Blueprints"
+"""Blueprints, then Common, Uncommon, Rare and Masterwork blueprint packs: one chain, so a pack can never
+arrive before the mechanic it needs (DESIGN.md 13, row 109)."""
+
+
 def mechanic_item(name: str) -> str:
     """The item that unlocks a mechanic."""
+    if name == "Blueprints":
+        return BLUEPRINTS_ITEM
     return PROGRESSIVE_MECHANICS.get(name, f"Mechanic.{name}")
 
 
@@ -366,8 +393,7 @@ QUEST_MECHANIC_ITEM: tuple[tuple[str, str], ...] = (
     ("RerollTimes", mechanic_item("Rerolls")),
     ("RemoveBuildings", mechanic_item("Removes")),
     ("DismissBuildings", mechanic_item("Dismisses")),
-    ("FinishEarly", "Mechanic.ChooseWhenToEndMilestone"),
-    ("BuildBlueprints", "Mechanic.Blueprints"),
+    ("BuildBlueprints", BLUEPRINTS_ITEM),
     ("UseBuildingSupplies", mechanic_item("BuildingSupplies")),
     ("UseSpells", mechanic_item("Potions")),
 )
@@ -392,7 +418,7 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
         rules[location] = RuleSpec(RULE_GUILDS, guilds=(guild_a, guild_b))
 
     for rank in range(1, MAX_RANK + 1):
-        rules[f"Rank.{rank}"] = RuleSpec(RULE_RANK_ITEMS, rank_items=rank - 1)
+        rules[f"Rank.{rank}"] = RuleSpec(RULE_RANK_ITEMS, rank_items=rank)
 
     for name in MILESTONES:
         rules[f"Milestone.{name}"] = RuleSpec(RULE_ALWAYS)
@@ -402,8 +428,7 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
         items = (MECHANIC_COUNCIL, required_item) if required_item else (MECHANIC_COUNCIL,)
         rules[f"Quest.{quest}"] = RuleSpec(RULE_ITEMS, items=items)
 
-    for guild in GUILDS:
-        # The secret guilds' entries are replaced below, once their earned route is defined (row 85).
+    for guild in MAJOR_GUILDS:
         rules[f"Faction.{guild}"] = RuleSpec(RULE_GUILDS, guilds=(guild,))
 
     for location in CACHE_LOCATIONS:
@@ -449,9 +474,6 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
     }
     rules["Unlock.Arcane"] = earned["Wizard"]
     rules["Unlock.Rogues"] = earned["Spymaster"]
-    # The secret guilds are earned by those same votes (row 85), so winning with one needs that route.
-    rules["Faction.Arcane"] = earned["Wizard"]
-    rules["Faction.Rogues"] = earned["Spymaster"]
     for name in ALL_COUNCILLORS:
         rules[f"{COUNCIL_TIER_PREFIX}{name}"] = earned.get(name) or RuleSpec(
             RULE_ITEMS, items=(MECHANIC_COUNCIL, councillor_item_name(name))
@@ -487,6 +509,29 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
         rules[location] = RuleSpec(RULE_ALWAYS)
     rules["Challenge.Enchant10"] = earned["Wizard"]
     rules["Challenge.Negative10000"] = RuleSpec(RULE_ALWAYS)
+
+    # Rows 112-124, all filler-only: the plainest requirement that makes each one possible. Starting and
+    # level 5 buildings can land in any tier when tiers are shuffled, so then it takes the whole track.
+    potions = RuleSpec(RULE_ITEMS, items=(mechanic_item("Potions"),))
+
+    def needs(guild: str, step: str) -> RuleSpec:
+        return RuleSpec(RULE_REQUIRES, steps=((guild, "T4" if shuffled_tiers else step),))
+
+    rules["Challenge.NoTurns"] = RuleSpec(
+        RULE_ANY, alternatives=(potions, RuleSpec(RULE_ITEMS, items=(mechanic_item("Blueprints"),)))
+    )
+    rules["Challenge.Pyres"] = needs("Martial", "Guild")
+    rules["Challenge.Slums"] = needs("Industrial", "T3")
+    rules["Challenge.Rails"] = RuleSpec(RULE_ALWAYS)
+    rules["Challenge.Portals"] = RuleSpec(RULE_ANY, alternatives=(potions, earned["Wizard"]))
+    rules["Challenge.Plaza"] = RuleSpec(RULE_ALWAYS)
+    rules["Challenge.Walls"] = RuleSpec(RULE_ALWAYS)
+    rules["Challenge.Palisades"] = needs("Frontier", "T3")
+    rules["Challenge.Chests"] = earned["Spymaster"]
+    rules["Challenge.Flowers"] = RuleSpec(RULE_ALWAYS)
+    rules["Challenge.NoNature"] = RuleSpec(RULE_ALWAYS)
+    rules["Challenge.Quays"] = needs("Marine", "T1")
+    rules["Challenge.Hazards"] = RuleSpec(RULE_REQUIRES, items=potions.items)
     return rules
 
 
@@ -535,15 +580,20 @@ def councillor_item_name(name: str) -> str:
 
 
 COUNCIL_ITEM = "Progressive Council"
-"""One chain for the whole Council (DESIGN.md 13, row 86): the first copy unlocks the Council with
-its first ``COUNCIL_OPENING`` councillors (requests draw three), each later copy adds the next
-councillor in the seed's ``council_order``. Rules still name ``Mechanic.Council`` and
-``Councillor.<X>``; ``Rules.py`` turns them into copy counts with ``council_copies``."""
+"""One chain for the whole Council (DESIGN.md 13, rows 86 and 109): the first copy unlocks the Council
+with its first ``COUNCIL_OPENING`` councillors (requests draw three); the copies in
+``COUNCIL_PACK_STEPS`` unlock Small, then Big favour packs; every other copy adds the next councillor in
+the seed's ``council_order``. Rules still name ``Mechanic.Council`` and ``Councillor.<X>``; ``Rules.py``
+turns them into copy counts with ``council_copies``."""
 
 COUNCIL_OPENING = 3
 
-COUNCIL_COPIES = 1 + len(COUNCILLOR_NAMES) - COUNCIL_OPENING
-"""Copies shipped: one for the Council and its first three, then one per remaining councillor."""
+COUNCIL_PACK_STEPS: tuple[int, ...] = (2, 6)
+"""Which copies are favour packs. Big comes right after the sixth councillor, since the game only rolls
+one with more than five. Sent in ``slot_data`` so the client cannot disagree."""
+
+COUNCIL_COPIES = 1 + len(COUNCILLOR_NAMES) - COUNCIL_OPENING + len(COUNCIL_PACK_STEPS)
+"""Copies shipped: the Council and its first three, one per remaining councillor, one per pack size."""
 
 
 def council_order(rng: Random) -> tuple[str, ...]:
@@ -553,10 +603,12 @@ def council_order(rng: Random) -> tuple[str, ...]:
 
 def council_copies(order: Sequence[str]) -> dict[str, int]:
     """Rule item name → copies of ``COUNCIL_ITEM`` needed, for one seed's ``order``."""
+    joining = [copy for copy in range(2, COUNCIL_COPIES + 1) if copy not in COUNCIL_PACK_STEPS]
     needed = {MECHANIC_COUNCIL: 1}
     for index, name in enumerate(order):
-        needed[councillor_item_name(name)] = 1 if index < COUNCIL_OPENING else index - COUNCIL_OPENING + 2
+        needed[councillor_item_name(name)] = 1 if index < COUNCIL_OPENING else joining[index - COUNCIL_OPENING]
     return needed
+
 
 # The GameMechanicUnlock names.  Ranks is omitted: Archipelago owns the rank gate.
 MECHANIC_NAMES: tuple[str, ...] = (
@@ -594,19 +646,12 @@ SHOP_SLOT_ITEMS: tuple[str, ...] = ("ShopSlot.Individual",) * 2 + ("ShopSlot.Pac
 """Shipped in every seed. Each visit shows vanilla's shop minus the shop-slot items not yet found,
 so finding all four restores the vanilla shop (DESIGN.md 13, row 29)."""
 
-BLUEPRINT_PACK_ITEM = "Progressive Blueprint Pack"
-BLUEPRINT_PACK_ITEMS: tuple[str, ...] = (BLUEPRINT_PACK_ITEM,) * 4
-"""Shipped in every seed: Common, then Uncommon, Rare and Masterwork blueprint packs, on top of
-Mechanic.Blueprints (DESIGN.md 13, row 28). Other pack kinds are gated by their mechanics alone."""
+BLUEPRINT_PACK_ITEMS: tuple[str, ...] = (BLUEPRINTS_ITEM,) * 4
+"""The chain's later copies; its first is ``mechanic_item("Blueprints")`` (DESIGN.md 13, rows 28 and 109)."""
 
 HEIRLOOM_PACK_ITEM = "Progressive Heirloom Pack"
 HEIRLOOM_PACK_ITEMS: tuple[str, ...] = (HEIRLOOM_PACK_ITEM,) * 2
 """Small, then Big heirloom packs (DESIGN.md 13, row 43); Heirlooms itself is on from the start (row 80)."""
-
-COUNCILLOR_PACK_ITEM = "Progressive Councillor Pack"
-COUNCILLOR_PACK_ITEMS: tuple[str, ...] = (COUNCILLOR_PACK_ITEM,) * 2
-"""Small, then Big councillor (favour) packs, on top of Mechanic.Council (DESIGN.md 13, row 55).
-The game also wants more than five councillors before a Big one rolls."""
 
 REWIND_ITEM = "Progressive Rewind"
 REWIND_ITEMS: tuple[str, ...] = (REWIND_ITEM,) * 2
@@ -619,7 +664,6 @@ FIXED_ITEMS: tuple[str, ...] = (
     + SHOP_SLOT_ITEMS
     + BLUEPRINT_PACK_ITEMS
     + HEIRLOOM_PACK_ITEMS
-    + COUNCILLOR_PACK_ITEMS
     + REWIND_ITEMS
 )
 """Shipped in every seed regardless of options, besides Rank Ups and guilds."""
@@ -630,7 +674,7 @@ GUILD_POOL_COUNT = (
 """Every guild-item copy in a seed; constant, because seeding always removes three first steps."""
 
 FIXED_ITEM_COUNT = RANK_UP_COUNT + GUILD_POOL_COUNT + len(FIXED_ITEMS)
-"""Nine Progressive Difficulty, every guild-item copy, and ``FIXED_ITEMS``."""
+"""Every Progressive Difficulty, every guild-item copy, and ``FIXED_ITEMS``."""
 
 
 def content_item_names(seeded_councillors: Sequence[str] = ()) -> tuple[str, ...]:
@@ -692,7 +736,7 @@ ITEM_NAME_GROUPS: Mapping[str, frozenset[str]] = MappingProxyType(
         "Paints": frozenset({mechanic_item("BasicPaints"), mechanic_item("AdvancedPaints")}),
         "Slots": frozenset(SLOT_ITEMS),
         "Shop Slots": frozenset(SHOP_SLOT_ITEMS),
-        "Packs": frozenset({BLUEPRINT_PACK_ITEM, HEIRLOOM_PACK_ITEM, COUNCILLOR_PACK_ITEM}),
+        "Packs": frozenset({BLUEPRINTS_ITEM, HEIRLOOM_PACK_ITEM, COUNCIL_ITEM}),
         "Difficulty": frozenset({RANK_UP_ITEM}),
         "Rewinds": frozenset({REWIND_ITEM}),
         "Gifts": frozenset(FILLER_WEIGHTS),
@@ -758,7 +802,6 @@ def build_item_registry() -> dict[str, int]:
         + SHOP_SLOT_ITEMS
         + BLUEPRINT_PACK_ITEMS
         + HEIRLOOM_PACK_ITEMS
-        + COUNCILLOR_PACK_ITEMS
         + REWIND_ITEMS
         + tuple(FILLER_WEIGHTS)
     )
@@ -841,8 +884,6 @@ def display_location(name: str) -> str:
         return "Fill the " + ("Bookshelf" if rest == "Bookshelf" else "Jewellery Box")
     if kind == "Score":
         return f"Score {rest} in One Run"
-    if kind == "Gold":
-        return "Hold " + rest.split(".")[-1] + " Gold"
     if kind == "Hold":
         resource, amount = rest.split(".")
         return f"Hold {amount} " + ("Bans" if resource == "Dismisses" else resource)
@@ -862,6 +903,19 @@ def display_location(name: str) -> str:
             "NineGuilds": "Build from All Nine Guilds in One Run",
             "Enchant10": "Reach x10 Enchantment",
             "Negative10000": "End a Turn at -10000 Points",
+            "NoTurns": "Finish a Milestone Without Using a Turn",
+            "Pyres": "Have 20 Effigy Pyres at Once",
+            "Slums": "Have 25 Slums at Once",
+            "Rails": "Connect 20 Rails",
+            "Portals": "Have 3 Magic Portals at Once",
+            "Plaza": "Put 8 of the Same Building Next to a Plaza",
+            "Walls": "Enclose 25 Tiles with Walls",
+            "Palisades": "Enclose 36 Tiles with Palisades",
+            "Chests": "Have 20 Treasure Chests at Once",
+            "Flowers": "Have 50 Flowers at Once",
+            "NoNature": "Remove All Nature from the Map",
+            "Quays": "Connect 20 Quays",
+            "Hazards": "Have 5 Hazards at Once",
         }[rest]
     if kind == "Buildings":
         return "Fill the Map" if rest == "Fill" else f"Have {rest} Buildings at Once"

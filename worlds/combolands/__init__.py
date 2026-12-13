@@ -105,6 +105,8 @@ class CombolandsWorld(World):
             "seeded_councillors": list(self.seeded_councillors),
             # The order councillors join through the Progressive Council (row 86).
             "council_order": list(self.council_order),
+            # Which copies of that chain are favour packs instead of a councillor (row 109).
+            "council_pack_steps": list(data.COUNCIL_PACK_STEPS),
             "required_pairs": list(self.required_pairs),
             "goal": self.options.goal.current_key,
             "rank_ups_required": data.RANK_UP_COUNT,

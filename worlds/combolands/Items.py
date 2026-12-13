@@ -1,6 +1,6 @@
-"""The 91 Combolands items.
+"""The Combolands items.
 
-Nine fungible ``Rank Up`` items, the six guild unlocks that are not seeded, the fixed
+Ten ``Progressive Difficulty``, the guild unlocks that are not seeded, the fixed
 mechanic/slot/shop/pack items, and every content unlock (DESIGN.md 13).
 """
 
@@ -58,11 +58,11 @@ def create_all_items(world: CombolandsWorld) -> None:
         f"item pool has {len(item_names)} items for {len(data.LOCATION_ORDER)} locations"
     )
     assert all(data.display_item(name) in ITEM_NAME_TO_ID for name in item_names), "unregistered item name in pool"
-    bundles = frozenset(data.PROGRESSIVE_MECHANICS.values())
+    bundles = frozenset(data.PROGRESSIVE_MECHANICS.values()) | {data.BLUEPRINTS_ITEM}
     seen: set[str] = set()
     for name in item_names:
         item = create_item(world, name)
-        # Only the copy that unlocks the mechanic matters to logic; later ones are filler bundles.
+        # Only the copy that unlocks the mechanic matters to logic; later ones are filler bundles or blueprint packs.
         if name in bundles and name in seen:
             item.classification = ItemClassification.filler
         seen.add(name)
