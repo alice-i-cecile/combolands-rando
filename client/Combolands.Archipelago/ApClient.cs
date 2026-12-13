@@ -377,17 +377,34 @@ namespace Combolands.Archipelago
             // Readable names first: everything below resolves through them (row 88).
             Names.Load(slotData == null ? null : slotData.DisplayNames);
 
-            // The room's seed. A sidecar is bound to one seed as well as one slot (row 97); without this
-            // a second campaign on a reused slot name inherits the first one's checks.
+            // The room's seed, which binds the sidecar to this campaign (row 97). It arrives in the room
+            // info packet just after the login reply, so wait briefly instead of binding to nothing.
             string seedName = null;
-            try
+            for (var waited = 0; waited < 5000; waited += 100)
             {
-                seedName = session.RoomState.Seed;
+                try
+                {
+                    seedName = session.RoomState.Seed;
+                }
+                catch (Exception e)
+                {
+                    Log.Once("seedname", "could not read the room seed (" + e.Message + "); this session cannot " +
+                                          "tell a resumed seed from a new one.");
+                    break;
+                }
+
+                if (!string.IsNullOrEmpty(seedName)) break;
+                Sleep(100);
             }
-            catch (Exception e)
+
+            if (string.IsNullOrEmpty(seedName))
             {
-                Log.Once("seedname", "could not read the room seed (" + e.Message + "); this session cannot " +
-                                      "tell a resumed seed from a new one.");
+                Log.Once("seedname:empty", "the server did not send a room seed; the sidecar cannot be bound to " +
+                                            "this campaign, so a later seed on the same slot name is adopted as-is.");
+            }
+            else
+            {
+                Log.Info("room seed: " + seedName);
             }
 
             // The location catalogue, for the check tracker. Names resolve on this thread (the session

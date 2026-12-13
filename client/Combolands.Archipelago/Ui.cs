@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 
 namespace Combolands.Archipelago
@@ -31,6 +32,9 @@ namespace Combolands.Archipelago
             internal string Text;
             internal float Expires;
             internal Color Color;
+
+            /// <summary>Measured width at the current scale, or 0 until the first draw measures it.</summary>
+            internal float Width;
         }
 
         static readonly List<ToastEntry> Toasts = new List<ToastEntry>();
@@ -52,14 +56,19 @@ namespace Combolands.Archipelago
 
         /// <summary>
         /// One of our checks and what it sent, from the server's item announcement (ApClient). Newest
-        /// first; kept for this session only.
+        /// first; kept for this session only. Also a bottom-left toast, so a check is visible without
+        /// opening the window (Alice, 2026-12-12).
         /// </summary>
         internal static void RecordCheck(string location, string item, string receiver, bool toUs, bool progression)
         {
             var place = FriendlyLocation(location);
             var what = toUs ? "your " + item : receiver + "'s " + item;
-            RecentChecks.Insert(0, place + "   " + Paint(what, progression ? ItemColor : Theme.Ink, progression));
+            var outcome = Paint(what, progression ? ItemColor : Theme.Ink, progression);
+            RecentChecks.Insert(0, place + "   " + outcome);
             while (RecentChecks.Count > MaxRecentChecks) RecentChecks.RemoveAt(RecentChecks.Count - 1);
+
+            // The same line as the Summary tab, not an item, so it stays out of Recent items.
+            Toast(place + "   " + outcome, Theme.Ink, false);
         }
 
         // Height 0: GUILayout.Window grows a window to fit its content but never shrinks it, so the
@@ -259,6 +268,7 @@ namespace Combolands.Archipelago
             _toastStyle.normal.textColor = Theme.Text(Theme.Ink);
             _toastStyle.fontSize = 14;
             _toastStyle.fontStyle = FontStyle.Bold;
+            _toastStyle.richText = true;
             _toastStyle.alignment = TextAnchor.MiddleLeft;
             _toastStyle.padding = new RectOffset(10, 10, 2, 2);
 
@@ -468,8 +478,16 @@ namespace Combolands.Archipelago
                 var remaining = toast.Expires - Time.unscaledTime;
                 var alpha = remaining < 1f ? Mathf.Clamp01(remaining) : 1f;
 
-                // A parchment slip, nine-sliced by the style, in the item's colour.
-                var rect = new Rect(24f, y, 560f * Theme.Scale, ToastHeight - 3f);
+                // A parchment slip, nine-sliced by the style, in the item's colour. Check toasts carry both
+                // halves of a Summary line, so they are wider than an item name; measure them once.
+                if (toast.Width <= 0f)
+                {
+                    var measured = _toastStyle.CalcSize(new GUIContent(StripTags(toast.Text))).x + 26f;
+                    toast.Width = Mathf.Clamp(measured, 560f, 1000f);
+                    Toasts[i] = toast;
+                }
+
+                var rect = new Rect(24f, y, toast.Width * Theme.Scale, ToastHeight - 3f);
                 GUI.color = new Color(1f, 1f, 1f, alpha);
                 _toastStyle.normal.textColor = Theme.Text(toast.Color);
                 GUI.Label(rect, toast.Text, _toastStyle);
@@ -478,6 +496,22 @@ namespace Combolands.Archipelago
             }
 
             GUI.color = Color.white;
+        }
+
+        static string StripTags(string text)
+        {
+            if (string.IsNullOrEmpty(text) || text.IndexOf('<') < 0) return text;
+
+            var builder = new StringBuilder(text.Length);
+            var inTag = false;
+            for (var i = 0; i < text.Length; i++)
+            {
+                var c = text[i];
+                if (c == '<') { inTag = true; continue; }
+                if (c == '>' && inTag) { inTag = false; continue; }
+                if (!inTag) builder.Append(c);
+            }
+            return builder.ToString();
         }
 
         static void DrawWindow(int id)

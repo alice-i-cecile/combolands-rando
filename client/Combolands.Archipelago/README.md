@@ -82,8 +82,10 @@ Nothing is copied from `$(CombolandsManaged)`: every game reference is `Private=
 3. Launch the game (under Proton on Linux), then read `BepInEx/LogOutput.log`. Every patch group
    logs either `patched: <group>` or a one-line failure; `Log.Debug` lines (scene loads, check
    sends) need `Logging.LogLevels` in `BepInEx/config/BepInEx.cfg` raised to `Debug`.
-4. `F8` toggles the AP window. Item toasts appear bottom-left; every item toasts, and a `Rank Up`
-   toast says explicitly that it applies from the next run.
+4. `F8` toggles the AP window. Toasts appear bottom-left: **every item**, and a `Rank Up` toast says
+   explicitly that it applies from the next run. **Every check you send also toasts** — the Summary
+   tab's line, both halves: what earned it (`Win with Marine + Martial`) and what it sent
+   (`Rats' Progressive Greek Fire`), the outcome painted blue when it is progression (row 99).
 
 There is no hot reload: BepInEx 5 loads plugins at startup only, so a code change means rebuild →
 relaunch.
