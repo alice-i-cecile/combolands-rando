@@ -17,6 +17,23 @@ until the seed is finished.
   top of `Mechanic.Council`" and row 86 then delivered councillors one copy at a time, which is the gap
   it fell through.
 
+- **Heirloom slots grew and their box did not** (Alice: "the heirloom count increased, and we didn't relayout
+  their box"). A `Slot.Heirloom` item arriving mid-run calls `HeirloomsPanel.AddSlot` (`Slots.OnSlotItem`)
+  but nothing rebuilds the panel, so the frame keeps its old size and the new slot does not fit. The
+  consumable panel needed exactly this and got an explicit `RebuildLayout` call (`RerollLock`, `47f2a85`);
+  the heirloom panel has no equivalent, and whether it exposes a private one like `ConsumablesPanel`
+  does is unchecked. Same shape as the earlier "ban button appeared, the panel kept its old frame" note.
+
+- **The shop cache should be a normal shop slot** (Alice). Today it is a separate overlay window beside
+  the shop (`Ui.DrawShopOffer`: 25 gold, rolled at 60% when the shop is stocked, cleared when you leave)
+  rather than an item in it. The sentinel-card path already exists and is **dormant**: `ShopCache.TryClaim`
+  looks for an `[AP Cache]` marker in a purchased card's identity, and its own docs say nothing inserts
+  such a card — so the work is to inject one card when the shop is populated instead of drawing a window.
+  Open, not decided: does the cache card take one of the shop's own card slots (so `ShopSlot` items make
+  it likelier to appear, and the shop-card floor applies) or an extra one on top; does it keep a fixed 25
+  gold or use the card's price; and "not bought" still means it goes back in the bag and may be offered
+  again.
+
 ## 2026-12-12 — local test seed (slot `TierTest`)
 
 - **Shop caches had never appeared** (Alice). Three client bugs, fixed in `75fa793`: shop patch
