@@ -277,9 +277,8 @@ namespace Combolands.Archipelago
         }
 
         /// <summary>
-        /// An unlock arriving mid-run shows its button straight away. Vanilla only re-lays the panel out
-        /// in Start and when a consumable slot is added, so without RebuildLayout the frame keeps its old
-        /// size and the new button hangs off it (Bans, playtest 2026-12-11).
+        /// An unlock arriving mid-run shows its button straight away. Without a resize the frame
+        /// keeps its old size and the new button hangs off it (Bans, playtests 2026-12-11 and 12).
         /// </summary>
         internal static void OnItem(string item)
         {
@@ -287,7 +286,7 @@ namespace Combolands.Archipelago
             if (mechanic != Rerolls && mechanic != Removes && mechanic != "Dismisses") return;
             var panel = GameApi.FindSingleton(Symbols.ConsumablesPanel);
             GameApi.InvokeByName(panel, Symbols.RefreshSpecialConsumablesUI, true, true, true);
-            GameApi.InvokeByName(panel, Symbols.ConsumablesRebuildLayout);
+            PanelLayout.Refresh(Symbols.ConsumablesPanel);
         }
 
         /// <summary>Belt and braces: a locked Refresh never takes gold, even if the button is still visible.</summary>

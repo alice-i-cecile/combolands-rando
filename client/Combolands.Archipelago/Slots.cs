@@ -107,7 +107,7 @@ namespace Combolands.Archipelago
                 else if (string.Equals(item, Grants.SlotHeirloom, StringComparison.Ordinal))
                 {
                     var panel = GameApi.FindSingleton(Symbols.HeirloomsPanel);
-                    if (panel != null) GameApi.InvokeByName(panel, Symbols.AddHeirloomSlot);
+                    if (panel != null && GameApi.InvokeByName(panel, Symbols.AddHeirloomSlot)) PanelLayout.Refresh(Symbols.HeirloomsPanel);
                 }
                 else if (string.Equals(item, Grants.SlotConsumable, StringComparison.Ordinal))
                 {
@@ -115,6 +115,7 @@ namespace Combolands.Archipelago
                     if (panel != null)
                     {
                         GameApi.InvokeByName(panel, Symbols.CreateConsumableSlot, true);
+                        PanelLayout.Refresh(Symbols.ConsumablesPanel);
                     }
                 }
             }

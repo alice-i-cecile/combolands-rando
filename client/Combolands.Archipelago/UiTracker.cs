@@ -31,9 +31,12 @@ namespace Combolands.Archipelago
             internal bool Missing;
             /// <summary>Plain text to sort by (the label without colour tags); null keeps the given order.</summary>
             internal string Key;
+            /// <summary>A check already made: muted and struck through, below the ones still to do (row 102).</summary>
+            internal bool Done;
 
-            internal Row(string text, string item = null, bool missing = false, string key = null)
+            internal Row(string text, string item = null, bool missing = false, string key = null, bool done = false)
             {
+                Done = done;
                 Text = text;
                 Item = item;
                 Missing = missing;
@@ -92,7 +95,6 @@ namespace Combolands.Archipelago
             new[] { "Temple.", "Temple" },
             new[] { "Collection.", "Collections" },
             new[] { "Score.", "Run score" },
-            new[] { "Gold.", "Gold hoard" },
             new[] { "Hold.", "Stockpiles" },
             new[] { "Unlock.", "Secret guilds" },
             new[] { "Council.", "Councillor top tiers" },
@@ -119,22 +121,62 @@ namespace Combolands.Archipelago
             {
                 var prefix = LocationGroups[g][0];
                 var group = new Group { Title = LocationGroups[g][1], Lines = new List<Row>() };
+                var done = new List<Row>();
+                var readings = new HashSet<string>(StringComparer.Ordinal);
                 for (var i = 0; i < all.Count; i++)
                 {
                     var name = all[i];
                     if (!name.StartsWith(prefix, StringComparison.Ordinal)) continue;
 
                     group.Total++;
-                    if (ApState.IsDone(name)) group.Done++;
-                    else group.Lines.Add(new Row(LocationLabel(name, prefix) + HintedSuffix(name) +
+                    if (ApState.IsDone(name))
+                    {
+                        group.Done++;
+                        var finished = LocationLabel(name, prefix, false);
+                        done.Add(new Row(Paint(finished, MutedColor, false), key: finished, done: true));
+                    }
+                    else group.Lines.Add(new Row(LocationLabel(name, prefix) + ReadingSuffix(name, prefix, readings) + HintedSuffix(name) +
                                                  (Hints.HoldsProgression(name) ? "   " + Paint("important", ItemColor, true) : ""),
                                                  key: LocationLabel(name, prefix, false)));
                 }
-                if (Array.IndexOf(AlphabeticalLocationGroups, prefix) >= 0) SortRows(group.Lines, 0);
+                if (Array.IndexOf(AlphabeticalLocationGroups, prefix) >= 0)
+                {
+                    SortRows(group.Lines, 0);
+                    SortRows(done, 0);
+                }
+                group.Lines.AddRange(done);
                 if (group.Total > 0) groups.Add(group);
             }
 
             DrawGroups(groups, "remaining");
+        }
+
+        /// <summary>
+        /// "   (12 now)": this run's number behind a check (row 102). A ladder shows it once, on its next
+        /// unfinished rung; <paramref name="shown"/> holds the ladders already done.
+        /// </summary>
+        static string ReadingSuffix(string name, string prefix, HashSet<string> shown)
+        {
+            if (!RunIsLive()) return "";
+            var rest = name.Substring(prefix.Length);
+            string reading;
+            string ladder;
+            if (prefix == "Hold.")
+            {
+                ladder = rest.Split('.')[0];
+                reading = ExtraChecks.HeldNow(ladder);
+            }
+            else
+            {
+                ladder = prefix == "Challenge." ? rest : prefix;
+                reading = MapChecks.Reading(prefix, rest);
+            }
+            return reading == null || !shown.Add(ladder) ? "" : "   " + Paint("(" + reading + ")", MutedColor, false);
+        }
+
+        static bool RunIsLive()
+        {
+            return GameApi.FindSingleton(Symbols.ScoreController) != null && GameApi.FindSingleton(Symbols.MilestoneManager) != null;
         }
 
         /// <summary>"   wanted: Bob's Hookshot" when another player's hint points at this check (row 75).</summary>
@@ -176,7 +218,6 @@ namespace Combolands.Archipelago
                     var resource = parts[0] == "Dismisses" ? "bans" : parts[0].ToLowerInvariant();
                     return "Hold " + (parts.Length > 1 ? parts[1] : "?") + " " + resource + " at once";
                 }
-                case "Gold.": return "Hold " + rest.Replace("Hold.", "") + " gold at once";
                 case "Council.": return "Max out the " + rest;
                 case "Cache.": return "Shop cache " + rest.Substring(rest.LastIndexOf('.') + 1).TrimStart('0');
                 case "Faction.": return "Win with " + rest;
@@ -191,6 +232,19 @@ namespace Combolands.Archipelago
                         case "NineGuilds": return "Build from all nine guilds in one run";
                         case "Enchant10": return "Reach x10 Enchantment";
                         case "Negative10000": return "End a turn at -10,000 points or lower";
+                        case "NoTurns": return "Finish a milestone without using a turn";
+                        case "Pyres": return "Have 20 Effigy Pyres at once";
+                        case "Slums": return "Have 25 Slums at once";
+                        case "Rails": return "Connect 20 Rails";
+                        case "Portals": return "Have 3 Magic Portals at once";
+                        case "Plaza": return "Put 8 of the same building next to a Plaza";
+                        case "Walls": return "Enclose 25 tiles with Walls";
+                        case "Palisades": return "Enclose 36 tiles with Palisades";
+                        case "Chests": return "Have 20 Treasure Chests at once";
+                        case "Flowers": return "Have 50 Flowers at once";
+                        case "NoNature": return "Remove all Nature from the map";
+                        case "Quays": return "Connect 20 Quays";
+                        case "Hazards": return "Have 5 Hazards at once";
                         default: return Spaced(rest);
                     }
                 case "Unlock.": return rest == "Arcane" ? "Summon the Arcane (first Wizard vote)" : "Summon the Rogues (first Spymaster vote)";
@@ -235,7 +289,7 @@ namespace Combolands.Archipelago
 
             // Title, then a name prefix or the exact members.
             var draft = new[] { "Progressive Rerolls", "Progressive Removes", "Progressive Bans", "Mechanic.Skip" };
-            var consumables = new[] { "Progressive Potions", "Mechanic.Blueprints", "Progressive Supplies", "Mechanic.BasicPaints", "Mechanic.AdvancedPaints" };
+            var consumables = new[] { "Progressive Potions", "Progressive Supplies", "Mechanic.BasicPaints", "Mechanic.AdvancedPaints" };
             var economy = new[] { "Mechanic.ShopRefresh", "Mechanic.GoldPerWeekEarly" };
             var run = new[] { "Mechanic.Council", "Mechanic.Endless", "Mechanic.ChooseWhenToEndMilestone" };
             // The first copy of a progressive mechanic is its unlock; every later copy is a gift bundle,
@@ -257,9 +311,8 @@ namespace Combolands.Archipelago
                 Kind("Mechanics: run", "", run),
                 Kind("Slots", "Slot.", null),
                 Kind("Shop slots", "ShopSlot.", null),
-                Kind("Blueprint packs", "Progressive Blueprint Pack", null),
+                Kind("Blueprints", Grants.Blueprints, null),
                 Kind("Heirloom packs", "Progressive Heirloom Pack", null),
-                Kind("Councillor packs", "Progressive Councillor Pack", null),
                 Kind("Rewinds", "Progressive Rewind", null),
                 Kind("Councillors", "Councillor.", null),
                 Kind("Gifts", "", gifts),
@@ -321,6 +374,10 @@ namespace Combolands.Archipelago
 
                     var label = asGift ? Filler.Title(name) : ItemLabel(name, kind.Prefix);
                     if (total > 1) label += "  " + got + "/" + total;
+                    if (name == Grants.Blueprints && got < total)
+                    {
+                        label += "   next: " + (got == 0 ? "Blueprints" : Grants.BlueprintPackName(got) + " packs");
+                    }
                     var text = got >= total ? Paint(label, ItemColor, true) : Paint(label, got > 0 ? Theme.Ink : MutedColor, false);
                     // A hint reveals every copy, so hints and the button live on the unlock's line only.
                     var key = asGift ? Filler.Title(name) : ItemLabel(name, kind.Prefix);
@@ -392,7 +449,7 @@ namespace Combolands.Archipelago
         }
 
         /// <summary>
-        /// Row 86: "Council  n/11" (hintable), then the councillors who have joined, in order. Who comes
+        /// Row 86: "Council  n/13" (hintable), then the councillors who have joined, in order. Who comes
         /// next stays unknown, as the order is part of the seed.
         /// </summary>
         static void AddCouncilChain(ref Group group, Dictionary<string, int> pool, Dictionary<string, int> received)
@@ -407,6 +464,10 @@ namespace Combolands.Archipelago
             var label = "Council  " + got + "/" + total + (got == 0 ? "   " + Paint("next: the Council and three councillors", MutedColor, false) : "");
             group.Lines.Add(new Row(got >= total ? Paint(label, ItemColor, true) : Paint(label, got > 0 ? Theme.Ink : MutedColor, got > 0),
                                     Grants.CouncilItem, got < total));
+            if (Grants.CouncillorPackTier > 0)
+            {
+                group.Lines.Add(new Row("   " + Paint(Grants.CouncillorPackTier >= 2 ? "Small and Big councillor packs" : "Small councillor packs", ItemColor, true)));
+            }
             foreach (var member in Grants.CouncilMembers())
             {
                 group.Lines.Add(new Row("   " + Paint(Spaced(member), ItemColor, true)));
@@ -524,6 +585,7 @@ namespace Combolands.Archipelago
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(new GUIContent("      " + row.Text, where), _textStyle, GUILayout.ExpandWidth(false));
+            if (row.Done) StrikeThrough();
             if (where != null)
             {
                 DrawIcon();
@@ -552,6 +614,20 @@ namespace Combolands.Archipelago
             }
             GUILayout.EndHorizontal();
             HoverText(where);
+        }
+
+        /// <summary>A line through the label just drawn, past its indent. IMGUI rich text has no strikethrough tag.</summary>
+        static void StrikeThrough()
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            var rect = GUILayoutUtility.GetLastRect();
+            // Spaces at the end of a label are not measured, so the indent is the difference a letter makes.
+            var indent = _textStyle.CalcSize(new GUIContent("      x")).x - _textStyle.CalcSize(new GUIContent("x")).x;
+            var thickness = Mathf.Max(1f, Mathf.Round(Theme.Scale));
+            var colour = GUI.color;
+            GUI.color = MutedColor;
+            GUI.DrawTexture(new Rect(rect.x + indent, Mathf.Round(rect.center.y), rect.width - indent, thickness), Texture2D.whiteTexture);
+            GUI.color = colour;
         }
 
         /// <summary>"SmallTown" -> "Small Town", "EarnPointsOfCategory" -> "Earn Points Of Category".</summary>

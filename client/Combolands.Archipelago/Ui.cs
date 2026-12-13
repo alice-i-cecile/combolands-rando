@@ -19,11 +19,13 @@ namespace Combolands.Archipelago
         internal static readonly Color ItemColor = Theme.Blue;
         internal static readonly Color RankUpColor = Theme.Gold;
         internal static readonly Color GoalColor = Theme.Green;
+        internal static readonly Color TrapColor = Theme.Red;
 
         const int WindowId = 0x434f4d42;
         const int MaxToasts = 6;
         const int MaxRecent = 8;
         const float ToastSeconds = 7f;
+        const float AnnounceSeconds = 15f;
         static float ToastHeight { get { return 28f * Theme.Scale; } }
         const KeyCode ToggleKey = KeyCode.F8;
 
@@ -33,8 +35,12 @@ namespace Combolands.Archipelago
             internal float Expires;
             internal Color Color;
 
-            /// <summary>Measured width at the current scale, or 0 until the first draw measures it.</summary>
+            /// <summary>Measured size at the current scale, or 0 until the first draw measures it.</summary>
             internal float Width;
+            internal float Height;
+
+            /// <summary>Stays its full time: newer toasts push out others first (row 111).</summary>
+            internal bool Kept;
         }
 
         static readonly List<ToastEntry> Toasts = new List<ToastEntry>();
@@ -59,11 +65,11 @@ namespace Combolands.Archipelago
         /// first; kept for this session only. Also a bottom-left toast, so a check is visible without
         /// opening the window (Alice, 2026-12-12).
         /// </summary>
-        internal static void RecordCheck(string location, string item, string receiver, bool toUs, bool progression)
+        internal static void RecordCheck(string location, string item, string receiver, bool toUs, bool progression, bool trap)
         {
             var place = FriendlyLocation(location);
             var what = toUs ? "your " + item : receiver + "'s " + item;
-            var outcome = Paint(what, progression ? ItemColor : Theme.Ink, progression);
+            var outcome = Paint(trap ? "Trap: " + what : what, trap ? TrapColor : progression ? ItemColor : Theme.Ink, progression || trap);
             RecentChecks.Insert(0, place + "   " + outcome);
             while (RecentChecks.Count > MaxRecentChecks) RecentChecks.RemoveAt(RecentChecks.Count - 1);
 
@@ -74,11 +80,9 @@ namespace Combolands.Archipelago
         // Height 0: GUILayout.Window grows a window to fit its content but never shrinks it, so the
         // height is reset every frame (see Draw) and the window always hugs what it shows.
         static Rect _window = new Rect(24f, 24f, WindowWidth, 0f);
-        static Rect _shopOffer = new Rect(24f, 360f, 300f, 0f);
         static float WindowWidth { get { return 340f * Theme.Scale; } }
         static float TabWidth { get { return 440f * Theme.Scale; } }
         static float CollapsedWidth { get { return 300f * Theme.Scale; } }
-        const int ShopOfferWindowId = 0x0C0B;
         static bool _collapsed;
         static int _tab;
         static readonly string[] Tabs = { "Summary", "Checks", "Items", "Bank", "Hints" };
@@ -143,14 +147,24 @@ namespace Combolands.Archipelago
             Toast(text, color, false);
         }
 
-        static void Toast(string text, Color color, bool recordAsItem)
+        /// <summary>A longer message, such as a rumour: stays up for its full time, however many toasts follow.</summary>
+        internal static void Announce(string text, Color color)
+        {
+            Toast(text, color, false, true);
+        }
+
+        static void Toast(string text, Color color, bool recordAsItem, bool kept = false)
         {
             if (string.IsNullOrEmpty(text)) return;
 
             try
             {
-                Toasts.Add(new ToastEntry { Text = text, Expires = Time.unscaledTime + ToastSeconds, Color = color });
-                while (Toasts.Count > MaxToasts) Toasts.RemoveAt(0);
+                Toasts.Add(new ToastEntry { Text = text, Expires = Time.unscaledTime + (kept ? AnnounceSeconds : ToastSeconds), Color = color, Kept = kept });
+                while (Toasts.Count > MaxToasts)
+                {
+                    var oldest = Toasts.FindIndex(toast => !toast.Kept);
+                    Toasts.RemoveAt(Math.Max(0, oldest));
+                }
 
                 if (!recordAsItem) return;
                 RecentItems.Insert(0, text);
@@ -199,7 +213,6 @@ namespace Combolands.Archipelago
             EnsureStyles();
             DrawToasts();
             DrawFloaters();
-            DrawShopOffer();
 
             {
                 _window.height = 0f;
@@ -269,6 +282,7 @@ namespace Combolands.Archipelago
             _toastStyle.fontSize = 14;
             _toastStyle.fontStyle = FontStyle.Bold;
             _toastStyle.richText = true;
+            _toastStyle.wordWrap = true;
             _toastStyle.alignment = TextAnchor.MiddleLeft;
             _toastStyle.padding = new RectOffset(10, 10, 2, 2);
 
@@ -372,46 +386,6 @@ namespace Combolands.Archipelago
         }
 
         /// <summary>
-        /// The shop cache offer. Drawn over the shop rather than injected as a native shop card:
-        /// a ShopSingle is bound to a real GameTag and would advertise an item the player does not
-        /// receive, which would be a lie on the card. See the README's deviations section.
-        /// </summary>
-        static void DrawShopOffer()
-        {
-            try
-            {
-                if (string.IsNullOrEmpty(Hooks.OfferedCache)) return;
-                if (!GameApi.ShopIsShown()) return;
-
-                int gold;
-                var hasGold = GameApi.TryGetMoney(out gold);
-
-                _shopOffer.height = 0f;
-                _shopOffer = ClampToScreen(GUILayout.Window(ShopOfferWindowId, _shopOffer, DrawShopOfferWindow,
-                    "Archipelago Cache", _windowStyle, GUILayout.Width(300f)));
-            }
-            catch (Exception e)
-            {
-                Hooks.ClearShopOffer();
-                Log.Once("ui:shopoffer", "could not draw the cache offer: " + e.Message);
-            }
-        }
-
-        static void DrawShopOfferWindow(int id)
-        {
-            GUILayout.Label("A cache from the multiworld.", _textStyle);
-            int gold;
-            GameApi.TryGetMoney(out gold);
-            GUILayout.Label("<b>" + Hooks.OfferedCachePrice + " gold</b>   (you have " + gold + ")", _textStyle);
-            if (GameButton("Buy cache", false))
-            {
-                Hooks.BuyOfferedCache();
-            }
-            GUILayout.Label("Or walk away. It may be offered again.", _mutedStyle);
-            GUI.DragWindow();
-        }
-
-        /// <summary>
         /// A dropped reroll/remove gain: a red marker that rises and fades from where the gain came
         /// from (the building or heirloom), or from the cursor when it has no source (milestone
         /// rewards are clicked through, so the cursor is where the player is looking).
@@ -471,28 +445,34 @@ namespace Combolands.Archipelago
         {
             if (Toasts.Count == 0) return;
 
-            var y = Screen.height - (24f + Toasts.Count * ToastHeight);
+            // Parchment slips, nine-sliced by the style, sized to their text: one line if it fits, wrapped
+            // and taller if not. The plain text is measured, since colour tags would count as characters.
+            var stack = 0f;
+            for (var i = 0; i < Toasts.Count; i++)
+            {
+                var toast = Toasts[i];
+                if (toast.Width <= 0f)
+                {
+                    var plain = new GUIContent(StripTags(toast.Text));
+                    var widest = Mathf.Min(760f * Theme.Scale, Screen.width - 48f);
+                    toast.Width = Mathf.Clamp(_toastStyle.CalcSize(plain).x + 8f, Mathf.Min(320f * Theme.Scale, widest), widest);
+                    toast.Height = Mathf.Max(ToastHeight - 3f, _toastStyle.CalcHeight(plain, toast.Width));
+                    Toasts[i] = toast;
+                }
+                stack += toast.Height + 3f;
+            }
+
+            var y = Screen.height - 24f - stack;
             for (var i = 0; i < Toasts.Count; i++)
             {
                 var toast = Toasts[i];
                 var remaining = toast.Expires - Time.unscaledTime;
                 var alpha = remaining < 1f ? Mathf.Clamp01(remaining) : 1f;
 
-                // A parchment slip, nine-sliced by the style, in the item's colour. Check toasts carry both
-                // halves of a Summary line, so they are wider than an item name; measure them once.
-                if (toast.Width <= 0f)
-                {
-                    var measured = _toastStyle.CalcSize(new GUIContent(StripTags(toast.Text))).x + 26f;
-                    toast.Width = Mathf.Clamp(measured, 560f, 1000f);
-                    Toasts[i] = toast;
-                }
-
-                var rect = new Rect(24f, y, toast.Width * Theme.Scale, ToastHeight - 3f);
                 GUI.color = new Color(1f, 1f, 1f, alpha);
                 _toastStyle.normal.textColor = Theme.Text(toast.Color);
-                GUI.Label(rect, toast.Text, _toastStyle);
-
-                y += ToastHeight;
+                GUI.Label(new Rect(24f, y, toast.Width, toast.Height), toast.Text, _toastStyle);
+                y += toast.Height + 3f;
             }
 
             GUI.color = Color.white;
@@ -609,7 +589,7 @@ namespace Combolands.Archipelago
             GUILayout.Label(GoalLine(), _textStyle);
 
             GUILayout.Label("PROGRESS", _headingStyle);
-            var maxRank = Math.Min(1 + Grants.RankUps, 10);
+            var maxRank = Math.Min(Grants.RankUps, 10);
             GUILayout.Label("Max difficulty  " + Bold((Progression.ProgressionRank)maxRank + " (" + maxRank + "/10)"), _textStyle);
             GUILayout.Label("Checks " + Bold(ApState.CheckedCount.ToString()) +
                             "     Items " + Bold(ApState.ReceivedCount.ToString()), _textStyle);
@@ -650,17 +630,17 @@ namespace Combolands.Archipelago
                 var count = Filler.Banked(kind);
                 if (count == 0) continue;
 
-                var reason = Filler.CannotClaim(kind);
+                var waiting = Filler.WaitingFor(kind);
                 var effect = Filler.Effect(kind);
                 GUILayout.BeginHorizontal();
                 GUILayout.Label(Bold(Filler.Title(kind)) + "  x" + count +
                                 (effect == "" ? "" : "\n" + Paint(effect, MutedColor, false)), _textStyle);
                 GUILayout.FlexibleSpace();
-                GUI.enabled = reason == null;
-                if (GameButton("Claim", false, GUILayout.Width(70f * Theme.Scale))) Filler.Claim(kind);
+                GUI.enabled = waiting == null;
+                if (GameButton(waiting == null ? "Claim" : "Waiting", false, GUILayout.Width(84f * Theme.Scale))) Filler.Claim(kind);
                 GUI.enabled = true;
                 GUILayout.EndHorizontal();
-                if (reason != null) GUILayout.Label("      " + reason, _mutedStyle);
+                if (waiting != null) GUILayout.Label("      " + waiting, _mutedStyle);
             }
         }
 

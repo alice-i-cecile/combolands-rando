@@ -47,6 +47,9 @@ namespace Combolands.Archipelago
         /// <summary>The order councillors join through the Progressive Council (row 86); absent before it.</summary>
         [JsonProperty("council_order")] public List<string> CouncilOrder { get; set; }
 
+        /// <summary>Which copies of that chain are favour packs: Small, then Big (row 109).</summary>
+        [JsonProperty("council_pack_steps")] public List<int> CouncilPackSteps { get; set; }
+
         /// <summary>Internal -> readable item and location names (row 88); absent before it.</summary>
         [JsonProperty("display_names")] public Dictionary<string, Dictionary<string, string>> DisplayNames { get; set; }
 
@@ -70,7 +73,7 @@ namespace Combolands.Archipelago
         const int ExpectedProtocol = 1;
 
         internal static string Kind = "pairs";
-        internal static int RankUpsRequired = 9;
+        internal static int RankUpsRequired = 10;
 
         static readonly List<string> RequiredPairs = new List<string>();
         static bool _reported;
@@ -80,7 +83,7 @@ namespace Combolands.Archipelago
             _reported = false;
             RequiredPairs.Clear();
             Kind = "pairs";
-            RankUpsRequired = 9;
+            RankUpsRequired = 10;
 
             if (data == null)
             {
@@ -529,7 +532,8 @@ namespace Combolands.Archipelago
                 var captured = name;
                 var source = ItemSource(session, item);
                 if (item.Player != null && item.LocationId >= 0) Rumours.NoteReceived(item.Player.Slot, item.LocationId);
-                MainThread.Post(() => Plugin.OnServerItem(captured, source));
+                var trap = (item.Flags & ItemFlags.Trap) != 0;
+                MainThread.Post(() => Plugin.OnServerItem(captured, source, trap));
             }
         }
 
@@ -685,7 +689,8 @@ namespace Combolands.Archipelago
                         var receiver = send.Receiver == null ? "someone" : (send.Receiver.Alias ?? send.Receiver.Name);
                         var toUs = send.IsReceiverTheActivePlayer;
                         var progression = (send.Item.Flags & ItemFlags.Advancement) != 0;
-                        MainThread.Post(() => Ui.RecordCheck(location, item, receiver, toUs, progression));
+                        var trap = (send.Item.Flags & ItemFlags.Trap) != 0;
+                        MainThread.Post(() => Ui.RecordCheck(location, item, receiver, toUs, progression, trap));
                     }
                     catch (Exception e)
                     {

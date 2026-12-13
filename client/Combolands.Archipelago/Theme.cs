@@ -94,6 +94,62 @@ namespace Combolands.Archipelago
             }
         }
 
+        static Sprite _archipelagoIcon;
+
+        /// <summary>The Archipelago ring of islands, for the shop cache card (row 110).</summary>
+        internal static Sprite ArchipelagoIcon
+        {
+            get
+            {
+                if (_archipelagoIcon != null) return _archipelagoIcon;
+                string[] art =
+                {
+                    "................",
+                    "......XXXX......",
+                    ".....XrrrrX.....",
+                    ".XXXXXrrrrXXXXX.",
+                    "XppppXrrrrXggggX",
+                    "XppppXXXXXXggggX",
+                    "XppppX....XggggX",
+                    ".XXXX......XXXX.",
+                    ".XXXX......XXXX.",
+                    "XooooX....XyyyyX",
+                    "XooooXXXXXXyyyyX",
+                    "XooooXbbbbXyyyyX",
+                    ".XXXXXbbbbXXXXX.",
+                    ".....XbbbbX.....",
+                    "......XXXX......",
+                    "................",
+                };
+                var texture = new Texture2D(16, 16, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+                for (var y = 0; y < 16; y++)
+                {
+                    for (var x = 0; x < 16; x++)
+                    {
+                        Color colour;
+                        switch (art[15 - y][x]) // texture rows run bottom-up
+                        {
+                            case 'X': colour = WoodDark; break;
+                            case 'r': colour = Hex(0xc97682); break;
+                            case 'g': colour = Hex(0x75c275); break;
+                            case 'p': colour = Hex(0xca94c2); break;
+                            case 'o': colour = Hex(0xd9a07d); break;
+                            case 'y': colour = Hex(0xeee391); break;
+                            case 'b': colour = Hex(0x767ebd); break;
+                            default: colour = new Color(0f, 0f, 0f, 0f); break;
+                        }
+                        texture.SetPixel(x, y, colour);
+                    }
+                }
+                texture.Apply();
+                _archipelagoIcon = Sprite.Create(texture, new Rect(0f, 0f, 16f, 16f), new Vector2(0.5f, 0.5f), 16f);
+                // Unity unloads unreferenced assets on a scene change; this one is kept for the session.
+                texture.hideFlags = HideFlags.HideAndDontSave;
+                _archipelagoIcon.hideFlags = HideFlags.HideAndDontSave;
+                return _archipelagoIcon;
+            }
+        }
+
         static Color Hex(int rgb)
         {
             return new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, 1f);

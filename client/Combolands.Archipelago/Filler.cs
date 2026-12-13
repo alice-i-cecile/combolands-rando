@@ -117,7 +117,7 @@ namespace Combolands.Archipelago
                 case "Progressive Bans": return "+2 bans";
                 case "Progressive Potions": return "a random potion";
                 case "Progressive Supplies": return "a random building supply";
-                case CouncilFavour: return "a vote for a random councillor";
+                case CouncilFavour: return "a random councillor's vote, to use when you like";
                 case ExtraWeek: return "+1 week this stage";
                 case FreeBlueprint: return "a blueprint of a random unlocked building";
                 case FreeHeirloom: return "a random heirloom";
@@ -139,26 +139,38 @@ namespace Combolands.Archipelago
             }
         }
 
-        /// <summary>Why a gift cannot be claimed right now, or null if it can.</summary>
-        internal static string CannotClaim(string kind)
+        /// <summary>
+        /// What a banked gift is waiting for, or null if it can be claimed now. Nothing is lost by waiting,
+        /// so every line says "kept until" rather than reading as an error (DESIGN 13, row 105).
+        /// </summary>
+        internal static string WaitingFor(string kind)
         {
-            if (!ApRuntime.Authoritative) return "not connected";
+            if (!ApRuntime.Authoritative) return "kept until you connect";
             if (Time.timeSinceLevelLoad < 2f || GameApi.FindSingleton(Symbols.ScoreController) == null ||
                 GameApi.FindSingleton(Symbols.MilestoneManager) == null)
             {
-                return "start a run first";
+                return "kept until you start a run";
             }
 
-            // Gold is safe at any moment. The rest only while the player is choosing a building, so
-            // nothing lands mid-animation, in the shop or on the end screen.
+            // Gold is safe at any moment. The rest only on a settled screen, choosing a building or in the
+            // shop (row 103), so nothing lands mid-animation or on the end screen.
             if (kind == GoldPurse) return null;
             var state = GameApi.Member(GameApi.FindSingleton(Symbols.InteractionController), Symbols.CurrentInteractionState);
-            if (state == null || state.GetType().Name != Symbols.SelectingBuilding) return "claim while choosing a building";
-            if ((kind == "Progressive Potions" || kind == "Progressive Supplies" || kind == FreeBlueprint) && !HasFreeSlot()) return "no free consumable slot";
-            if (kind == FreeBlueprint && !Grants.MechanicGranted("Blueprints")) return "needs Blueprints";
-            if (kind == FreeHeirloom && !HasFreeHeirloomSlot()) return "no free heirloom slot";
-            if (kind == FreePack && !PackAvailable()) return "no pack unlocked yet";
+            var screen = state == null ? null : state.GetType().Name;
+            // The next stage resets its week count after the shop closes, so a week claimed there is lost.
+            if (kind == ExtraWeek) return screen == Symbols.SelectingBuilding ? null : "kept until you are choosing a building";
+            if (screen != Symbols.SelectingBuilding && screen != Symbols.Shopping) return "kept until you are choosing a building or in the shop";
+            if (kind == CouncilFavour && !Grants.MechanicGranted("Council")) return "kept until the Council is unlocked";
+            if (kind == FreeBlueprint && !Grants.MechanicGranted("Blueprints")) return "kept until Blueprints are unlocked";
+            if (kind == FreePack && !PackAvailable()) return "kept until a kind of pack is unlocked";
+            if (TakesConsumableSlot(kind) && !HasFreeSlot()) return "kept until you have a free consumable slot";
+            if (kind == FreeHeirloom && !HasFreeHeirloomSlot()) return "kept until you have a free heirloom slot";
             return null;
+        }
+
+        static bool TakesConsumableSlot(string kind)
+        {
+            return kind == "Progressive Potions" || kind == "Progressive Supplies" || kind == FreeBlueprint || kind == CouncilFavour;
         }
 
         /// <summary>
@@ -194,7 +206,7 @@ namespace Combolands.Archipelago
         /// <summary>Spend one banked gift. Recorded only if the game took it.</summary>
         internal static bool Claim(string kind)
         {
-            if (Banked(kind) <= 0 || CannotClaim(kind) != null) return false;
+            if (Banked(kind) <= 0 || WaitingFor(kind) != null) return false;
             try
             {
                 if (!Pay(kind, GameApi.FindSingleton(Symbols.ScoreController))) return false;
@@ -235,7 +247,7 @@ namespace Combolands.Archipelago
                 case "Progressive Bans": return GameApi.InvokeByName(scorer, Symbols.ChangeDismisses, 2);
                 case "Progressive Potions": return GiveConsumable(Symbols.GetSpellSingle);
                 case "Progressive Supplies": return GiveConsumable(Symbols.GetBuildingSupplySingle);
-                case CouncilFavour: return GiveVote();
+                case CouncilFavour: return GiveFavour();
                 case FreeBlueprint: return GiveConsumable(Symbols.GetBlueprintSingle);
                 case FreeHeirloom: return GiveHeirloom();
                 case FreePack: return GivePack();
@@ -328,31 +340,14 @@ namespace Combolands.Archipelago
         }
 
         /// <summary>
-        /// A vote for a random councillor the player has, or for any ordinary one if they have none. The
-        /// Wizard and the Spymaster only count once earned: their first vote is itself a check (row 41).
+        /// A councillor's favour as the consumable the shop sells, so the player chooses when the vote
+        /// lands. The game rolls it from the unlocked councillors; that list is refreshed first, since a
+        /// councillor can join mid-run.
         /// </summary>
-        static bool GiveVote()
+        static bool GiveFavour()
         {
-            var council = GameApi.FindSingleton(Symbols.CouncilFavour);
-            var type = GameApi.FindType("CouncilCharacter");
-            if (council == null || type == null) return false;
-
-            var unlocked = new List<object>();
-            var ordinary = new List<object>();
-            foreach (var character in Enum.GetValues(type))
-            {
-                var name = character.ToString();
-                if (name == "None") continue;
-                if (Grants.CouncillorGranted(name)) unlocked.Add(character);
-                if (name != "Wizard" && name != "Spymaster") ordinary.Add(character);
-            }
-            var choices = unlocked.Count > 0 ? unlocked : ordinary;
-            if (choices.Count == 0) return false;
-
-            var add = council.GetType().GetMethod(Symbols.AddVoteFor, new[] { type });
-            if (add == null) return false;
-            add.Invoke(council, new[] { choices[UnityEngine.Random.Range(0, choices.Count)] });
-            return true;
+            GameApi.InvokeByName(GameApi.FindSingleton(Symbols.ConsumablesPool), Symbols.RefreshPool);
+            return GiveConsumable(Symbols.GetFavourSingle);
         }
     }
 }

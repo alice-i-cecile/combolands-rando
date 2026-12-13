@@ -76,7 +76,7 @@ Nothing is copied from `$(CombolandsManaged)`: every game reference is `Private=
    optional deploy property and let MSBuild do it:
 
    ```bash
-   dotnet build -c Release -p:BepInExPlugins="$(dirname "$COMBOLANDS_MANAGED")/../../BepInEx/plugins/Combolands.Archipelago"
+   dotnet build -c Release -p:BepInExPlugins="$(dirname "$COMBOLANDS_MANAGED")/../BepInEx/plugins/Combolands.Archipelago"
    ```
 
 3. Launch the game (under Proton on Linux), then read `BepInEx/LogOutput.log`. Every patch group
@@ -211,27 +211,21 @@ has not. **Anything in the "unverified" column is a candidate for the first in-g
 | 5 | `BuildingPool.RefreshPool()` is safe to call outside a pool build | `GameApi.RefreshDraftPool` | Worst case a grant appears at the next natural pool build instead of instantly. |
 | 6 | Neutering achievements by no-oping `EvaluateAchievements`/`Achieve` (see Deviations) | `Achievements.cs` | `UnlockState._achievedBuildings` may stay empty; nothing in the unlock path reads it. |
 | 7 | Milestone events are read from `Milestones[index - 1]` after `StartCurrentMilestone` | `Hooks.Patch_StartCurrentMilestone` | If the list is not 0-based, off-by-one on which milestone is credited. Verified working on CitySizes Dwelling and Hamlet. |
-| 8 | ~~Which shop method fires on entry~~ — resolved 2026-12-12: `ShopPanel.Populate` stocks the shop on the storefront, `ShopExterior.EnterShop` walks in, `ShopPanel.HideShopPanel` leaves | `Hooks.OnShopPopulated` / `OnShopEntered` | — |
+| 8 | `ShopPanel.Populate` deals every card through `CreateShopSingle`, and `ShopItem` runs `_onBuy` after taking the gold | `ShopCacheCard` | The cache card is missing, logged as an error; the shop itself is unaffected. |
 
 ---
 
 ## Shop caches
 
-Working end to end since 2026-12-12. A visit rolls the offer when the shop is stocked
-(`ShopPanel.Populate`, on the storefront; a paid refresh re-rolls it), shows the "Archipelago Cache"
-window once the player walks in (`ShopExterior.EnterShop`), and drops it on leaving
-(`HideShopPanel`). Buying spends 25 gold and sends the check. Caches are `EXCLUDED` locations, so
-they only ever hold filler.
+A cache is an ordinary shop card (DESIGN 13, row 110; `ShopCacheCard`). Each time the shop is stocked
+(`ShopPanel.Populate`; a paid refresh stocks it again) there is a 60% chance that the last card dealt
+becomes an "Archipelago Cache" for 25 gold. The game has no card type for it, so the dealt card is
+restyled: its name, text, icon, price and purchase action are replaced, and the game still handles the
+click, the gold and the hover panel. An unbought cache can be offered again. Caches are `EXCLUDED`
+locations, so they only ever hold filler.
 
-Three bugs had kept every cache hidden since the feature was built:
-
-- `Patch_ShopPopulated`, `Patch_ShopEntered` and `Patch_ShopHidden` had no `[HarmonyPatch]`
-  attribute. `CreateClassProcessor` silently patches nothing for such a class, and `PatchGroup` still
-  logged "patched". `PatchGroup` now reports a class that patched nothing as an error.
-- The window was drawn only while `ShopExterior.IsShown`, which is the storefront and turns false
-  the moment the player enters.
-- `ScoreController.ChangeMoney` takes `(int, GamePiece, bool)`; the spend looked for a one-argument
-  overload, so buying would have failed too.
+Every patch class needs `[HarmonyPatch]`. `CreateClassProcessor` silently patches nothing for a class
+without it, which kept the first version of the caches hidden; `PatchGroup` now reports that as an error.
 
 `Patch_CompleteCurrentMilestone` had the same missing attribute. It now runs as the secondary
 milestone path: the primary one (`Patch_StartCurrentMilestone`) credits a milestone only when the
@@ -252,10 +246,7 @@ cannot be written without a decompile, or that a stronger equivalent exists.
 2. **`BuildingPool.RefreshPool()`, not `BuildingPool.InitializePool()` (DESIGN 16.2).**
    `InitializePool` takes `(bool, GamePieceCategory[])` — run arguments a content grant has no
    business inventing. `RefreshPool()` is the parameterless equivalent.
-3. **Shop caches are an overlay window, not a shop card (DESIGN 11.6 / 18.2).** A native
-   `ShopSingle` is bound to a real `GameTag` and would advertise something the player does not
-   receive, so the cache is offered in its own window over the shop (see "Shop caches" above). The
-   sentinel card path (`[AP Cache]` in a card's identity) remains but nothing feeds it.
+3. **Shop caches restyle a dealt card** rather than adding a card type of their own (see "Shop caches" above).
 4. **Slots, shop slots, packs, rerolls, removes, Refresh and Paint are all enforced** (DESIGN 13,
    rows 21-29, 42-43). The old `Utility.*`, `PackKind.*` and `PotionKind.*` items are gone.
 5. **Always available under AP:** `Shop` and `Ranks` (structural: withholding either can only

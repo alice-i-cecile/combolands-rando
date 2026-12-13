@@ -15,7 +15,7 @@ namespace Combolands.Archipelago
     /// Item ids follow DESIGN 11.2: "Progressive Difficulty", "Guild.&lt;Name&gt;", "Buildings.&lt;G&gt;.&lt;Tn&gt;",
     /// "Heirlooms.&lt;G&gt;.&lt;Tn&gt;", "Councillor.&lt;Name&gt;", "Mechanic.&lt;Name&gt;",
     /// "Slot.Heirloom", "Slot.Consumable", "ShopSlot.Individual", "ShopSlot.Pack",
-    /// "Progressive Blueprint Pack".
+    /// "Progressive Blueprints", "Progressive Heirloom Pack".
     /// An unrecognised id is logged once and ignored; it never throws.
     ///
     /// Main thread only: every Harmony patch that reads this runs on the Unity main thread.
@@ -33,9 +33,10 @@ namespace Combolands.Archipelago
         const int CouncilOpening = 3;
         static int _councilCopies;
         internal const string MechanicPrefix = "Mechanic.";
-        internal const string BlueprintPack = "Progressive Blueprint Pack";
+        /// <summary>Row 109: Blueprints, then Common, Uncommon, Rare and Masterwork packs.</summary>
+        internal const string Blueprints = "Progressive Blueprints";
+        static int _blueprintCopies;
         internal const string HeirloomPack = "Progressive Heirloom Pack";
-        internal const string CouncillorPack = "Progressive Councillor Pack";
         internal const string SlotHeirloom = "Slot.Heirloom";
         internal const string SlotConsumable = "Slot.Consumable";
         internal const string ShopSlotIndividual = "ShopSlot.Individual";
@@ -165,7 +166,7 @@ namespace Combolands.Archipelago
         internal static bool IsGuildItem(string item)
         {
             return item.StartsWith(ProgressivePrefix, StringComparison.Ordinal) &&
-                   item != RankUp && item != BlueprintPack && item != HeirloomPack && item != CouncillorPack &&
+                   item != RankUp && item != Blueprints && item != HeirloomPack &&
                    item != "Progressive Rewind" && item != CouncilItem &&
                    !Filler.IsFiller(item);
         }
@@ -189,6 +190,7 @@ namespace Combolands.Archipelago
             _mechanics.Clear();
             _councilCopies = 0;
             _blueprintPackTier = 0;
+            _blueprintCopies = 0;
             _heirloomPackTier = 0;
             _councillorPackTier = 0;
             _tierItems.Clear();
@@ -251,17 +253,24 @@ namespace Combolands.Archipelago
         }
 
         /// <summary>
-        /// Row 86: the first Progressive Council unlocks the Council and the first three councillors
-        /// of the seed's order; each further copy adds the next councillor.
+        /// Rows 86 and 109: the first Progressive Council unlocks the Council and the first three
+        /// councillors of the seed's order; the copies in council_pack_steps unlock Small, then Big favour
+        /// packs; each other copy adds the next councillor.
         /// </summary>
         static void ExpandCouncil()
         {
             if (_councilCopies <= 0) return;
             _mechanics.Add("Council");
-            var order = ApState.Data.CouncilOrder;
-            if (order == null) return;
-            var count = Math.Min(order.Count, CouncilOpening + _councilCopies - 1);
-            for (var i = 0; i < count; i++) _councillors.Add(order[i]);
+            _councillorPackTier = CouncilPacksWithin(_councilCopies);
+            foreach (var member in CouncilMembers()) _councillors.Add(member);
+        }
+
+        static int CouncilPacksWithin(int copies)
+        {
+            var packs = 0;
+            var steps = ApState.Data.CouncilPackSteps;
+            if (steps != null) for (var i = 0; i < steps.Count; i++) if (steps[i] <= copies) packs++;
+            return packs;
         }
 
         /// <summary>The councillors held through the chain, in the order they joined.</summary>
@@ -270,7 +279,7 @@ namespace Combolands.Archipelago
             var result = new List<string>();
             var order = ApState.Data.CouncilOrder;
             if (_councilCopies <= 0 || order == null) return result;
-            var count = Math.Min(order.Count, CouncilOpening + _councilCopies - 1);
+            var count = Math.Min(order.Count, CouncilOpening + _councilCopies - 1 - CouncilPacksWithin(_councilCopies));
             for (var i = 0; i < count; i++) result.Add(order[i]);
             return result;
         }
@@ -450,9 +459,14 @@ namespace Combolands.Archipelago
                 _mechanics.Add(value);
                 return;
             }
-            if (string.Equals(item, BlueprintPack, StringComparison.Ordinal)) { _blueprintPackTier++; return; }
+            if (string.Equals(item, Blueprints, StringComparison.Ordinal))
+            {
+                _blueprintCopies++;
+                _mechanics.Add("Blueprints");
+                _blueprintPackTier = _blueprintCopies - 1;
+                return;
+            }
             if (string.Equals(item, HeirloomPack, StringComparison.Ordinal)) { _heirloomPackTier++; return; }
-            if (string.Equals(item, CouncillorPack, StringComparison.Ordinal)) { _councillorPackTier++; return; }
             if (item == "Progressive Rewind") return; // counted by Slots
             if (Filler.IsFiller(item))
             {
@@ -1233,7 +1247,7 @@ namespace Combolands.Archipelago
             if (string.Equals(item, RankUp, StringComparison.Ordinal))
             {
                 // Say what it unlocked, not when: the rank selector shows it from the next run start.
-                var rank = Math.Min(1 + _rankUps, 10);
+                var rank = Math.Min(_rankUps, 10);
                 return "Progressive Difficulty: " + (Progression.ProgressionRank)rank + " (rank " + rank + ") now selectable";
             }
 
@@ -1242,6 +1256,11 @@ namespace Combolands.Archipelago
             {
                 var members = CouncilMembers();
                 if (_councilCopies == 1) return "Council unlocked: " + string.Join(", ", members.ToArray());
+                var steps = ApState.Data.CouncilPackSteps;
+                if (steps != null && steps.Contains(_councilCopies))
+                {
+                    return "Councillor packs: " + (_councillorPackTier >= 2 ? "Big" : "Small") + " unlocked";
+                }
                 return members.Count > 0 ? "Councillor joined: " + members[members.Count - 1] : "Progressive Council";
             }
 
@@ -1258,10 +1277,6 @@ namespace Combolands.Archipelago
             }
             if (Filler.IsFiller(item)) return Filler.Describe(item);
             if (item == "Progressive Rewind") return "Progressive Rewind: one more rewind in every run";
-            if (string.Equals(item, CouncillorPack, StringComparison.Ordinal))
-            {
-                return "Councillor packs: " + (_councillorPackTier >= 2 ? "Big" : "Small") + " unlocked";
-            }
             if (IsGuildItem(item))
             {
                 var guild = item.Substring(ProgressivePrefix.Length);
@@ -1273,11 +1288,10 @@ namespace Combolands.Archipelago
             {
                 return "Heirloom packs: " + (_heirloomPackTier >= 2 ? "Big" : "Small") + " unlocked";
             }
-            if (string.Equals(item, BlueprintPack, StringComparison.Ordinal))
+            if (string.Equals(item, Blueprints, StringComparison.Ordinal))
             {
-                var tiers = new[] { "Common", "Uncommon", "Rare", "Masterwork" };
-                var tier = Math.Max(1, Math.Min(_blueprintPackTier, tiers.Length));
-                return "Blueprint packs: " + tiers[tier - 1] + " unlocked";
+                if (_blueprintPackTier <= 0) return "Blueprints unlocked";
+                return "Blueprint packs: " + BlueprintPackName(_blueprintPackTier) + " unlocked";
             }
 
             if (string.Equals(item, SlotHeirloom, StringComparison.Ordinal)) return "Heirloom slot +1";
@@ -1286,6 +1300,13 @@ namespace Combolands.Archipelago
             if (string.Equals(item, ShopSlotPack, StringComparison.Ordinal)) return "Shop pack slot +1";
 
             return "Unknown item: " + item;
+        }
+
+        /// <summary>The rarity of the Nth blueprint pack, 1 to 4.</summary>
+        internal static string BlueprintPackName(int tier)
+        {
+            var tiers = new[] { "Common", "Uncommon", "Rare", "Masterwork" };
+            return tiers[Math.Max(1, Math.Min(tier, tiers.Length)) - 1];
         }
 
         static string DescribeTier(string guildAndTier)

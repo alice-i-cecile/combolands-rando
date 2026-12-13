@@ -112,6 +112,7 @@ namespace Combolands.Archipelago
                 RerollLock.Install(_harmony);
                 Slots.Install(_harmony);
                 ShopGate.Install(_harmony);
+                ShopCacheCard.Install(_harmony);
                 QuestGate.Install(_harmony);
                 CouncilGifts.Install(_harmony);
                 DraftRoles.Install(_harmony);
@@ -147,6 +148,7 @@ namespace Combolands.Archipelago
         void Update()
         {
             MainThread.Drain();
+            PanelLayout.Update();
 
             // Coalesced: a login can apply dozens of items in one frame, and the pool only has to be
             // rebuilt once before the next draft.
@@ -278,6 +280,7 @@ namespace Combolands.Archipelago
                     ApState.Data.BuildingTierSeed = slotData.BuildingTierSeed;
                     ApState.Data.Rumours = slotData.Rumours ?? new List<RumourData>();
                     ApState.Data.CouncilOrder = slotData.CouncilOrder ?? new List<string>();
+                    ApState.Data.CouncilPackSteps = slotData.CouncilPackSteps ?? new List<int>();
                     ApState.Data.BankRechargeWins = Math.Max(0, slotData.BankRechargeWins);
                     ApState.Data.RumourRate = slotData.RumourRate;
                     ApState.Save();
@@ -344,7 +347,7 @@ namespace Combolands.Archipelago
         /// One item from the server item stream, in order. <see cref="ApState.AppendServerItem"/>
         /// drops items already applied on an earlier connection, so reconnecting is idempotent.
         /// </summary>
-        internal static void OnServerItem(string item, string source = null)
+        internal static void OnServerItem(string item, string source = null, bool trap = false)
         {
             try
             {
@@ -354,7 +357,7 @@ namespace Combolands.Archipelago
                 Log.Info("item: " + item);
 
                 var isRankUp = string.Equals(item, Grants.RankUp, StringComparison.Ordinal);
-                Ui.Toast(Grants.Describe(item), isRankUp ? Ui.RankUpColor : Ui.ItemColor, source);
+                Ui.Toast((trap ? "Trap: " : "") + Grants.Describe(item), trap ? Ui.TrapColor : isRankUp ? Ui.RankUpColor : Ui.ItemColor, source);
 
                 // The pool must see new content on the next draft (DESIGN 16.2); Update() does the
                 // rebuild once per frame so a replay of forty items is one refresh, not forty.
@@ -362,7 +365,7 @@ namespace Combolands.Archipelago
 
                 Slots.OnSlotItem(item);
                 RerollLock.OnItem(item);
-                if (string.Equals(item, Rumours.Item, StringComparison.Ordinal)) Rumours.Reveal("gift");
+                if (string.Equals(item, Rumours.Item, StringComparison.Ordinal)) Rumours.OnGift();
                 GuildLevels.SyncAll();
             }
             catch (Exception e)

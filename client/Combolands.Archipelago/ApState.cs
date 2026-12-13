@@ -86,6 +86,9 @@ namespace Combolands.Archipelago
 
         /// <summary>Order councillors join through the Progressive Council (slot_data, row 86).</summary>
         public List<string> CouncilOrder = new List<string>();
+
+        /// <summary>Which Progressive Council copies are favour packs instead of a councillor (row 109).</summary>
+        public List<int> CouncilPackSteps = new List<int>();
         public int RumoursRevealed;
 
         /// <summary>What each copy of a major guild's progressive item unlocks, in order (slot_data).</summary>

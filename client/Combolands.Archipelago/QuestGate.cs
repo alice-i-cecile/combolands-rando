@@ -23,7 +23,6 @@ namespace Combolands.Archipelago
             { "RerollTimes", RerollLock.Rerolls },
             { "RemoveBuildings", RerollLock.Removes },
             { "DismissBuildings", "Dismisses" },
-            { "FinishEarly", "ChooseWhenToEndMilestone" },
             { "BuildBlueprints", "Blueprints" },
             { "UseBuildingSupplies", "BuildingSupplies" },
             { "UseSpells", "Potions" },

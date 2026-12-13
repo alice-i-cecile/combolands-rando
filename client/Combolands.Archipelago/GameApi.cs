@@ -76,7 +76,6 @@ namespace Combolands.Archipelago
         internal const string SelectStartingCategories = "SelectStartingCategories";     // GameController
         internal const string PressLeftRankArrow = "PressLeftRankArrow";                 // StartingSelectionPanel
         internal const string PressRightRankArrow = "PressRightRankArrow";               // StartingSelectionPanel
-        internal const string Purchase = "Purchase";                                     // UI.Shop.ShopSingle
 
         // ---- achievements, neutered (DESIGN 15) ----
         internal const string EvaluateAchievements = "EvaluateAchievements";             // AchievementsHandler
@@ -108,12 +107,9 @@ namespace Combolands.Archipelago
         internal const string DebugShowShop = "DebugShowShop";                            // ShopManager
         internal const string ShopPanel = "ShopPanel";                                   // UI
         internal const string Populate = "Populate";                                      // UI.ShopPanel
-        internal const string HideShopPanel = "HideShopPanel";                            // UI.ShopPanel
         internal const string PressRefreshButton = "PressRefreshButton";                  // UI.ShopPanel
-        internal const string EnterShop = "EnterShop";                                    // UI.Shop.ShopExterior
         internal const string FirstShop = "FirstShop";                                    // UI.ShopPanel
         internal const string CreateShopSingle = "CreateShopSingle";                       // UI.ShopPanel
-        internal const string ShopExterior = "ShopExterior";                              // UI.Shop
         internal const string StateSaver = "StateSaver";                                  // IO, static class
         internal const string GetSavePath = "get_PATH";                                   // StateSaver, private static string
         internal const string LoadSavedUnlockState = "LoadSavedUnlockState";              // StateSaver (UnlockState blank)
@@ -185,7 +181,6 @@ namespace Combolands.Archipelago
         internal const string RerollsButton = "_rerollsButton";                           // ConsumablesPanel field
         internal const string RemovesButton = "_removesButton";                           // ConsumablesPanel field
         internal const string DismissesButton = "_dismissesButton";                       // ConsumablesPanel field
-        internal const string ConsumablesRebuildLayout = "RebuildLayout";                // ConsumablesPanel (), private
         internal const string ConsumablesDivider = "_divider";                            // ConsumablesPanel field, GameObject
         internal const string ChangeRewinds = "ChangeRewinds";                            // ScoreController (int)
         internal const string Rewinds = "Rewinds";                                        // ScoreController, int
@@ -259,8 +254,42 @@ namespace Combolands.Archipelago
         internal const string ChangeMoney = "ChangeMoney";                                // ScoreController
         internal const string CitySize = "CitySize";                                     // Milestone
         internal const string CurrentlySelectedRank = "_currentlySelectedRank";          // StartingSelectionPanel
-        internal const string ShopSingleTag = "_tag";                                    // ShopSingle
-        internal const string ShopSingleAlreadyBought = "_alreadyBought";                // ShopSingle
+
+        // Shop cache card, row 110 (2026-12-13).
+        internal const string ShopItem = "ShopItem";                                      // UI.Shop, beside every ShopSingle
+        internal const string ShopItemName = "_name";                                     // ShopItem, string
+        internal const string ShopItemDesc = "_desc";                                     // ShopItem, string
+        internal const string ShopItemType = "_type";                                     // ShopItem, GameItemType
+        internal const string ShopItemCategory = "_shopItemCategory";                     // ShopItem, GamePieceCategory
+        internal const string ShopItemRarity = "_rarity";                                 // ShopItem, Rarity
+        internal const string ShopItemTag = "_tag";                                       // ShopItem, GameTag
+        internal const string ShopItemCategories = "_containedCategories";                // ShopItem, HashSet<GamePieceCategory>
+        internal const string ShopItemRarities = "_containedRarities";                    // ShopItem, HashSet<Rarity>
+        internal const string ShopItemExtraInfo = "_extraInfoPanels";                     // ShopItem, List<GameItemType>
+        internal const string ShopItemTiles = "_canBeBuiltOn";                            // ShopItem, HashSet<TileType>
+        internal const string ShopItemRandomTargets = "_randomTargetCategories";          // ShopItem, GamePieceCategory[]
+        internal const string ShopItemCantActivate = "_cantBeActivated";                  // ShopItem, bool
+        internal const string ShopItemCanBuy = "_canBuy";                                 // ShopItem, Func<bool>
+        internal const string ShopItemOnBuy = "_onBuy";                                   // ShopItem, Action, run after the gold is taken
+        internal const string ShopItemPriceTag = "_priceTag";                             // ShopItem, PriceTag
+        internal const string SetPrice = "SetPrice";                                      // PriceTag (int, bool canBeDiscounted)
+        internal const string ShopSingleData = "_data";                                   // ShopSingle, _BaseData
+        internal const string ShopSingleName = "_name";                                   // ShopSingle, TextMeshProUGUI
+        internal const string ShopSingleIcon = "_icon";                                   // ShopSingle, Image
+        internal const string ShopSinglePlacementCount = "_placementCount";               // ShopSingle, BuildingPlacementCount
+        internal const string PlacementCountParent = "_placementCountParent";             // BuildingPlacementCount, GameObject
+
+        // Rows 101, 105 and 112-124 (2026-12-13).
+        internal const string QuestGiver = "QuestGiver";                                  // CouncilQuest field, CouncilCharacter
+        internal const string GetFavourSingle = "GetFavourSingle";                        // ConsumablesPool (GameTag[])
+        internal const string Shopping = "Shopping";                                      // the interaction state while in the shop
+        internal const string WeeksSoFar = "WeeksSoFar";                                  // GameController, int: turns used this milestone
+        internal const string Categories = "Categories";                                  // GamePiece, HashSet<GamePieceCategory>
+        internal const string BuildingController = "BuildingController";                  // Entities
+        internal const string InsideWallsCount = "InsideWallsCount";                      // BuildingController, int
+        internal const string InsidePalisades = "_insidePalisades";                       // BuildingController, HashSet<Tile>
+        internal const string BuildingExtensions = "BuildingExtensions";                  // static
+        internal const string GetAdjacentTiles = "GetAdjacentTiles";                      // BuildingExtensions (Building)
     }
 
     /// <summary>
@@ -887,16 +916,6 @@ namespace Combolands.Archipelago
             return scorer != null && TryInt(Member(scorer, Symbols.Money), out money);
         }
 
-        /// <summary>Spend run gold for an AP cache. Returns false (spending nothing) if it cannot afford it.</summary>
-        internal static bool TrySpendMoney(int amount)
-        {
-            int have;
-            var scorer = FindSingleton(Symbols.ScoreController);
-            if (scorer == null || !TryGetMoney(out have) || have < amount) return false;
-
-            return ChangeMoney(scorer, -amount);
-        }
-
         /// <summary>
         /// <c>ScoreController.ChangeMoney(int delta, GamePiece source, bool withTrigger = true)</c>.
         /// Reflection does not fill optional parameters, so all three are passed; no source and no
@@ -912,19 +931,6 @@ namespace Combolands.Archipelago
             }
             Invoke(change, scorer, delta, null, false);
             return true;
-        }
-
-        /// <summary>True while the shop is actually on screen, so the cache offer is not drawn elsewhere.</summary>
-        /// <remarks>
-        /// <c>ShopExterior.IsShown</c> is the storefront, not the shop: it turns false the moment the
-        /// player walks in, so it cannot be used here. The panel being active and the visit flag set
-        /// by <c>ShopExterior.EnterShop</c> together mean the player is inside.
-        /// </remarks>
-        internal static bool ShopIsShown()
-        {
-            if (!Hooks.ShopOpen) return false;
-            var panel = FindSingleton(Symbols.ShopPanel) as UnityEngine.Component;
-            return panel != null && panel.gameObject.activeInHierarchy;
         }
 
         /// <summary>Stable-ish identity for logging which object a patch actually received.</summary>

@@ -59,12 +59,20 @@ namespace Combolands.Archipelago
             _peakGold = 0;
         }
 
+        /// <summary>How much of a stockpile the player holds now, for the Checks tab (row 102), or null outside a run.</summary>
+        internal static string HeldNow(string resource)
+        {
+            int held;
+            var scorer = GameApi.FindSingleton(Symbols.ScoreController);
+            return GameApi.TryInt(GameApi.Member(scorer, resource == "Gold" ? Symbols.Money : resource), out held) ? held + " now" : null;
+        }
+
         static void OnGold(int money)
         {
             if (money > _peakGold) _peakGold = money;
             for (var i = 0; i < GoldThresholds.Length; i++)
             {
-                if (money >= GoldThresholds[i]) Hooks.Emit("Gold.Hold." + GoldThresholds[i]);
+                if (money >= GoldThresholds[i]) Hooks.Emit("Hold.Gold." + GoldThresholds[i]);
             }
         }
 

@@ -38,11 +38,14 @@ namespace Combolands.Archipelago
         /// <summary>Map features with a real category: the ruins the map starts with.</summary>
         static readonly string[] MapFeatures = { "Ruin", "MagicRuin" };
 
+        static int _buildings;
         static int _peakBuildings;
         static int _peakActivations;
         static float _peakMultiplier;
         static float _peakEnchant;
         static long _lowestScore;
+        static int _poolSize;
+        static int _poolBanned;
         static readonly HashSet<string> GuildsBuilt = new HashSet<string>(StringComparer.Ordinal);
         static readonly Dictionary<string, string> CategoryOfTag = new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -64,12 +67,15 @@ namespace Combolands.Archipelago
                          " activations in one turn, x" + _peakMultiplier.ToString("0.##") + " building multiplier, x" +
                          (_peakEnchant + 1f).ToString("0.##") + " enchantment, lowest score " + _lowestScore + ".");
             }
+            _buildings = 0;
             _peakBuildings = 0;
             _peakActivations = 0;
             _peakMultiplier = 0f;
             _peakEnchant = 0f;
             _lowestScore = 0;
             GuildsBuilt.Clear();
+            _poolSize = 0;
+            _poolBanned = 0;
         }
 
         static void OnActivations(int count)
@@ -94,10 +100,13 @@ namespace Combolands.Archipelago
             var topMultiplier = 0f;
             var full = true;
             var anyTile = false;
+            MapChallenges.Begin();
             foreach (var tile in grid)
             {
                 anyTile = true;
                 var building = GameApi.Member(tile, Symbols.TileBuilding);
+                // A destroyed Unity object is "null" to the game but not to C#.
+                if (building is UnityEngine.Object && (UnityEngine.Object)building == null) building = null;
                 if (building == null)
                 {
                     // The game's own Ecumenopolis test: every tile built on or unbuildable.
@@ -105,13 +114,17 @@ namespace Combolands.Archipelago
                     continue;
                 }
                 var tag = GameApi.Member(building, Symbols.Tag);
+                var name = GameApi.NameOf(tag);
+                if (!string.IsNullOrEmpty(name)) MapChallenges.Add(tile, building, name, IsHazard(tag, name));
                 if (!IsCityBuilding(tag)) continue;
                 buildings++;
                 var multiplier = GameApi.Member(building, Symbols.Multiplier);
                 if (multiplier is float && (float)multiplier > topMultiplier) topMultiplier = (float)multiplier;
             }
             if (!anyTile) return;
+            MapChallenges.Settle();
 
+            _buildings = buildings;
             if (buildings > _peakBuildings) _peakBuildings = buildings;
             Log.Debug("map: " + buildings + " city buildings" + (full ? ", every tile filled" : "") + ".");
             for (var i = 0; i < BuildingThresholds.Length; i++)
@@ -159,13 +172,42 @@ namespace Combolands.Archipelago
         /// bushes, lumber) has no major category, hazards are "Corrupted" buildings, and ruins are part of
         /// the map; none of those count.
         /// </summary>
-        static bool IsCityBuilding(object tag)
+        internal static bool IsCityBuilding(object tag)
         {
             var name = GameApi.NameOf(tag);
             if (string.IsNullOrEmpty(name) || name.StartsWith(HazardPrefix, StringComparison.Ordinal)) return false;
             if (Array.IndexOf(MapFeatures, name) >= 0) return false;
             var category = CategoryOf(tag);
             return category != null && category != "None" && category != "Hazard";
+        }
+
+        static bool IsHazard(object tag, string name)
+        {
+            return name.StartsWith(HazardPrefix, StringComparison.Ordinal) || CategoryOf(tag) == "Hazard";
+        }
+
+        /// <summary>
+        /// This run's number behind one of these checks, for the Checks tab (row 102), or null. Buildings
+        /// is the count now; the others are this run's best, which is what their checks ask for.
+        /// </summary>
+        internal static string Reading(string prefix, string rest)
+        {
+            switch (prefix)
+            {
+                case "Buildings.": return rest == "Fill" ? null : _buildings + " now";
+                case "Activations.": return "best " + _peakActivations;
+                case "Multiplier.": return "best x" + Math.Max(1f, _peakMultiplier).ToString("0.##");
+                case "Challenge.":
+                    switch (rest)
+                    {
+                        case "NineGuilds": return GuildsBuilt.Count + " so far";
+                        case "Enchant10": return "best x" + (_peakEnchant + 1f).ToString("0.##");
+                        case "Negative10000": return "lowest " + _lowestScore;
+                        case "BanAll": return _poolSize > 0 ? _poolBanned + " of " + _poolSize : null;
+                        default: return MapChallenges.Reading(rest);
+                    }
+                default: return null;
+            }
         }
 
         static void NoteGuild(object building)
@@ -234,6 +276,8 @@ namespace Combolands.Archipelago
                 if (!bannedNames.Contains(GameApi.NameOf(tag))) remaining++;
             }
             Log.Info("bans: " + (total - remaining) + "/" + total + " of this run's pool banned.");
+            _poolSize = total;
+            _poolBanned = total - remaining;
             if (total > 0 && remaining == 0) Hooks.Emit(BanAllLocation);
         }
 

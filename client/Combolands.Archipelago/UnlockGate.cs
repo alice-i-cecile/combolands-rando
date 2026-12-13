@@ -150,8 +150,8 @@ namespace Combolands.Archipelago
         {
             if (!ApRuntime.Authoritative) return;
 
-            // Nine fungible Rank Ups reach rank 10; before any arrive, rank 1 is the ceiling.
-            var rank = 1 + Grants.RankUps;
+            // Every difficulty above Explorer (rank 0) is found, one per Progressive Difficulty (row 119).
+            var rank = Grants.RankUps;
             if (rank > Ids.TopRank) rank = Ids.TopRank;
             if (rank < 0) rank = 0;
 

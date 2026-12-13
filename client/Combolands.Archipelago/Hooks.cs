@@ -187,52 +187,13 @@ namespace Combolands.Archipelago
         {
             ExtraChecks.OnRunBoundary();
             MapChecks.OnRunBoundary();
+            MapChallenges.OnRunBoundary();
             Log.Info("run started at rank " + Rank + ".");
         }
 
         internal static void OnSceneChanged()
         {
             ClearMilestoneCapture();
-        }
-    }
-
-    /// <summary>
-    /// Shop caches (DESIGN 8): ten one-shot locations that hold an AP item and are bought with
-    /// in-game gold. Marking is by an explicit sentinel — a shop card whose identity carries
-    /// <see cref="Marker"/> — so a real building can never be mistaken for a cache and no check can
-    /// ever be sent from ordinary shopping.
-    ///
-    /// Caches are actually sold through an overlay window (<see cref="Hooks.OnShopPopulated"/>,
-    /// <see cref="Hooks.BuyOfferedCache"/>, Ui.DrawShopOffer); nothing puts a sentinel card in the shop,
-    /// so this card-purchase path stays dormant.
-    /// </summary>
-    internal static class ShopCache
-    {
-        internal const string Marker = "[AP Cache]";
-
-        internal static bool TryClaim(string identity, out int index)
-        {
-            index = 0;
-            if (string.IsNullOrEmpty(identity)) return false;
-
-            var at = identity.IndexOf(Marker, StringComparison.Ordinal);
-            if (at < 0) return false;
-
-            var remainder = identity.Substring(at + Marker.Length).Trim();
-            int parsed;
-            if (int.TryParse(remainder, out parsed) && parsed >= 1 && parsed <= Ids.ShopCacheCount)
-            {
-                index = parsed;
-                return true;
-            }
-
-            for (var candidate = 1; candidate <= Ids.ShopCacheCount; candidate++)
-            {
-                if (ApState.IsChecked(Ids.ShopCache(candidate))) continue;
-                index = candidate;
-                return true;
-            }
-            return false;
         }
     }
 
@@ -249,10 +210,6 @@ namespace Combolands.Archipelago
             GameApi.PatchGroup(harmony, typeof(Patch_CompleteCurrentMilestone), "milestone -> milestone / milestone at rank");
             GameApi.PatchGroup(harmony, typeof(Patch_StartCurrentMilestone), "milestone start -> milestone / milestone at rank");
             GameApi.PatchGroup(harmony, typeof(Patch_CompleteQuest), "council quest -> quest type");
-            GameApi.PatchGroup(harmony, typeof(Patch_ShopPurchase), "shop purchase -> shop cache");
-            GameApi.PatchGroup(harmony, typeof(Patch_ShopPopulated), "shop populate -> cache offer");
-            GameApi.PatchGroup(harmony, typeof(Patch_ShopHidden), "shop closed -> clear cache offer");
-            GameApi.PatchGroup(harmony, typeof(Patch_ShopEntered), "shop entered -> show cache offer");
             GameApi.PatchGroup(harmony, typeof(Patch_SelectStartingCategories), "run start -> per-run reset");
             GameApi.PatchGroup(harmony, typeof(Patch_RankSelection), "rank selector -> run rank");
         }
@@ -332,14 +289,14 @@ namespace Combolands.Archipelago
             CreditCapitalCity();
             RecordWinCount();
 
-            if (Grants.IsKnownGuild(guildA)) Emit(Ids.Faction(guildA));
-            if (Grants.IsKnownGuild(guildB) && !string.Equals(guildA, guildB, StringComparison.Ordinal))
+            // Arcane and Rogues have their own unlock checks and no win check (row 106).
+            if (Grants.IsMajorGuild(guildA)) Emit(Ids.Faction(guildA));
+            if (Grants.IsMajorGuild(guildB) && !string.Equals(guildA, guildB, StringComparison.Ordinal))
             {
                 Emit(Ids.Faction(guildB));
             }
 
-            // Only the 21 major pairings are locations; Arcane/Rogues runs still earn their faction
-            // checks but never a Pair location, and a pairing needs two distinct guilds.
+            // Only the 21 major pairings are locations; a pairing needs two distinct guilds.
             if (Grants.IsMajorGuild(guildA) && Grants.IsMajorGuild(guildB) &&
                 !string.Equals(guildA, guildB, StringComparison.Ordinal))
             {
@@ -404,6 +361,13 @@ namespace Combolands.Archipelago
             RunContext.ClearMilestoneCapture();
             if (citySize == RunContext.AlreadyCompleting) return;
 
+            // Row 112: the game counts a week for every turn, a placement or a skip alike.
+            int weeks;
+            if (GameApi.TryInt(GameApi.Member(GameApi.FindSingleton(Symbols.GameController), Symbols.WeeksSoFar), out weeks) && weeks == 0)
+            {
+                Emit("Challenge.NoTurns");
+            }
+
             // Every Metropolis completion is an Endless stage (the game then raises EndlessIndex).
             if (name == "Metropolis")
             {
@@ -435,108 +399,6 @@ namespace Combolands.Archipelago
 
             Emit(Ids.Quest(questType));
             Rumours.OnRequestCompleted(quest);
-        }
-
-        // ---- endless ----
-
-        // ---- shop caches ----
-
-        /// <summary>
-        /// The cache currently on offer, or null. DESIGN 8 says caches are missable rather than
-        /// guaranteed, so this appears on a fraction of shop visits and the player may simply not see
-        /// one. An offer that is not bought is not consumed: the id stays unchecked, so it can be
-        /// offered again later.
-        /// </summary>
-        internal static string OfferedCache;
-
-        internal const int OfferedCachePrice = 25;
-
-        /// <summary>Chance that a given shop visit offers a cache at all.</summary>
-        const float OfferChance = 0.6f;
-
-        internal static void OnShopPopulated()
-        {
-            OfferedCache = null;
-            Log.Info("shop populated: authoritative=" + ApRuntime.Authoritative + ", unclaimed caches=" +
-                     CountUnclaimedCaches());
-            if (!ApRuntime.Authoritative) return;
-
-            var index = PickUnclaimedCache();
-            if (index <= 0) return; // every cache is already checked
-
-            if (UnityEngine.Random.value > OfferChance) return;
-
-            OfferedCache = Ids.ShopCache(index);
-            Log.Info("shop cache on offer: " + OfferedCache + " for " + OfferedCachePrice + " gold.");
-        }
-
-        /// <summary>
-        /// True between entering the shop and leaving it. The offer is rolled when the shop is stocked,
-        /// which happens on the exterior screen before the player walks in, so it is only shown once
-        /// they are inside.
-        /// </summary>
-        internal static bool ShopOpen;
-
-        internal static void OnShopEntered()
-        {
-            ShopOpen = true;
-            Log.Info("shop entered: cache on offer=" + (OfferedCache ?? "none") + ".");
-        }
-
-        /// <summary>Leaving the shop (or skipping it) ends the visit: the offer goes back in the bag.</summary>
-        internal static void ClearShopOffer()
-        {
-            OfferedCache = null;
-            ShopOpen = false;
-        }
-
-        internal static bool BuyOfferedCache()
-        {
-            var id = OfferedCache;
-            if (string.IsNullOrEmpty(id) || !ApRuntime.Authoritative) return false;
-
-            if (!GameApi.TrySpendMoney(OfferedCachePrice))
-            {
-                Ui.Toast("Archipelago cache needs " + OfferedCachePrice + " gold.", Ui.RankUpColor);
-                return false;
-            }
-
-            ClearShopOffer();
-            Emit(id);
-            return true;
-        }
-
-        static int CountUnclaimedCaches()
-        {
-            var count = 0;
-            for (var i = 1; i <= Ids.ShopCacheCount; i++)
-            {
-                if (!ApState.IsChecked(Ids.ShopCache(i))) count++;
-            }
-            return count;
-        }
-
-        static int PickUnclaimedCache()
-        {
-            var unclaimed = new List<int>();
-            for (var i = 1; i <= Ids.ShopCacheCount; i++)
-            {
-                if (!ApState.IsChecked(Ids.ShopCache(i))) unclaimed.Add(i);
-            }
-            if (unclaimed.Count == 0) return 0;
-            return unclaimed[UnityEngine.Random.Range(0, unclaimed.Count)];
-        }
-
-        internal static void OnShopPurchased(object shopSingle)
-        {
-            var alreadyBought = GameApi.Member(shopSingle, Symbols.ShopSingleAlreadyBought);
-            if (alreadyBought is bool && !(bool)alreadyBought) return;
-
-            var identity = GameApi.NameOf(GameApi.Member(shopSingle, Symbols.ShopSingleTag));
-            int index;
-            if (!ShopCache.TryClaim(identity, out index)) return;
-
-            Emit(Ids.ShopCache(index));
         }
 
         // ---- patch classes. One class per target, installed individually so a missing symbol
@@ -615,60 +477,6 @@ namespace Combolands.Archipelago
             ExtraChecks.OnMilestoneAdvanced();
         }
 
-        /// <summary>
-        /// Walking in from the storefront. The offer was rolled when the shop was stocked; it is only
-        /// drawn from here on.
-        /// </summary>
-        // Every patch class needs [HarmonyPatch]: without it CreateClassProcessor patches nothing and
-        // PatchGroup still logs "patched". These three shop classes lacked it, so no cache was ever offered.
-        [HarmonyPatch]
-        static class Patch_ShopEntered
-        {
-            static IEnumerable<MethodBase> TargetMethods()
-            {
-                return GameApi.Require(Symbols.ShopExterior, Symbols.EnterShop);
-            }
-
-            [HarmonyPostfix]
-            static void Postfix()
-            {
-                try { OnShopEntered(); }
-                catch (Exception e) { Log.Error("shop enter hook failed: " + e); }
-            }
-        }
-
-        [HarmonyPatch]
-        static class Patch_ShopPopulated
-        {
-            static IEnumerable<MethodBase> TargetMethods()
-            {
-                return GameApi.Require(Symbols.ShopPanel, Symbols.Populate);
-            }
-
-            [HarmonyPostfix]
-            static void Postfix()
-            {
-                try { OnShopPopulated(); }
-                catch (Exception e) { Log.Error("shop populate hook failed: " + e); }
-            }
-        }
-
-        [HarmonyPatch]
-        static class Patch_ShopHidden
-        {
-            static IEnumerable<MethodBase> TargetMethods()
-            {
-                return GameApi.Require(Symbols.ShopPanel, Symbols.HideShopPanel);
-            }
-
-            [HarmonyPostfix]
-            static void Postfix()
-            {
-                try { ClearShopOffer(); }
-                catch (Exception e) { Log.Error("shop close hook failed: " + e); }
-            }
-        }
-
         [HarmonyPatch]
         static class Patch_CompleteCurrentMilestone
         {
@@ -740,28 +548,6 @@ namespace Combolands.Archipelago
         }
 
         [HarmonyPatch]
-        static class Patch_ShopPurchase
-        {
-            static IEnumerable<MethodBase> TargetMethods()
-            {
-                return GameApi.Require(Symbols.ShopSingle, Symbols.Purchase);
-            }
-
-            [HarmonyPostfix]
-            static void Postfix(object __instance)
-            {
-                try
-                {
-                    OnShopPurchased(__instance);
-                }
-                catch (Exception e)
-                {
-                    Log.Error("shop cache hook failed: " + e);
-                }
-            }
-        }
-
-        [HarmonyPatch]
         static class Patch_SelectStartingCategories
         {
             static IEnumerable<MethodBase> TargetMethods()
@@ -775,7 +561,6 @@ namespace Combolands.Archipelago
                 try
                 {
                     RunContext.BeginRun();
-                    ClearShopOffer();
                 }
                 catch (Exception e)
                 {

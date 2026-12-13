@@ -71,10 +71,35 @@ namespace Combolands.Archipelago
                 default: count = 0; break; // "off"
             }
             Log.Info("council request done (" + reward + ", difficulty " + difficulty + "): " + count + " rumour(s).");
+            var told = new List<string>();
             for (var i = 0; i < count; i++)
             {
-                if (!Reveal("request")) break;
+                var rumour = Next("request");
+                if (rumour == null) break;
+                told.Add(rumour);
             }
+
+            // One toast per request, from the councillor who was helped (rows 101 and 111).
+            var giver = GameApi.NameOf(GameApi.Member(quest, Symbols.QuestGiver));
+            Tell(string.IsNullOrEmpty(giver) || giver == "None" ? "A Council rumour" : Whispering(giver), told);
+        }
+
+        static void Tell(string speaker, List<string> told)
+        {
+            if (told.Count == 0) return;
+            Ui.Announce(speaker + ":" + (told.Count == 1 ? " " : "\n") + string.Join("\n", told.ToArray()), Ui.RankUpColor);
+        }
+
+        /// <summary>A Rumour gift: one rumour, from any councillor the player has.</summary>
+        internal static void OnGift()
+        {
+            var rumour = Next("gift");
+            if (rumour == null)
+            {
+                if (ApRuntime.Authoritative && Plugin.Client != null) Ui.Notice("A Rumour arrived, but the Council has nothing left to tell", Theme.InkMuted);
+                return;
+            }
+            Tell(Speaker(), new List<string> { rumour });
         }
 
         /// <summary>
@@ -94,10 +119,13 @@ namespace Combolands.Archipelago
             return false;
         }
 
-        /// <summary>Reveal the next rumour that is still news, if any. <paramref name="source"/> is for the log only.</summary>
-        internal static bool Reveal(string source)
+        /// <summary>
+        /// Hint the next rumour that is still news and return its text, or null if none is left.
+        /// <paramref name="source"/> is for the log only.
+        /// </summary>
+        static string Next(string source)
         {
-            if (!ApRuntime.Authoritative || Plugin.Client == null) return false;
+            if (!ApRuntime.Authoritative || Plugin.Client == null) return null;
             var list = ApState.Data.Rumours;
             var skipped = 0;
             while (list != null && ApState.Data.RumoursRevealed < list.Count && IsStale(list[ApState.Data.RumoursRevealed]))
@@ -110,8 +138,7 @@ namespace Combolands.Archipelago
             if (list == null || ApState.Data.RumoursRevealed >= list.Count)
             {
                 ApState.Save();
-                if (source == "gift") Ui.Notice("A Rumour arrived, but the Council has nothing left to tell", Theme.InkMuted);
-                return false;
+                return null;
             }
 
             var rumour = list[ApState.Data.RumoursRevealed];
@@ -120,9 +147,8 @@ namespace Combolands.Archipelago
             Plugin.Client.CreateHint(rumour.Player, rumour.Location);
 
             var where = rumour.Finder == Plugin.SlotText ? "your " + Ui.FriendlyLocation(rumour.Where) : rumour.Finder + "'s " + rumour.Where;
-            Ui.Notice(Speaker() + ": your " + rumour.Item + " is at " + where, Ui.RankUpColor);
             Log.Info("rumour " + ApState.Data.RumoursRevealed + "/" + list.Count + " revealed (" + source + "): " + rumour.Item + " at " + where + ".");
-            return true;
+            return "your " + rumour.Item + " is at " + where;
         }
 
         /// <summary>"The Admiral whispers", from a councillor the player has, for flavour.</summary>
@@ -136,7 +162,11 @@ namespace Combolands.Archipelago
                 if (item.StartsWith("Councillor.", StringComparison.Ordinal)) councillors.Add(item.Substring("Councillor.".Length));
             }
             if (councillors.Count == 0) return "A Council rumour";
-            var who = councillors[UnityEngine.Random.Range(0, councillors.Count)];
+            return Whispering(councillors[UnityEngine.Random.Range(0, councillors.Count)]);
+        }
+
+        static string Whispering(string who)
+        {
             string[] verbs = { "whispers", "heard", "swears", "lets slip" };
             return "The " + who + " " + verbs[UnityEngine.Random.Range(0, verbs.Length)];
         }
