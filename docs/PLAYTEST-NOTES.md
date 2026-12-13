@@ -50,6 +50,24 @@ until the seed is finished.
   Note the rumour is also a real server hint, so it is never *lost* — it is readable in the Hints tab —
   which makes this polish rather than a data bug.
 
+- **The consumables panel still does not grow for a ban unlock** (Alice: "the resize of the right panel when
+  getting bans didn't seem to work"). `47f2a85` re-lays the panel out on a mid-run Rerolls/Removes/Dismisses
+  item (`RerollLock.OnItem`: `RefreshSpecialConsumablesUI(true, true, true)` then the private
+  `RebuildLayout`), and in play the frame still keeps its old size — so that fix, which the 2026-12-11 notes
+  call "fixed (pending install)", is **contradicted in play** and should be reopened rather than re-logged
+  as newly seen.
+  What the log does and does not say: `Progressive Bans` maps to `Dismisses` in `Filler.Unlocks`, so the
+  guard does not silently skip; and `GameApi.InvokeByName` would log `<Type>.<method> not found` if either
+  call missed. This session's log has **neither** — no `not found`, no `lock:` warning — so the calls
+  either landed and changed nothing, or `FindSingleton(ConsumablesPanel)` returned null (which
+  `InvokeByName` treats as a silent false). Candidates, in the order worth checking: the three booleans'
+  meaning on `RefreshSpecialConsumablesUI`; layout timing (a `RebuildLayout` in the same frame the button
+  becomes active can read stale sizes — vanilla only calls it from `Start` and `CreateConsumableSlot`,
+  where it runs inside the panel's own flow); the wrong instance (scene-singleton churn, as with
+  `BuildingPool` and `AchievementsHandler`); or the panel being merely a child of the layout group that
+  actually sizes the right-hand column. Needs a temporary log line (panel rect and button rect before and
+  after, once per unlock) before guessing further.
+
 ## 2026-12-12 — local test seed (slot `TierTest`)
 
 - **Shop caches had never appeared** (Alice). Three client bugs, fixed in `75fa793`: shop patch
