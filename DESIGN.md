@@ -710,15 +710,16 @@ unverified technical task: extracting `GuildUnlockConfig` (§18.1).
 
 ### Raised in playtest, not yet decided
 
-- **Complete a round before placing a building** (Alice, 2026-12-12, challenge idea). Feasible: the game has
-  skipping built in — `SkipBuildingPanel`, `SkipSelection`, `EndTurn`, and its own copy of the rule ("You may now
-  skip buildings for [Gold] from {Tiny Hamlet} onwards", "Whenever you skip buildings, give buildings on the map
-  corresponding to the skipped buildings [MultParam]") — and the client already patches the skip reward
-  (`lock: skip-a-building reward`), so there is a hook to hang the check on. **First question to settle is what
-  "a round" means**, because the answer changes the check: a turn (one placement and its trigger chain), a week, a
-  season, or a milestone. Then whether the challenge is "skip a placement, then finish the round" or "finish a
-  milestone placing nothing at all" — the latter is only reachable once skipping exists, i.e. from Tiny Hamlet, and
-  is arguably the sharper test. Also undecided: whether skipped-for-gold and skipped-by-choice count alike.
+- **Complete a round before completing a turn at all** (Alice, 2026-12-12, challenge idea; corrected from "before
+  placing a building" — the point is *zero completed turns*, not one skipped placement). So a whole round advances
+  with no placement ever made: every advance is a skip, which costs gold ("You may now skip buildings for [Gold] from
+  {Tiny Hamlet} onwards"), so it is a challenge of purse and nerve, not of drafting. Feasibility: the game already
+  exposes `SkipBuildingPanel` / `SkipSelection` / `EndTurn`, and the client patches the skip reward
+  (`lock: skip-a-building reward`), so "turns completed this round" is countable and "was this round all skips" falls
+  out of it. **Consequence worth deciding on purpose:** skipping only exists from Tiny Hamlet onwards, so the eligible
+  rounds are the milestones after it — the challenge cannot be reached earlier, and a player who reaches it has
+  necessarily placed buildings in earlier rounds. Open: which round counts (a milestone, or the shorter season), and
+  whether the check wants one such round or a ladder (two, three).
 
 - **Four more check ideas** (Alice, 2026-12-12, at the same sitting). Scouting done against the game's assets and
   assembly, since each turns on whether the concept already exists:
