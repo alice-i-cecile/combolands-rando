@@ -34,6 +34,22 @@ until the seed is finished.
   gold or use the card's price; and "not bought" still means it goes back in the bag and may be offered
   again.
 
+- **Council rumours toast badly** (Alice: "two at once, faded too quickly, and didn't have enough vertical
+  space"). Three separate causes, all in the toast layer rather than in the rumour logic:
+  - *Two at once*: `Rumours.OnRequestCompleted` reveals up to the seed's rate in a loop (hard request =
+    2 under `normal`, row 96), so both `Ui.Notice` calls land in the same frame — two identical slips
+    start their timer together and the player cannot tell which came first.
+  - *Too quick*: every toast lives `ToastSeconds = 7f` (Ui), which is sized for `Item: Gold Purse`, not
+    for a full sentence of speaker + item + location.
+  - *No vertical space*: toasts are one fixed line (`ToastHeight = 28 * Scale`) and `_toastStyle` has no
+    `wordWrap`, so a rumour's text cannot wrap onto a second line even when it needs one (the width is
+    measured, the height is not).
+  Triaging, not decided: give hint toasts their own longer (or dismiss-on-click) lifetime; let them wrap
+  and size the slip to two or three lines; and either merge the reveals of one request into a single
+  toast ("The Admiral whispers about two things", then both lines) or queue them a few seconds apart.
+  Note the rumour is also a real server hint, so it is never *lost* — it is readable in the Hints tab —
+  which makes this polish rather than a data bug.
+
 ## 2026-12-12 — local test seed (slot `TierTest`)
 
 - **Shop caches had never appeared** (Alice). Three client bugs, fixed in `75fa793`: shop patch
