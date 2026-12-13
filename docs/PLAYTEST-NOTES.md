@@ -81,6 +81,19 @@ until the seed is finished.
   until you have a free slot", not as a refusal. The vote-as-consumable change stands on its own and is the only
   code change here; everything is client-side.
 
+- **Is "activations in one turn" counting what it says?** (Alice: "I really feel like I should have hit 50 by now on
+  this current run. Is it counting buildings triggering multiple times in the same turn correctly?"). The value is
+  real — the hook reads the game's own `_scoringTriggerCounter` after each `ExecuteNextTrigger` and keeps the max,
+  and this session's per-run peaks are 26, 23, 42, 30, 24 on maps of 50-76 buildings. What has never been verified
+  is **what that counter counts**, and our own notes disagree: `GameApi.ScoringTriggerCounter` is commented
+  "reset per Run", while DESIGN row 94 calls it the per-chain counter and says each firing is one activation. If it
+  is per-chain it counts every fire and 42 is simply 42; if it is coarser (per run, or once per building touched)
+  then the reading undercounts and the rungs `10 / 25 / 50 / 100 / 250 / 500` are scaled wrong.
+  **Measurement, decided but not built (Alice: log it for now):** at each `TriggersCompleted`, log the counter's
+  final value, the number of `ExecuteNextTrigger` calls since the previous chain end, and the number of distinct
+  buildings those calls touched. Counter == calls settles it as per-chain and honest; a counter that keeps climbing
+  across turns settles it as per-run and means both the label and the thresholds are wrong.
+
 ## 2026-12-12 — local test seed (slot `TierTest`)
 
 - **Shop caches had never appeared** (Alice). Three client bugs, fixed in `75fa793`: shop patch

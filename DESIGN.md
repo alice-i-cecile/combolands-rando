@@ -709,6 +709,24 @@ unverified technical task: extracting `GuildUnlockConfig` (§18.1).
 
 ### Raised in playtest, not yet decided
 
+- **Four more check ideas** (Alice, 2026-12-12, at the same sitting). Scouting done against the game's assets and
+  assembly, since each turns on whether the concept already exists:
+  - **A large number of slums.** The building is `Building.ShantyTown`; "Slums" appears in the assets as a label
+    near it, so first settle which of the two is the player-facing name. Counting is the same shape as the
+    buildings-on-map family (row 94). Open: a threshold ladder, and whether "slums" means ShantyTown instances or
+    something the game derives (a district/category).
+  - **A very long railway.** Cheapest of the four to justify: the game already defines rail connectivity — "Any tile
+    [Adjacent] to a [Rail] is considered [Adjacent] to all [Connected] [Rail]. Does not connect diagonally" — so a
+    longest-connected-run reading is the game's own relation, not a walk we invent. Open: whether the check wants the
+    *longest* run or the *total* connected rails, and whether a bend/end piece breaks a run.
+  - **3+ portals on one map.** `Building.MagicPortal` is a map special (row 94 counts map specials separately), so
+    this is a count over placed buildings. Open: 3 might be trivial or impossible depending on how portals enter the
+    map (drafted, quest reward, Arcane route), and whether "portal" should include the ruins' MagicRuin.
+  - **A Plaza with 8+ of the same building adjacent.** Nearly free: `Plaza` is a Neutral starting building and the
+    grid library already exposes `Get8Neighbours`, `Get8NeighbourCountWithCondition` and `GetAdjacentTiles`, so the
+    count is a query. Open: does "the same building" mean the identical tag or the same category, do the eight have to
+    be distinct tiles (obviously), and is 8 the number that makes it a puzzle rather than a coincidence.
+
 - **Wall and palisade enclosure checks** (Alice, 2026-12-12, idea). Two checks: close off a large area
   with **walls**, and the same with **palisades** (the Frontier building). Cheap to detect, because the
   game already keeps the bookkeeping rather than needing a flood fill of our own: `Wall` has
