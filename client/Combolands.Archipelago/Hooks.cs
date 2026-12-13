@@ -274,7 +274,7 @@ namespace Combolands.Archipelago
 
             // A seed from an older world lacks newer checks (and newer seeds lack retired ones). Once the
             // server's list is known, those are not recorded at all, so they never show as Recent checks.
-            if (ApState.Data.AllLocations != null && ApState.Data.AllLocations.Count > 0 && !ApState.InSeed(location))
+            if (ApState.CatalogueKnown && !ApState.InSeed(location))
             {
                 Log.Once("notinseed:" + location, "'" + location + "' is not a location in this seed; ignored.");
                 return;

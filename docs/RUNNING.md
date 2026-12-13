@@ -176,6 +176,9 @@ password =
 - `[diagnostics]` keys (shop, milestone, gold) are for development and default to `None`. The
   milestone key skips the milestone screen, so it never opens council requests.
 
+Starting a **second campaign** on this machine? Read [§11](#11-starting-a-new-seed) first: a slot name
+is a campaign, not a seed, and both the sidecar and the game profile persist under it.
+
 ---
 
 ## 6. Launch and verify
@@ -264,8 +267,8 @@ BepInEx is purely additive; nothing in the game install is modified.
 4. Your own `Unlocks.save` and `GameState.save` are untouched, so there is nothing to restore. Steam's
    "verify integrity of game files" stays green either way.
 
-> Profiles are keyed by slot name, not by seed: reusing a slot name for a new seed inherits the old
-> seed's wins and stats. Use a fresh slot name per seed, or delete `archipelago/<slot>/`.
+> A slot name is a **campaign**, not a seed: the sidecar and the game profile both persist under it.
+> Give every seed its own slot name, or follow [§11](#11-starting-a-new-seed).
 
 Proton path for the save folder:
 
@@ -321,3 +324,45 @@ ffmpeg -f x11grab -video_size 1920x1080 -i :1+0,478 -frames:v 1 -y shot.png
 # click in window-relative coordinates
 xdotool mousemove <x> <y+window_y> click 1
 ```
+
+---
+
+## 11. Starting a new seed
+
+A slot name identifies a **campaign**, not a seed. Two things persist under it, and both survive a new
+seed unless you deal with them:
+
+| What | Where | Keyed by |
+|---|---|---|
+| AP sidecar: items, checks, rumours, wins since recharge | `ap_state.json`, beside `Unlocks.save` | slot name **and** room seed (since 2026-12-12) |
+| The game profile the slot plays on | `archipelago/<slot>/` | slot name only |
+
+Reusing a slot name for a different seed used to inherit the old campaign's checks silently: on
+2026-12-12 a fresh room with the old name loaded 43 items and 26 checks from the previous seed, corrected
+the items (the `Trusting the server` warning), and credited 23 phantom checks into the new slot at
+connect. The client now records the room seed and parks a mismatched sidecar as
+`ap_state.<slot>.<old-seed>.json` before anything is applied — but the game profile is still keyed by
+name alone, so **a fresh slot name per seed is the rule**, not a suggestion.
+
+The checklist, in order:
+
+1. **Pick a name you have not used.** `name:` in the yaml and `[connection] slot =` in the client config
+   must be the same string, exactly.
+2. **Generate with the apworld that matches the client.** Repack it from `worlds/` (§4). A world older
+   than the client makes the client skip checks it knows about; a client older than the world makes the
+   server reject checks (the log says `not in the server's data package`).
+3. **Only if you are deliberately reusing a name**: delete `archipelago/<slot>/` (the game profile —
+   wins, stats, the bank's recharge counter) and `ap_state.json`. Leaving either is how a new seed
+   starts half-finished. Parked copies (`ap_state.<slot>*.json`, `ap_state.<slot>*` folders) are safe to
+   keep and are never read.
+4. **Every player does 1–3 on their own machine.** The sidecar and the profile live client-side; the
+   server holds only the checks it was told about.
+5. **Restart the game.** Server, slot and password are read at launch; there is no hot reload.
+6. **Check the first connect** in `BepInEx/LogOutput.log`, in this order:
+   - `AP profile is new: tutorial marked as done, runs started set to 5.` — the game profile is fresh.
+   - `AP state: 0 item(s), 0 check(s)` — the sidecar is fresh (before the server's items arrive).
+   - `connected to <host> as '<slot>'` and no `Trusting the server` line.
+   If you see an item mismatch, the sidecar came from another seed: stop and redo 1–3 rather than
+   sending checks you did not earn.
+7. **Re-hosting the same seed is safe.** The sidecar is bound to the room's seed value, so a room that
+   is closed and re-created from the same generated seed keeps its progress.

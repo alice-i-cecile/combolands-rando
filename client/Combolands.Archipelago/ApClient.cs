@@ -377,6 +377,19 @@ namespace Combolands.Archipelago
             // Readable names first: everything below resolves through them (row 88).
             Names.Load(slotData == null ? null : slotData.DisplayNames);
 
+            // The room's seed. A sidecar is bound to one seed as well as one slot (row 97); without this
+            // a second campaign on a reused slot name inherits the first one's checks.
+            string seedName = null;
+            try
+            {
+                seedName = session.RoomState.Seed;
+            }
+            catch (Exception e)
+            {
+                Log.Once("seedname", "could not read the room seed (" + e.Message + "); this session cannot " +
+                                      "tell a resumed seed from a new one.");
+            }
+
             // The location catalogue, for the check tracker. Names resolve on this thread (the session
             // owns the data package); the sidecar is written on the main thread.
             List<string> allLocations = null;
@@ -408,8 +421,11 @@ namespace Combolands.Archipelago
             var captured = slotData;
             MainThread.Post(() =>
             {
-                Plugin.OnConnected(captured);
+                // Order matters: bind (or park) the sidecar and take the seed's location list before
+                // anything is applied or re-sent (row 97).
+                ApState.AdoptSeed(seedName);
                 ApState.SetLocationCatalogue(allLocations, serverChecked);
+                Plugin.OnConnected(captured);
                 if (captured != null)
                 {
                     ApState.SetItemPool(captured.ItemPool);

@@ -40,6 +40,13 @@ namespace Combolands.Archipelago
         public int Version = 1;
         public string Slot = "";
 
+        /// <summary>
+        /// The room seed this sidecar belongs to, read from the server at login. Slot names repeat across
+        /// campaigns, so this is the only thing that can tell a resumed seed from a new one (row 97).
+        /// Empty on a sidecar written before row 97.
+        /// </summary>
+        public string Seed = "";
+
         /// <summary>Item names in server order; index == AP item index.</summary>
         public List<string> Received = new List<string>();
 
@@ -199,6 +206,7 @@ namespace Combolands.Archipelago
             ServerCheckedSet.Clear();
             for (var i = 0; i < _data.ServerChecked.Count; i++) ServerCheckedSet.Add(_data.ServerChecked[i]);
             if (_data.Slot == null) _data.Slot = "";
+            if (_data.Seed == null) _data.Seed = "";
 
             CheckedSet.Clear();
             for (var i = 0; i < _data.Checked.Count; i++)
@@ -218,13 +226,24 @@ namespace Combolands.Archipelago
             if (string.IsNullOrEmpty(_data.Slot)) return;
             if (string.Equals(_data.Slot, configuredSlot, StringComparison.Ordinal)) return;
 
-            var parked = System.IO.Path.Combine(directory, "ap_state." + Sanitise(_data.Slot) + ".json");
+            var parkedName = "ap_state." + Sanitise(_data.Slot) + ".json";
             Log.Warn("AP state belongs to slot '" + _data.Slot + "' but this client is configured for '" +
-                     configuredSlot + "'; moving the old file to " + System.IO.Path.GetFileName(parked) +
+                     configuredSlot + "'; moving the old file to " + parkedName +
                      " and starting a new campaign.");
+            ParkSidecar(directory, parkedName);
+
+            _data = new ApSaveData();
+            CheckedSet.Clear();
+        }
+
+        /// <summary>Move the sidecar aside under another name, so it is never lost and never inherited.</summary>
+        static void ParkSidecar(string directory, string parkedName)
+        {
+            if (directory == null || string.IsNullOrEmpty(_filePath)) return;
 
             try
             {
+                var parked = System.IO.Path.Combine(directory, parkedName);
                 if (File.Exists(parked)) File.Delete(parked);
                 File.Move(_filePath, parked);
             }
@@ -232,9 +251,46 @@ namespace Combolands.Archipelago
             {
                 Log.Error("could not park the old sidecar (" + e.Message + "); continuing with empty AP state.");
             }
+        }
 
+        /// <summary>
+        /// Bind the sidecar to the room's seed, parking it if it belongs to a different one (row 97).
+        /// Called on the main thread at login, before any item or check is applied: a slot name is not a
+        /// campaign, so reusing one must never donate another seed's checks to this seed.
+        /// </summary>
+        internal static void AdoptSeed(string seedName)
+        {
+            EnsureLoaded();
+            if (string.IsNullOrEmpty(seedName)) return;
+
+            if (string.IsNullOrEmpty(_data.Seed))
+            {
+                _data.Seed = seedName;
+                Save();
+                return;
+            }
+
+            if (string.Equals(_data.Seed, seedName, StringComparison.Ordinal)) return;
+
+            var directory = ResolveDirectory();
+            var parkedName = "ap_state." + Sanitise(_data.Slot) + "." + Sanitise(_data.Seed) + ".json";
+            Log.Warn("AP state belongs to seed '" + _data.Seed + "' but this room is seed '" + seedName +
+                     "'; moving the old sidecar to " + parkedName + " and starting this seed clean. Give every " +
+                     "seed its own slot name (docs/RUNNING.md 11).");
+            ParkSidecar(directory, parkedName);
+
+            var slot = _data.Slot;
             _data = new ApSaveData();
+            _data.Slot = slot;
+            _data.Seed = seedName;
             CheckedSet.Clear();
+            ServerCheckedSet.Clear();
+            StreamPosition = 0;
+            if (string.IsNullOrEmpty(_filePath) && directory != null)
+            {
+                _filePath = System.IO.Path.Combine(directory, FileName);
+            }
+            Save();
         }
 
         static string Sanitise(string slot)
@@ -319,7 +375,11 @@ namespace Combolands.Archipelago
         /// <summary>Store the slot's location list and the server's checked set, for the check tracker.</summary>
         internal static void SetLocationCatalogue(List<string> all, List<string> serverChecked)
         {
-            if (all != null && all.Count > 0) _data.AllLocations = all;
+            if (all != null && all.Count > 0)
+            {
+                _data.AllLocations = all;
+                PruneChecked(all);
+            }
             if (serverChecked != null)
             {
                 _data.ServerChecked = serverChecked;
@@ -327,6 +387,29 @@ namespace Combolands.Archipelago
                 for (var i = 0; i < serverChecked.Count; i++) ServerCheckedSet.Add(serverChecked[i]);
             }
             Save();
+        }
+
+        /// <summary>
+        /// Drop ids the data package does not know: retired ones (row 90) and anything inherited from another
+        /// seed. Left in place they are re-sent on every connect and show as phantom ticks in the Checks tab.
+        /// </summary>
+        static void PruneChecked(List<string> all)
+        {
+            var known = new HashSet<string>(all, StringComparer.Ordinal);
+            for (var i = _data.Checked.Count - 1; i >= 0; i--)
+            {
+                var location = _data.Checked[i];
+                if (known.Contains(location)) continue;
+                _data.Checked.RemoveAt(i);
+                CheckedSet.Remove(location);
+                Log.Warn("dropping '" + location + "' from the sidecar: it is not a location in this seed.");
+            }
+        }
+
+        /// <summary>True once the server's location list is known; until then every id is assumed live.</summary>
+        internal static bool CatalogueKnown
+        {
+            get { return _data.AllLocations != null && _data.AllLocations.Count > 0; }
         }
 
         /// <summary>True if this seed has the location (from the server's list; false before the first connect).</summary>

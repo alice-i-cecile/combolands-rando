@@ -311,12 +311,18 @@ namespace Combolands.Archipelago
                 GuildLevels.SyncAll();
 
                 // Re-send everything already recorded: the server de-duplicates, so this is both the
-                // "unacknowledged tail" retry and a cheap reconciliation (DESIGN 16.3).
+                // "unacknowledged tail" retry and a cheap reconciliation (DESIGN 16.3). Ids this seed does
+                // not have are skipped here too, so a stale sidecar cannot replay them forever (row 97).
                 var client = Client;
                 if (client != null)
                 {
                     var checkedLocations = ApState.Data.Checked;
-                    for (var i = 0; i < checkedLocations.Count; i++) client.QueueCheck(checkedLocations[i]);
+                    for (var i = 0; i < checkedLocations.Count; i++)
+                    {
+                        var location = checkedLocations[i];
+                        if (ApState.CatalogueKnown && !ApState.InSeed(location)) continue;
+                        client.QueueCheck(location);
+                    }
                 }
 
                 Goal.Evaluate();

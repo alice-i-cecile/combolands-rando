@@ -118,8 +118,17 @@ Changes take effect on the next launch.
 - **`Received` is the only truth.** Every grant is recomputed from that list on load. Deleting the
   file resets the campaign; pointing the client at a different slot moves the old file aside to
   `ap_state.<old-slot>.json` instead of inheriting its unlocks.
+- **A sidecar belongs to one slot *and one seed*.** The room's seed (from the server's room state) is
+  stored as `Seed` when the file is first bound. A different seed parks the sidecar as
+  `ap_state.<slot>.<old-seed>.json` and starts clean, before any item or check is applied — slot names
+  are reused across campaigns, so they cannot carry this information alone (DESIGN 13, row 97). Seed
+  identity is bound at connect, so a sidecar written before row 97 has an empty `Seed` and is adopted
+  as-is; delete it if you are unsure which seed it came from.
 - **Checks persist before they are sent**, and the whole `Checked` list is re-sent on every reconnect.
   The server de-duplicates, so this is both the "unacknowledged tail" retry and free reconciliation.
+  Ids the room's data package does not know — retired ones such as `Wins.N` (row 90), or a location
+  from another seed — are pruned from `Checked` when the catalogue arrives, so they are never replayed
+  and never show as phantom ticks in the Checks tab.
 - **Items apply immediately except `Rank Up`**, which can only take effect at the next run because the
   current run's difficulty is fixed. Content grants (`Guild.*`, `Buildings.*`, `Heirlooms.*`,
   `Councillor.*`, `Mechanic.*`) trigger `BuildingPool.RefreshPool()` so the draft pool sees them at the
