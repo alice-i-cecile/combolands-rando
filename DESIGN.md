@@ -722,6 +722,16 @@ unverified technical task: extracting `GuildUnlockConfig` (§18.1).
   Open: which round counts (a milestone, or the shorter season), whether the check wants a ladder, and whether it
   should gate in logic on `Mechanic.Potions` like the three mechanic-gated quests.
 
+- **20 Effigy Pyres on the map at once** (Alice, 2026-12-12, challenge idea). Feasible and cheap: `Building.EffigyPyre`
+  is an ordinary Martial building (`Entities.BuildingBehaviours.Martial.Basic.EffigyPyre`), so counting it is the same
+  shape as the buildings-on-map family (row 94), which already counts placed buildings. Its own text is the reason the
+  number is interesting — "Whenever [EffigyPyre] is removed, create another [EffigyPyre] on a random tile [Adjacent]
+  to it" — so 20 is a removal-chain puzzle rather than a drafting one. Open: whether the count is read at end of turn
+  (the row 94 beat) or when one is created, since a chain can overshoot and then shrink again when the next removal
+  eats it; whether pyres should count towards the *other* building checks (they are city buildings of a major guild,
+  so Nine-Guilds and the buildings rungs would count them unless excluded on purpose); and whether 20 needs the removal
+  mechanic, in which case this is naturally gated in logic like the three mechanic-gated quests.
+
 - **Four more check ideas** (Alice, 2026-12-12, at the same sitting). Scouting done against the game's assets and
   assembly, since each turns on whether the concept already exists:
   - **A large number of slums.** The building is `Building.ShantyTown`; "Slums" appears in the assets as a label
