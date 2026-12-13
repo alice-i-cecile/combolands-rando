@@ -104,7 +104,7 @@ namespace Combolands.Archipelago
         /// The container's own override only. GameApi.Require walks base classes, which here would
         /// also patch _ItemBehaviour.Trigger and so every heirloom in the game.
         /// </summary>
-        static IEnumerable<MethodBase> DeclaredOnly(string typeName, string methodName)
+        internal static IEnumerable<MethodBase> DeclaredOnly(string typeName, string methodName)
         {
             var type = GameApi.FindType(typeName);
             if (type == null) throw new MissingMemberException("Combolands type '" + typeName + "' not found.");

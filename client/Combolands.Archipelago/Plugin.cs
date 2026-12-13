@@ -121,6 +121,7 @@ namespace Combolands.Archipelago
                 EndScreen.Install(_harmony);
                 ExtraChecks.Install(_harmony);
                 MapChecks.Install(_harmony);
+                HeirloomChallenges.Install(_harmony);
                 CouncilRewards.Install(_harmony);
                 PaintGate.Install(_harmony);
 

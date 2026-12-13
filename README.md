@@ -19,7 +19,7 @@ An **unlock randomizer**: items are content grants (guilds, difficulty, building
 councillors, mechanics, slots, packs), and checks are one-shot events across a campaign of ~30-minute
 runs: pairs, difficulty ranks, milestones, quests, factions, a win ladder, Endless depth, the Temple,
 the Bookshelf and Jewellery Box, gold hoards and stockpiles, Arcane/Rogues, and every councillor's top tier.
-167 locations and 167 items (a random mix of small gifts pads the pool), two compound goals. Each AP slot plays on
+169 locations and 169 items (a random mix of small gifts pads the pool), two compound goals. Each AP slot plays on
 its own fresh game profile; your real save is never touched.
 
 You pick a goal in your yaml:

@@ -204,7 +204,7 @@ namespace Combolands.Archipelago
                         case "Enchant10": return "best x" + (_peakEnchant + 1f).ToString("0.##");
                         case "Negative10000": return "lowest " + _lowestScore;
                         case "BanAll": return _poolSize > 0 ? _poolBanned + " of " + _poolSize : null;
-                        default: return MapChallenges.Reading(rest);
+                        default: return MapChallenges.Reading(rest) ?? HeirloomChallenges.Reading(rest);
                     }
                 default: return null;
             }

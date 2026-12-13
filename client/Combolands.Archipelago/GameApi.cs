@@ -279,7 +279,12 @@ namespace Combolands.Archipelago
         internal const string ShopSinglePlacementCount = "_placementCount";               // ShopSingle, BuildingPlacementCount
         internal const string PlacementCountParent = "_placementCountParent";             // BuildingPlacementCount, GameObject
 
-        // Rows 101, 105 and 112-124 (2026-12-13).
+        // Rows 101, 105 and 112-126 (2026-12-13).
+        internal const string ItemHeirloomController = "ItemHeirloomController";          // Entities
+        internal const string ItemsIncludingExtraHeirloomPanels = "ItemsIncludingExtraHeirloomPanels"; // ItemHeirloomController, List<ItemHeirloom>
+        internal const string Furniture = "Furniture";                                    // Entities.ItemBehaviours
+        internal const string GetMoneyParam = "GetMoneyParam";                            // _GamePieceBehaviour ()
+        internal const string Buildings = "Buildings";                                    // BuildingController
         internal const string QuestGiver = "QuestGiver";                                  // CouncilQuest field, CouncilCharacter
         internal const string GetFavourSingle = "GetFavourSingle";                        // ConsumablesPool (GameTag[])
         internal const string Shopping = "Shopping";                                      // the interaction state while in the shop

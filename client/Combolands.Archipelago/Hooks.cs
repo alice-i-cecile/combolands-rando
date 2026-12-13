@@ -188,6 +188,7 @@ namespace Combolands.Archipelago
             ExtraChecks.OnRunBoundary();
             MapChecks.OnRunBoundary();
             MapChallenges.OnRunBoundary();
+            HeirloomChallenges.OnRunBoundary();
             Log.Info("run started at rank " + Rank + ".");
         }
 

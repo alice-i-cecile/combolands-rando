@@ -201,11 +201,14 @@ LATER_CHALLENGE_LOCATIONS: tuple[str, ...] = (
     "Challenge.NoNature",
     "Challenge.Quays",
     "Challenge.Hazards",
+    "Challenge.ThreeAlike",
+    "Challenge.Furniture",
 )
 """Reach x10 Enchantment; end a turn at -10,000 points or lower (row 95). Then rows 112-118: finish a
 milestone with no week used, 20 Effigy Pyres, 25 Slums, 20 connected rails, 3 Magic Portals, 8 of one
 building beside a Plaza, 25 tiles inside walls and 36 inside palisades. Then rows 120-124: 20 Treasure
-Chests, 50 Flowers, no Nature left on the map, 20 connected quays, 5 Hazards."""
+Chests, 50 Flowers, no Nature left on the map, 20 connected quays, 5 Hazards. Rows 125-126:
+three copies of one heirloom held, and 10 gold from one Furniture payout."""
 
 HARD_EXCLUDED_LOCATIONS: tuple[str, ...] = CHALLENGE_LOCATIONS + LATER_CHALLENGE_LOCATIONS + (
     "Multiplier.25",
@@ -510,7 +513,7 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
     rules["Challenge.Enchant10"] = earned["Wizard"]
     rules["Challenge.Negative10000"] = RuleSpec(RULE_ALWAYS)
 
-    # Rows 112-124, all filler-only: the plainest requirement that makes each one possible. Starting and
+    # Rows 112-126, all filler-only: the plainest requirement that makes each one possible. Starting and
     # level 5 buildings can land in any tier when tiers are shuffled, so then it takes the whole track.
     potions = RuleSpec(RULE_ITEMS, items=(mechanic_item("Potions"),))
 
@@ -532,6 +535,8 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
     rules["Challenge.NoNature"] = RuleSpec(RULE_ALWAYS)
     rules["Challenge.Quays"] = needs("Marine", "T1")
     rules["Challenge.Hazards"] = RuleSpec(RULE_REQUIRES, items=potions.items)
+    rules["Challenge.ThreeAlike"] = RuleSpec(RULE_ITEMS, items=(SLOT_HEIRLOOM_ITEM,))
+    rules["Challenge.Furniture"] = needs("Civic", "H2")
     return rules
 
 
@@ -916,6 +921,8 @@ def display_location(name: str) -> str:
             "NoNature": "Remove All Nature from the Map",
             "Quays": "Connect 20 Quays",
             "Hazards": "Have 5 Hazards at Once",
+            "ThreeAlike": "Hold 3 of the Same Heirloom at Once",
+            "Furniture": "Gain 10 Gold at Once from Furniture",
         }[rest]
     if kind == "Buildings":
         return "Fill the Map" if rest == "Fill" else f"Have {rest} Buildings at Once"

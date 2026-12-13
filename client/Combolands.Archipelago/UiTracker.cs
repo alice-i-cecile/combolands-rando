@@ -245,6 +245,8 @@ namespace Combolands.Archipelago
                         case "NoNature": return "Remove all Nature from the map";
                         case "Quays": return "Connect 20 Quays";
                         case "Hazards": return "Have 5 Hazards at once";
+                        case "ThreeAlike": return "Hold 3 of the same heirloom at once";
+                        case "Furniture": return "Gain 10 gold at once from Furniture";
                         default: return Spaced(rest);
                     }
                 case "Unlock.": return rest == "Arcane" ? "Summon the Arcane (first Wizard vote)" : "Summon the Rogues (first Spymaster vote)";
