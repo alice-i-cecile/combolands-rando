@@ -6,6 +6,17 @@ what was seen; a fix goes in only once it has been decided (see `DESIGN.md` §13
 Spoiler rule: no notes about where this seed's items are placed, or what the logs reveal about it,
 until the seed is finished.
 
+## 2026-12-12 (later) — long campaign (room `52291`, slot `Alice`)
+
+- **A councillor pack was unlocked before any councillor** (Alice). `Progressive Councillor Pack`
+  turns on the small package of favour packs (`ShopGate`: contents `CouncilVote`, pack tier 1), but the
+  Council chain had not yet delivered a councillor, so there was nothing to spend a favour on. Dead on
+  arrival rather than wrong, and only for the first copy: the tier is counted, not consumed. Open
+  question, not decided: put the pack **in logic behind the Council chain** (the first councillor
+  copy), let it **bank** until a councillor exists the way a Free Pack waits for a pack kind, or accept
+  the wasted item. Row 55 shipped the pack "on top of `Mechanic.Council`" and row 86 then delivered
+  councillors one copy at a time, which is the gap it fell through.
+
 ## 2026-12-12 — local test seed (slot `TierTest`)
 
 - **Shop caches had never appeared** (Alice). Three client bugs, fixed in `75fa793`: shop patch
