@@ -82,7 +82,7 @@ namespace Combolands.Archipelago
             {
                 return (mechanic == "Dismisses" ? "Bans" : mechanic == "BuildingSupplies" ? "Building Supplies" : mechanic) + " unlocked";
             }
-            return Title(item) + " banked (" + Effect(item) + ")";
+            return Title(item) + " banked" + (Effect(item) == "" ? "" : " (" + Effect(item) + ")");
         }
 
         internal static IList<string> AllKinds
@@ -121,7 +121,7 @@ namespace Combolands.Archipelago
                 case ExtraWeek: return "+1 week this stage";
                 case FreeBlueprint: return "a blueprint of a random unlocked building";
                 case FreeHeirloom: return "a random heirloom";
-                case FreePack: return "a pack to open now";
+                // Free Pack has no second line: the title says it (Alice, 2026-12-12).
                 default: return "";
             }
         }

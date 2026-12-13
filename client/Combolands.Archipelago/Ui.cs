@@ -651,8 +651,10 @@ namespace Combolands.Archipelago
                 if (count == 0) continue;
 
                 var reason = Filler.CannotClaim(kind);
+                var effect = Filler.Effect(kind);
                 GUILayout.BeginHorizontal();
-                GUILayout.Label(Bold(Filler.Title(kind)) + "  x" + count + "\n" + Paint(Filler.Effect(kind), MutedColor, false), _textStyle);
+                GUILayout.Label(Bold(Filler.Title(kind)) + "  x" + count +
+                                (effect == "" ? "" : "\n" + Paint(effect, MutedColor, false)), _textStyle);
                 GUILayout.FlexibleSpace();
                 GUI.enabled = reason == null;
                 if (GameButton("Claim", false, GUILayout.Width(70f * Theme.Scale))) Filler.Claim(kind);
