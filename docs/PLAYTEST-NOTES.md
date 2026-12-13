@@ -76,9 +76,10 @@ until the seed is finished.
   `Free Pack` are not slot-gated. **`CouncilFavour` is not slot-gated either, because `GiveVote` applies
   `AddVoteFor(random unlocked councillor)` directly and never creates an item** — so the "vote" Alice wants to
   hold as a consumable does not exist yet; that half is a change of shape, not a bug.
-  Open, not decided — what a slot-bound gift should do when its panel is full: keep refusing and stay banked
-  (today, and the safest), claim anyway and let the game hold the item in the bag if it has room the panel does
-  not show, or hand over the nearest thing that fits (gold) and say so. Everything here is client-side.
+  **Decided (row 105):** refusing and staying banked is the right behaviour — Alice was not sure what happened,
+  which is the real defect. So the claim needs to *say* it: the refusal line should read as "kept in the bank
+  until you have a free slot", not as a refusal. The vote-as-consumable change stands on its own and is the only
+  code change here; everything is client-side.
 
 ## 2026-12-12 — local test seed (slot `TierTest`)
 
