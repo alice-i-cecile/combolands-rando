@@ -6,6 +6,16 @@ what was seen; a fix goes in only once it has been decided (see `DESIGN.md` §13
 Spoiler rule: no notes about where this seed's items are placed, or what the logs reveal about it,
 until the seed is finished.
 
+## 2026-12-14 — new seed (room `62082`, slot `Alice`)
+
+### Design notes
+
+- **"Maritime", not "Marine"** (Alice). Player-facing text should use "Maritime" for the guild.
+  `Marine` is the game's `GamePieceCategory` name, so code identifiers, item and location ids and
+  `DESIGN.md`'s API references keep it. **Done (2026-12-14):** the world's readable names (`display_item`,
+  `display_location`) and the client's labels and toasts (`Names.Shown`) say Maritime. Takes effect for seeds
+  generated with the new apworld; the running seed keeps its old names in the data package.
+
 ## 2026-12-12 (later) — long campaign (room `52291`, slot `Alice`)
 
 **Seed over (Alice, 2026-12-13).** It was played entirely on the 2026-12-12 00:32 client: that evening's builds

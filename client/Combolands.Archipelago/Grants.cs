@@ -1243,6 +1243,11 @@ namespace Combolands.Archipelago
 
         internal static string Describe(string item)
         {
+            return Names.Shown(DescribeRaw(item));
+        }
+
+        static string DescribeRaw(string item)
+        {
             if (string.IsNullOrEmpty(item)) return null;
             if (string.Equals(item, RankUp, StringComparison.Ordinal))
             {

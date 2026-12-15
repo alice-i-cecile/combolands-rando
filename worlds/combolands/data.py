@@ -11,6 +11,8 @@ or sent in slot data.
 
 from __future__ import annotations
 
+import re
+
 from dataclasses import dataclass
 from itertools import combinations
 from types import MappingProxyType
@@ -846,6 +848,15 @@ _MECHANIC_DISPLAY = {
 }
 
 
+_CODE_GUILD, _PLAYER_GUILD = "Marine", "Maritime"
+"""The game calls the guild ``Marine`` in code; players know it as Maritime (Alice, 2026-12-14). Ids
+keep the code name so they stay stable, and only the readable names carry the player's word."""
+
+
+def _player_words(text: str) -> str:
+    return re.sub(rf"\b{_CODE_GUILD}\b", _PLAYER_GUILD, text)
+
+
 def display_item(name: str) -> str:
     """The readable name of an item (identity for names that are already readable)."""
     if name.startswith("Mechanic."):
@@ -859,6 +870,8 @@ def display_item(name: str) -> str:
         return "Shop Pack Slot"
     if name.startswith("Guild."):
         return name.split(".", 1)[1] + " Guild"
+    if name.endswith(" " + _CODE_GUILD):
+        return name[: -len(_CODE_GUILD)] + _PLAYER_GUILD
     if name.startswith("Councillor."):
         return "Councillor " + name.split(".", 1)[1]
     return name
@@ -878,7 +891,7 @@ def display_location(name: str) -> str:
     """The readable name of a location, worded as the client's Checks tab."""
     kind, _, rest = name.partition(".")
     if kind == "Pair":
-        return "Win with " + rest.replace(".", " + ")
+        return "Win with " + _player_words(rest.replace(".", " + "))
     if kind == "Rank":
         return f"Win at Rank {rest} or Higher"
     if kind == "Milestone":
@@ -886,7 +899,7 @@ def display_location(name: str) -> str:
     if kind == "Quest":
         return "Quest: " + QUEST_WORDING.get(rest, _spaced(rest))
     if kind == "Faction":
-        return "Win with " + rest
+        return "Win with " + _player_words(rest)
     if kind == "Wins":
         return f"Win {rest} Run" + ("" if rest == "1" else "s")
     if kind == "Endless":

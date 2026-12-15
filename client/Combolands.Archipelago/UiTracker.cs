@@ -195,6 +195,11 @@ namespace Combolands.Archipelago
 
         static string LocationLabel(string name, string prefix, bool tags = true)
         {
+            return Names.Shown(LocationLabelRaw(name, prefix, tags));
+        }
+
+        static string LocationLabelRaw(string name, string prefix, bool tags)
+        {
             var rest = name.Substring(prefix.Length);
             switch (prefix)
             {
@@ -494,6 +499,11 @@ namespace Combolands.Archipelago
         }
 
         static string ItemLabel(string name, string prefix)
+        {
+            return Names.Shown(ItemLabelRaw(name, prefix));
+        }
+
+        static string ItemLabelRaw(string name, string prefix)
         {
             if (name == prefix) return name;
             if (name.StartsWith(Grants.MechanicPrefix, StringComparison.Ordinal)) return Spaced(name.Substring(Grants.MechanicPrefix.Length));

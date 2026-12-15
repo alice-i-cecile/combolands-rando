@@ -42,6 +42,15 @@ namespace Combolands.Archipelago
             }
         }
 
+        /// <summary>
+        /// The game's guild is <c>Marine</c> in code; players call it Maritime (Alice, 2026-12-14). Ids keep
+        /// the code name, so every id stays stable and only text shown to a player passes through here.
+        /// </summary>
+        internal static string Shown(string text)
+        {
+            return string.IsNullOrEmpty(text) ? text : System.Text.RegularExpressions.Regex.Replace(text, @"\bMarine\b", "Maritime");
+        }
+
         internal static string InternalItem(string shown)
         {
             string name;
