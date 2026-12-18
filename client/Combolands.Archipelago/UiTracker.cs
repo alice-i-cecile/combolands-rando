@@ -206,7 +206,7 @@ namespace Combolands.Archipelago
                 case "Pair.": return rest.Replace(".", " + ") + (tags && IsRequiredPair(name) ? "   " + Paint("goal", GoalColor, true) : "");
                 case "Rank.": return "Win at rank " + rest + " or higher";
                 case "Wins.": return "Win " + rest + (rest == "1" ? " run" : " runs");
-                case "Endless.": return rest == "1" ? "Finish Metropolis (1 Endless stage)" : "Finish " + rest + " Endless stages";
+                case "Endless.": return "Finish " + rest + (rest == "1" ? " Endless stage" : " Endless stages");
                 case "Temple.": return "Build all four Temple wings";
                 case "Collection.": return rest == "Bookshelf" ? "Fill the Bookshelf" : "Fill the Jewellery Box";
                 case "Score.": return "Score " + rest + " or more in one run";

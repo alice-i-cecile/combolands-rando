@@ -26,6 +26,9 @@ until the seed is finished.
   you please do a pass for other mismatches like this?"). Audited our player-facing names against the
   game's localization strings in `resources.assets`, **fixed** (source + world display table; client
   build succeeded, not yet deployed to the running game, so it applies from the next seed/restart):
+  - **Endless label:** the first Endless check now reads **"Finish 1 Endless stage"** (Alice,
+    2026-12-18: "Finish Metropolis should just be 'Finish 1 Endless stage'"), in the world display name
+    and client Checks tab alike; the higher rungs say "Finish N Endless stages".
   - **Councillors:** `Farmer` shows as **Cultivator** and `Sensei` as **Warrior**
     (`CouncilCharacter.Farmer.Name` / `.Sensei.Name`). World `display_item`/`display_location` map them
     (`Max Out the Cultivator`, `Max Out the Warrior`); client `Names.Shown` and the Items tab's council

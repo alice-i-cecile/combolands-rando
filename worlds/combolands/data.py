@@ -926,7 +926,7 @@ def display_location(name: str) -> str:
     if kind == "Wins":
         return f"Win {rest} Run" + ("" if rest == "1" else "s")
     if kind == "Endless":
-        return f"Finish {rest} Endless Stage" + ("" if rest == "1" else "s")
+        return f"Finish {rest} Endless stage" + ("" if rest == "1" else "s")
     if kind == "Temple":
         return "Complete the Temple"
     if kind == "Collection":
