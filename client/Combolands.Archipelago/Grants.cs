@@ -1281,7 +1281,7 @@ namespace Combolands.Archipelago
                 return (shown != item ? shown : Ui.Spaced(value)) + " unlocked";
             }
             if (Filler.IsFiller(item)) return Filler.Describe(item);
-            if (item == "Progressive Rewind") return "Progressive Rewind: one more rewind in every run";
+            if (item == "Progressive Rewind") return "Progressive Extra Weeks: one more extra week in every run";
             if (IsGuildItem(item))
             {
                 var guild = item.Substring(ProgressivePrefix.Length);

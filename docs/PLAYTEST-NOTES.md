@@ -43,10 +43,10 @@ until the seed is finished.
     Building in Your Pool`, `a dismissal`; internal ids/location names stay as they are, and the
     world's `display_item` maps `Progressive Bans` → `Progressive Dismisses` so old seeds keep working.
     The client's `Names.Shown` also maps `Bans` → `Dismisses` for existing seeds.
-  - **Open, not changed:** `Progressive Rewind` / "rewind" is our word; the game only calls these
-    **extra weeks** (and we already have the `Extra Week` filler). Decide whether to rename the item's
-    display text and toasts. `Council Favour` vs the game's `Council Vote` was left as-is (Alice uses
-    "Favour").
+  - **Extra weeks, not "rewinds":** the game calls them **extra weeks**, and the starting-week item
+    displays as **Progressive Extra Weeks** (Alice, 2026-12-18). Internal id stays `Progressive
+    Rewind`; the world display table and client `Names.Shown` map it, the Items tab group is "Extra
+    Weeks", and the toast reads "Progressive Extra Weeks: one more extra week in every run".
 
 - **Claiming an in-game council request reward is hard-blocked when slots are full** (Alice). After
   finishing a council request, the reward claim (heirloom/consumable/etc.) was refused while the

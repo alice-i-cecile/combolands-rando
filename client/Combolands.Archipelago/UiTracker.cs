@@ -327,7 +327,7 @@ namespace Combolands.Archipelago
                 Kind("Shop slots", "ShopSlot.", null),
                 Kind("Blueprints", Grants.Blueprints, null),
                 Kind("Heirloom packs", "Progressive Heirloom Pack", null),
-                Kind("Rewinds", "Progressive Rewind", null),
+                Kind("Extra Weeks", "Progressive Rewind", null),
                 Kind("Councillors", "Councillor.", null),
                 Kind("Gifts", "", gifts),
             };

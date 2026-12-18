@@ -895,6 +895,8 @@ def display_item(name: str) -> str:
         return "Councillor " + display_councillor(name.split(".", 1)[1])
     if name == "Progressive Bans":
         return "Progressive Dismisses"
+    if name == "Progressive Rewind":
+        return "Progressive Extra Weeks"
     return name
 
 

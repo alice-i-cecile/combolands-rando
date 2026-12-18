@@ -52,6 +52,7 @@ namespace Combolands.Archipelago
         internal static string Shown(string text)
         {
             if (string.IsNullOrEmpty(text)) return text;
+            if (text.Contains("Progressive Rewind")) text = text.Replace("Progressive Rewind", "Progressive Extra Weeks");
             return System.Text.RegularExpressions.Regex.Replace(text, @"\b(Marine|Farmer|Sensei|Bans)\b", delegate(System.Text.RegularExpressions.Match match)
             {
                 switch (match.Value)
