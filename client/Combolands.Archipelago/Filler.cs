@@ -80,7 +80,7 @@ namespace Combolands.Archipelago
             var mechanic = MechanicFor(item);
             if (mechanic != null && Gifts(item) == 0)
             {
-                return (mechanic == "Dismisses" ? "Bans" : mechanic == "BuildingSupplies" ? "Building Supplies" : mechanic) + " unlocked";
+                return (mechanic == "Dismisses" ? "Dismisses" : mechanic == "BuildingSupplies" ? "Building Supplies" : mechanic) + " unlocked";
             }
             return Title(item) + " banked" + (Effect(item) == "" ? "" : " (" + Effect(item) + ")");
         }
@@ -114,7 +114,7 @@ namespace Combolands.Archipelago
                 case GoldPurse: return "+10 gold";
                 case "Progressive Rerolls": return "+3 rerolls";
                 case "Progressive Removes": return "+3 removes";
-                case "Progressive Bans": return "+2 bans";
+                case "Progressive Bans": return "+2 dismisses";
                 case "Progressive Potions": return "a random potion";
                 case "Progressive Supplies": return "a random building supply";
                 case CouncilFavour: return "a random councillor's vote, to use when you like";
@@ -132,7 +132,7 @@ namespace Combolands.Archipelago
             {
                 case "Progressive Rerolls": return "Reroll Bundle";
                 case "Progressive Removes": return "Remove Bundle";
-                case "Progressive Bans": return "Ban Bundle";
+                case "Progressive Bans": return "Dismiss Bundle";
                 case "Progressive Potions": return "Potion";
                 case "Progressive Supplies": return "Building Supply";
                 default: return kind;

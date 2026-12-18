@@ -6,6 +6,70 @@ what was seen; a fix goes in only once it has been decided (see `DESIGN.md` §13
 Spoiler rule: no notes about where this seed's items are placed, or what the logs reveal about it,
 until the seed is finished.
 
+## 2026-12-18 — new multiworld (room `58818`, slot `Alice`)
+
+### Balance notes
+
+- **The "buildings on the map" ladder is far too easy** (Alice). On the very first run of the seed,
+  playing Maritime, she hit every numeric rung — `Buildings.10`, `.25`, `.50`, `.75` and `.100` all
+  fired (confirmed in the log) — leaving only `Buildings.Fill`.
+  **Direction (Alice):** scale all five numeric thresholds up; keep `Buildings.Fill` (every buildable
+  tile) where it is as the last rung. Exact new numbers undecided. Touch points when we do it: the
+  ladder lives in two places that must agree, `worlds/combolands/data.py` (`BUILDING_THRESHOLDS`, which
+  also names the locations `Buildings.<n>`) and `client/Combolands.Archipelago/MapChecks.cs`
+  (`BuildingThresholds`), plus the hard-coded `Buildings.100` / `Buildings.75` references in
+  `HARD_EXCLUDED_LOCATIONS` / `LATE_LOCATIONS` and the Checks-tab wording in `UiTracker.cs`.
+
+### Design notes
+
+- **Names that differ from the game's own display text** (Alice: "the name is Warrior, not Sensei. Can
+  you please do a pass for other mismatches like this?"). Audited our player-facing names against the
+  game's localization strings in `resources.assets`, **fixed** (source + world display table; client
+  build succeeded, not yet deployed to the running game, so it applies from the next seed/restart):
+  - **Councillors:** `Farmer` shows as **Cultivator** and `Sensei` as **Warrior**
+    (`CouncilCharacter.Farmer.Name` / `.Sensei.Name`). World `display_item`/`display_location` map them
+    (`Max Out the Cultivator`, `Max Out the Warrior`); client `Names.Shown` and the Items tab's council
+    list do the same.
+  - **Milestones:** `Dwelling` / `Hamlet` / `Village` show as **Isolated Dwelling** / **Tiny Hamlet** /
+    **Quaint Village** (`Milestone.Name.*`). Fixed in world `display_location` and the Checks tab.
+  - **Buildings in challenge labels:** `Rail` displays as **Railway** (not "Rails") and `MagicPortal`
+    displays as **Portal** (not "Magic Portal"): now "Connect 20 Railways" and "Have 3 Portals at once".
+    Checked the rest against the same table — Slums (`ShantyTown`), Effigy Pyre, Treasure Chest, Quay,
+    Hazard, Wall, Palisade, Plaza, Flowers, Furniture, Nature, Enchantment, Bookshelf, Jewellery Box,
+    the guild names and the milestones/ranks otherwise already match.
+  - **Bans are Dismisses:** the game says **Dismiss** / **Dismisses** (`Purchase Dismiss`, `Dismiss
+    gained`, `Dismiss spent`, `Gain dismissals`); it has no "Ban". Player-facing text now says
+    **Progressive Dismisses**, **Dismiss Bundle**, `+2 dismisses`, `Hold 10 Dismisses`, `Dismiss Every
+    Building in Your Pool`, `a dismissal`; internal ids/location names stay as they are, and the
+    world's `display_item` maps `Progressive Bans` → `Progressive Dismisses` so old seeds keep working.
+    The client's `Names.Shown` also maps `Bans` → `Dismisses` for existing seeds.
+  - **Open, not changed:** `Progressive Rewind` / "rewind" is our word; the game only calls these
+    **extra weeks** (and we already have the `Extra Week` filler). Decide whether to rename the item's
+    display text and toasts. `Council Favour` vs the game's `Council Vote` was left as-is (Alice uses
+    "Favour").
+
+- **Claiming an in-game council request reward is hard-blocked when slots are full** (Alice). After
+  finishing a council request, the reward claim (heirloom/consumable/etc.) was refused while the
+  matching slots were full; Alice believes the base game allows this. **Direction (Alice):** these
+  should be warnings, not hard blocks. Triage when picked up: we did not see an obvious client slot
+  check on the council-reward claim path (`CouncilRewards.Patch_ProcessReward` returns true for
+  marked rewards; `CouncilGifts` only swaps heirlooms while Heirlooms is locked), so check whether
+  vanilla `QuestReward.ProcessReward` returns false on `HasSpace`, whether one of our patches is
+  changing that path, or whether the AP reward replacement is involved. No fixes today.
+
+- **Explanatory text is far too verbose** (Alice). Example: **Council's Favor** says "a random
+  councillor's vote, to use when you like" (`Filler.Effect`), when it should just be **"a random
+  councillor's vote"**. General direction, not just this line: audit the player-facing explanatory
+  strings across the AP window and item/gift descriptions and cut the extra clauses. No fixes today.
+
+- **The consumable panel did not redraw after the Artist vote's extra slot** (Alice). Getting an extra
+  consumable slot from the Artist councillor's vote left the panel mis-laid-out. This is the game's own
+  vote effect, not an AP `Slot.Consumable` item arriving, so `Slots.OnSlotItem`'s
+  `CreateConsumableSlot(true)` + `PanelLayout.Refresh` path never runs. Related to the already-open
+  layout-refresh complaints for this panel (2026-12-12: the ban unlock's `RerollLock` refresh was
+  contradicted in play) — likely wants a patch on the game's own `CreateConsumableSlot`/vote path
+  rather than another caller-side refresh. No fixes today.
+
 ## 2026-12-14 — new seed (room `62082`, slot `Alice`)
 
 ### Design notes

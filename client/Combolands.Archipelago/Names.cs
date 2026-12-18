@@ -43,12 +43,26 @@ namespace Combolands.Archipelago
         }
 
         /// <summary>
-        /// The game's guild is <c>Marine</c> in code; players call it Maritime (Alice, 2026-12-14). Ids keep
-        /// the code name, so every id stays stable and only text shown to a player passes through here.
+        /// The game's internal names that differ from the words its UI shows (Alice, 2026-12-18).
+        /// The guild is <c>Marine</c> in code and Maritime to players; two council characters are
+        /// <c>Farmer</c> (Cultivator) and <c>Sensei</c> (Warrior) in code and named differently in
+        /// the game's localization. Ids keep the code names, so only text shown to a player passes
+        /// through here.
         /// </summary>
         internal static string Shown(string text)
         {
-            return string.IsNullOrEmpty(text) ? text : System.Text.RegularExpressions.Regex.Replace(text, @"\bMarine\b", "Maritime");
+            if (string.IsNullOrEmpty(text)) return text;
+            return System.Text.RegularExpressions.Regex.Replace(text, @"\b(Marine|Farmer|Sensei|Bans)\b", delegate(System.Text.RegularExpressions.Match match)
+            {
+                switch (match.Value)
+                {
+                    case "Marine": return "Maritime";
+                    case "Farmer": return "Cultivator";
+                    case "Sensei": return "Warrior";
+                    case "Bans": return "Dismisses";
+                    default: return match.Value;
+                }
+            });
         }
 
         internal static string InternalItem(string shown)

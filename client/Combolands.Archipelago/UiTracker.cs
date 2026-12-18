@@ -213,7 +213,7 @@ namespace Combolands.Archipelago
                 case "Hold.":
                 {
                     var parts = rest.Split('.');
-                    var resource = parts[0] == "Dismisses" ? "bans" : parts[0].ToLowerInvariant();
+                    var resource = parts[0] == "Dismisses" ? "dismisses" : parts[0].ToLowerInvariant();
                     return "Hold " + (parts.Length > 1 ? parts[1] : "?") + " " + resource + " at once";
                 }
                 case "Council.": return "Max out the " + rest;
@@ -226,15 +226,15 @@ namespace Combolands.Archipelago
                 case "Challenge.":
                     switch (rest)
                     {
-                        case "BanAll": return "Ban every building in your pool";
+                        case "BanAll": return "Dismiss every building in your pool";
                         case "NineGuilds": return "Build from all nine guilds in one run";
                         case "Enchant10": return "Reach x10 Enchantment";
                         case "Negative10000": return "End a turn at -10,000 points or lower";
                         case "NoTurns": return "Finish a milestone without using a turn";
                         case "Pyres": return "Have 20 Effigy Pyres at once";
                         case "Slums": return "Have 25 Slums at once";
-                        case "Rails": return "Connect 20 Rails";
-                        case "Portals": return "Have 3 Magic Portals at once";
+                        case "Rails": return "Connect 20 Railways";
+                        case "Portals": return "Have 3 Portals at once";
                         case "Plaza": return "Put 8 of the same building next to a Plaza";
                         case "Walls": return "Enclose 25 tiles with Walls";
                         case "Palisades": return "Enclose 36 tiles with Palisades";
@@ -254,9 +254,20 @@ namespace Combolands.Archipelago
                 // The enum says UseSpells; the thing you spend is a potion (Alice, 2026-12-12).
                 // Mirrored in the world's QUEST_WORDING so both sides word it the same.
                 case "Quest.": return rest == "UseSpells" ? "Use Potions" : Spaced(rest);
-                case "Milestone.": return "Finish " + Spaced(rest);
+                case "Milestone.": return "Finish " + MilestoneName(rest);
                 case "Clear.": return rest == "AllPairsRank10" ? "All pairs at Rank 10" : rest == "AllPairs" ? "All pairs" : Spaced(rest);
                 default: return Spaced(rest);
+            }
+        }
+
+        static string MilestoneName(string name)
+        {
+            switch (name)
+            {
+                case "Dwelling": return "Isolated Dwelling";
+                case "Hamlet": return "Tiny Hamlet";
+                case "Village": return "Quaint Village";
+                default: return Spaced(name);
             }
         }
 
@@ -473,7 +484,7 @@ namespace Combolands.Archipelago
             }
             foreach (var member in Grants.CouncilMembers())
             {
-                group.Lines.Add(new Row("   " + Paint(Spaced(member), ItemColor, true)));
+                group.Lines.Add(new Row("   " + Paint(Names.Shown(Spaced(member)), ItemColor, true)));
             }
         }
 
@@ -483,7 +494,7 @@ namespace Combolands.Archipelago
             var done = ApState.IsDone(check);
             group.Total++;
             if (done) group.Done++;
-            var note = "earned with the first " + councillor + " vote";
+            var note = "earned with the first " + Names.Shown(councillor) + " vote";
             group.Lines.Add(new Row((done ? Paint(guild, ItemColor, true) : Paint(guild, MutedColor, false)) + "   " +
                                     Paint(note, done ? GoalColor : MutedColor, done)));
         }
@@ -494,8 +505,9 @@ namespace Combolands.Archipelago
             var done = ApState.IsDone(check);
             group.Total++;
             if (done) group.Done++;
-            var label = councillor + "   " + Paint("earned via the " + guild + " check", done ? GoalColor : MutedColor, done);
-            group.Lines.Add(new Row(done ? Paint(councillor, ItemColor, true) + label.Substring(councillor.Length) : Paint(councillor, MutedColor, false) + label.Substring(councillor.Length)));
+            var shown = Names.Shown(councillor);
+            var label = shown + "   " + Paint("earned via the " + guild + " check", done ? GoalColor : MutedColor, done);
+            group.Lines.Add(new Row(done ? Paint(shown, ItemColor, true) + label.Substring(shown.Length) : Paint(shown, MutedColor, false) + label.Substring(shown.Length)));
         }
 
         static string ItemLabel(string name, string prefix)

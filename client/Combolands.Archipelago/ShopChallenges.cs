@@ -129,7 +129,7 @@ namespace Combolands.Archipelago
                 {
                     if (Gold() >= __state) return; // locked, or not enough gold
                     var kind = GameApi.NameOf(GameApi.Member(__instance, Symbols.ShopButtonItemType));
-                    OnBought(kind == "Dismiss" ? "a ban" : "a " + (kind ?? "resource").ToLowerInvariant());
+                    OnBought(kind == "Dismiss" ? "a dismissal" : "a " + (kind ?? "resource").ToLowerInvariant());
                 }
                 catch (Exception e) { Log.Once("bought:resource", "shop purchase hook failed: " + e.Message); }
             }

@@ -848,6 +848,25 @@ _MECHANIC_DISPLAY = {
 }
 
 
+_COUNCILLOR_DISPLAY = {
+    # The game's council characters are named differently in its display text (verified against
+    # its localization strings, 2026-12-18). Ids and logic keep the enum names.
+    "Farmer": "Cultivator",
+    "Sensei": "Warrior",
+}
+
+
+def display_councillor(name: str) -> str:
+    return _COUNCILLOR_DISPLAY.get(name, name)
+
+
+_MILESTONE_DISPLAY = {
+    "Dwelling": "Isolated Dwelling",
+    "Hamlet": "Tiny Hamlet",
+    "Village": "Quaint Village",
+}
+
+
 _CODE_GUILD, _PLAYER_GUILD = "Marine", "Maritime"
 """The game calls the guild ``Marine`` in code; players know it as Maritime (Alice, 2026-12-14). Ids
 keep the code name so they stay stable, and only the readable names carry the player's word."""
@@ -873,7 +892,9 @@ def display_item(name: str) -> str:
     if name.endswith(" " + _CODE_GUILD):
         return name[: -len(_CODE_GUILD)] + _PLAYER_GUILD
     if name.startswith("Councillor."):
-        return "Councillor " + name.split(".", 1)[1]
+        return "Councillor " + display_councillor(name.split(".", 1)[1])
+    if name == "Progressive Bans":
+        return "Progressive Dismisses"
     return name
 
 
@@ -895,7 +916,7 @@ def display_location(name: str) -> str:
     if kind == "Rank":
         return f"Win at Rank {rest} or Higher"
     if kind == "Milestone":
-        return "Finish " + _spaced(rest)
+        return "Finish " + _MILESTONE_DISPLAY.get(rest, _spaced(rest))
     if kind == "Quest":
         return "Quest: " + QUEST_WORDING.get(rest, _spaced(rest))
     if kind == "Faction":
@@ -912,9 +933,9 @@ def display_location(name: str) -> str:
         return f"Score {rest} in One Run"
     if kind == "Hold":
         resource, amount = rest.split(".")
-        return f"Hold {amount} " + ("Bans" if resource == "Dismisses" else resource)
+        return f"Hold {amount} " + resource
     if kind == "Council":
-        return "Max Out the " + rest
+        return "Max Out the " + display_councillor(rest)
     if kind == "Unlock":
         return "Summon the " + rest
     if kind == "Clear":
@@ -925,15 +946,15 @@ def display_location(name: str) -> str:
         return "Council Reward " + str(int(rest.split(".")[-1]))
     if kind == "Challenge":
         return {
-            "BanAll": "Ban Every Building in Your Pool",
+            "BanAll": "Dismiss Every Building in Your Pool",
             "NineGuilds": "Build from All Nine Guilds in One Run",
             "Enchant10": "Reach x10 Enchantment",
             "Negative10000": "End a Turn at -10000 Points",
             "NoTurns": "Finish a Milestone Without Using a Turn",
             "Pyres": "Have 20 Effigy Pyres at Once",
             "Slums": "Have 25 Slums at Once",
-            "Rails": "Connect 20 Rails",
-            "Portals": "Have 3 Magic Portals at Once",
+            "Rails": "Connect 20 Railways",
+            "Portals": "Have 3 Portals at Once",
             "Plaza": "Put 8 of the Same Building Next to a Plaza",
             "Walls": "Enclose 25 Tiles with Walls",
             "Palisades": "Enclose 36 Tiles with Palisades",
