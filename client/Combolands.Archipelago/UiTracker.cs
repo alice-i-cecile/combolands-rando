@@ -459,7 +459,7 @@ namespace Combolands.Archipelago
                 var steps = Grants.StepsFor(guild);
                 var next = Grants.StartingSteps(guild) + got;
                 var seeded = Grants.StartingSteps(guild) > 0;
-                var line = Paint(guild + "  " + got + "/" + total, got >= total ? ItemColor : (got > 0 || seeded ? Theme.Ink : MutedColor), got > 0 || seeded);
+                var line = Paint(Names.Shown(guild) + "  " + got + "/" + total, got >= total ? ItemColor : (got > 0 || seeded ? Theme.Ink : MutedColor), got > 0 || seeded);
                 if (seeded) line += "   " + Paint("start", GoalColor, true);
                 if (got < total && next < steps.Count) line += "   " + Paint("next: " + Grants.StepLabel(guild, steps[next]), MutedColor, false);
                 group.Lines.Add(new Row(line, item, got < total));
@@ -473,7 +473,7 @@ namespace Combolands.Archipelago
             {
                 group.Total++;
                 group.Done++;
-                group.Lines.Add(new Row(Paint(Spaced(names[i]), ItemColor, true) + "   " + Paint(tag, GoalColor, true)));
+                group.Lines.Add(new Row(Paint(Names.Shown(Spaced(names[i])), ItemColor, true) + "   " + Paint(tag, GoalColor, true)));
             }
         }
 
@@ -636,7 +636,7 @@ namespace Combolands.Archipelago
                     if (confirming)
                     {
                         Plugin.Client.RequestHint(row.Item);
-                        Notice("Asked for a hint: " + row.Item, ItemColor);
+                        Notice("Asked for a hint: " + Names.Shown(Names.DisplayItem(row.Item)), ItemColor);
                         _hintConfirm = null;
                     }
                     else

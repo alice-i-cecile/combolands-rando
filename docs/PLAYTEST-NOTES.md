@@ -51,6 +51,9 @@ until the seed is finished.
     (`CouncilCharacter.Farmer.Name` / `.Sensei.Name`). World `display_item`/`display_location` map them
     (`Max Out the Cultivator`, `Max Out the Warrior`); client `Names.Shown` and the Items tab's council
     list do the same.
+    **Rechecked (2026-12-19):** all 15 councillors' names and votes were read from `resources.assets`, and only these
+    two differ. Four places skipped the mapping and now use it: the rumour speaker, the Items tab's guild lines
+    ("Marine"), the nine-guilds "missing" list and the hint-request toast.
   - **Milestones:** `Dwelling` / `Hamlet` / `Village` show as **Isolated Dwelling** / **Tiny Hamlet** /
     **Quaint Village** (`Milestone.Name.*`). Fixed in world `display_location` and the Checks tab.
   - **Buildings in challenge labels:** `Rail` displays as **Railway** (not "Rails") and `MagicPortal`

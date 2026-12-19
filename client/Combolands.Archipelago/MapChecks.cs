@@ -249,7 +249,7 @@ namespace Combolands.Archipelago
         static string MissingGuilds(List<string> built)
         {
             var missing = new List<string>();
-            foreach (var guild in GuildCategories) if (!built.Contains(guild)) missing.Add(guild);
+            foreach (var guild in GuildCategories) if (!built.Contains(guild)) missing.Add(Names.Shown(guild));
             return missing.Count == 0 || missing.Count > 4 ? "" : ", missing " + string.Join(", ", missing.ToArray());
         }
 
