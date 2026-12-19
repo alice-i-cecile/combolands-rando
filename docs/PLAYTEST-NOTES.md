@@ -90,6 +90,8 @@ until the seed is finished.
   layout-refresh complaints for this panel (2026-12-12: the ban unlock's `RerollLock` refresh was
   contradicted in play) — likely wants a patch on the game's own `CreateConsumableSlot`/vote path
   rather than another caller-side refresh. No fixes today.
+  **Fixed (2026-12-19), not yet seen in game:** `PanelLayout.Refresh` now runs after the game's own
+  `CreateConsumableSlot`, so the Artist's second and fourth votes resize the panel too.
 
 ## 2026-12-14 — new seed (room `62082`, slot `Alice`)
 

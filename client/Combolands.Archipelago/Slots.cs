@@ -25,6 +25,7 @@ namespace Combolands.Archipelago
         {
             GameApi.PatchGroup(harmony, typeof(Patch_HeirloomsStart), "slots: heirloom starting count");
             GameApi.PatchGroup(harmony, typeof(Patch_ConsumablesStart), "slots: consumable starting count");
+            GameApi.PatchGroup(harmony, typeof(Patch_CreateConsumableSlot), "slots: resize the panel for any new consumable slot");
             GameApi.PatchGroup(harmony, typeof(Patch_StartingRewinds), "rewinds: starting count");
         }
 
@@ -112,16 +113,31 @@ namespace Combolands.Archipelago
                 else if (string.Equals(item, Grants.SlotConsumable, StringComparison.Ordinal))
                 {
                     var panel = GameApi.FindSingleton(Symbols.ConsumablesPanel) as Component;
-                    if (panel != null)
-                    {
-                        GameApi.InvokeByName(panel, Symbols.CreateConsumableSlot, true);
-                        PanelLayout.Refresh(Symbols.ConsumablesPanel);
-                    }
+                    if (panel != null) GameApi.InvokeByName(panel, Symbols.CreateConsumableSlot, true);
                 }
             }
             catch (Exception e)
             {
                 Log.Once("slots:live", "could not add a slot mid-run: " + e.Message);
+            }
+        }
+
+        /// <summary>
+        /// Every new consumable slot resizes the panel, whoever adds it: a Slot item, or the Artist's
+        /// second and fourth votes, which call this directly (playtest 2026-12-18).
+        /// </summary>
+        [HarmonyPatch]
+        static class Patch_CreateConsumableSlot
+        {
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                return GameApi.Require(Symbols.ConsumablesPanel, Symbols.CreateConsumableSlot);
+            }
+
+            [HarmonyPostfix]
+            static void Postfix()
+            {
+                if (ApRuntime.Authoritative) PanelLayout.Refresh(Symbols.ConsumablesPanel);
             }
         }
 
