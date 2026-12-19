@@ -1252,7 +1252,9 @@ namespace Combolands.Archipelago
             if (string.Equals(item, RankUp, StringComparison.Ordinal))
             {
                 // Say what it unlocked, not when: the rank selector shows it from the next run start.
-                var rank = Math.Min(_rankUps, 10);
+                // Seeds ship two spares (row 136).
+                if (_rankUps > Ids.TopRank) return "Progressive Difficulty: spare (every rank is open)";
+                var rank = _rankUps;
                 return "Progressive Difficulty: " + (Progression.ProgressionRank)rank + " (rank " + rank + ") now selectable";
             }
 

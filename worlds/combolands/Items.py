@@ -1,6 +1,6 @@
 """The Combolands items.
 
-Ten ``Progressive Difficulty``, the guild unlocks that are not seeded, the fixed
+Twelve ``Progressive Difficulty`` (ten needed), the guild unlocks that are not seeded, the fixed
 mechanic/slot/shop/pack items, and every content unlock (DESIGN.md 13).
 """
 

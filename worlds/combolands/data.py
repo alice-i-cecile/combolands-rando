@@ -110,6 +110,10 @@ RANK_UP_ITEM = "Progressive Difficulty"
 """Raises the highest selectable rank by one (DESIGN.md 13, row 44; was "Rank Up")."""
 RANK_UP_COUNT = 10
 """Runs start with Explorer (rank 0) only; each copy opens the next rank, up to 10 (DESIGN.md 13, row 119)."""
+RANK_UP_SPARES = 2
+RANK_UP_COPIES = RANK_UP_COUNT + RANK_UP_SPARES
+"""Copies in the pool. Logic still expects ``RANK_UP_COUNT``; the spares mean the last two copies found
+never hold up a seed, wherever the fill put them (DESIGN.md 13, row 136)."""
 
 RANK_LOCATIONS: tuple[str, ...] = tuple(f"Rank.{rank}" for rank in range(1, MAX_RANK + 1))
 RANK_10_LOCATION = f"Rank.{MAX_RANK}"
@@ -233,10 +237,6 @@ HARD_EXCLUDED_LOCATIONS: tuple[str, ...] = CHALLENGE_LOCATIONS + LATER_CHALLENGE
 )
 """Filler-only: challenges and the top two rungs of each family (rows 93-94)."""
 
-LATE_LOCATIONS: frozenset[str] = frozenset(("Hold.Gold.100", "Buildings.150", "Activations.100"))
-"""Checks logic calls reachable from the start that take real time or luck in practice, so Council
-is barred from them (DESIGN.md 13, row 54)."""
-
 ENDLESS_DEPTHS: tuple[int, ...] = (1, 3, 5, 10, 15)
 ENDLESS_DEPTH_LOCATIONS: tuple[str, ...] = tuple(f"Endless.{depth}" for depth in ENDLESS_DEPTHS)
 """Finish 1/3/5/10/15 Endless stages, Metropolis being the first; 15 is the game's own second win
@@ -283,6 +283,22 @@ SPECIAL_LOCATIONS: tuple[str, ...] = (
     CLEAR_ALL_PAIRS_LOCATION,
     CLEAR_ALL_PAIRS_RANK10_LOCATION,
 )
+
+SLOW_LOCATIONS: frozenset[str] = frozenset(
+    COUNCIL_REWARD_LOCATIONS[5:]  # about one a run, in order
+    + ("Endless.5", "Endless.10", "Endless.15")
+    + ("Buildings.150", "Hold.Gold.100", "Hold.Rerolls.20", "Hold.Removes.20", "Hold.Dismisses.20")
+    + (TEMPLE_LOCATION, *COLLECTION_LOCATIONS)
+    # The Wizard and the Spymaster join only after their first vote.
+    + (*UNLOCK_LOCATIONS, "Council.Wizard", "Council.Spymaster")
+    + SPECIAL_LOCATIONS
+)
+"""Checks that take many runs, or a special run, whatever logic says. They may hold anything except
+``Progressive Difficulty`` and the Council (DESIGN.md 13, row 136)."""
+
+NOT_EARLY_LOCATIONS: frozenset[str] = frozenset(("Multiplier.5", "Multiplier.10", "Activations.50", "Activations.100"))
+"""Easy with some care, but not in the first run or two, when the Council should arrive, so it is
+barred from these as well (rows 54 and 136)."""
 
 _REGISTRY_ORDER: tuple[str, ...] = (
     PAIR_LOCATIONS
@@ -699,7 +715,7 @@ GUILD_POOL_COUNT = (
 )
 """Every guild-item copy in a seed; constant, because seeding always removes three first steps."""
 
-FIXED_ITEM_COUNT = RANK_UP_COUNT + GUILD_POOL_COUNT + len(FIXED_ITEMS)
+FIXED_ITEM_COUNT = RANK_UP_COPIES + GUILD_POOL_COUNT + len(FIXED_ITEMS)
 """Every Progressive Difficulty, every guild-item copy, and ``FIXED_ITEMS``."""
 
 
@@ -788,7 +804,7 @@ def item_pool(
 ) -> tuple[str, ...]:
     """The complete item pool for one seed: exactly one item per location, padded with filler."""
     real = (
-        (RANK_UP_ITEM,) * RANK_UP_COUNT
+        (RANK_UP_ITEM,) * RANK_UP_COPIES
         + guild_item_pool(seeded_guilds)
         + FIXED_ITEMS
         + content_item_names(seeded_councillors)

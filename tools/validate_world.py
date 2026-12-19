@@ -112,6 +112,18 @@ def check_locations(data: ModuleType) -> str:
             f"{group}: expected {EXPECTED_LOCATION_COUNTS[group]} locations, found {found}",
         )
 
+    paced = data.SLOW_LOCATIONS | data.NOT_EARLY_LOCATIONS
+    require(paced <= set(locations), f"pacing lists name unknown locations: {sorted(paced - set(locations))}")
+    require(not data.SLOW_LOCATIONS & data.NOT_EARLY_LOCATIONS, "a location is in both pacing lists")
+    filler_only = set(
+        data.CACHE_LOCATIONS
+        + data.GOLD_EXCLUDED_LOCATIONS
+        + data.HOLD_EXCLUDED_LOCATIONS
+        + data.SCORE_EXCLUDED_LOCATIONS
+        + data.HARD_EXCLUDED_LOCATIONS
+    )
+    require(not paced & filler_only, "a filler-only location needs no pacing rule")
+
     require(len(data.PAIR_LOCATIONS) == 21, "expected 21 guild pairs")
     for pair in data.PAIR_LOCATIONS:
         _, guild_a, guild_b = pair.split(".")
@@ -285,8 +297,8 @@ def check_item_pools(data: ModuleType) -> str:
             context = f"{goal}/{pairs_required}/{'-'.join(seeded)}"
             require(len(pool) == TOTAL_ITEMS, f"{context}: {len(pool)} items, expected {TOTAL_ITEMS}")
             require(
-                sum(name == data.RANK_UP_ITEM for name in pool) == data.RANK_UP_COUNT,
-                f"{context}: expected {data.RANK_UP_COUNT} Rank Up items",
+                sum(name == data.RANK_UP_ITEM for name in pool) == data.RANK_UP_COPIES,
+                f"{context}: expected {data.RANK_UP_COPIES} Rank Up items",
             )
 
             # Every major guild ships one progressive item per step; a seeded guild already has the

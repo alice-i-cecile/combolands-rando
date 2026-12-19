@@ -50,5 +50,8 @@ def create_all_locations(world: CombolandsWorld) -> None:
         internal = INTERNAL_LOCATION[location.name]
         if internal in _EXCLUDED_LOCATIONS:
             location.progress_type = LocationProgressType.EXCLUDED
-        if internal in data.LATE_LOCATIONS:
+        # Pacing (row 136): logic knows what is possible, not how long it takes.
+        if internal in data.SLOW_LOCATIONS:
+            add_item_rule(location, lambda item: item.name not in (data.COUNCIL_ITEM, data.RANK_UP_ITEM))
+        elif internal in data.NOT_EARLY_LOCATIONS:
             add_item_rule(location, lambda item: item.name != data.COUNCIL_ITEM)
