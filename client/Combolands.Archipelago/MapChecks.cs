@@ -75,6 +75,13 @@ namespace Combolands.Archipelago
         /// <summary>The turn's chain has settled: count the map and send whatever it has reached.</summary>
         static void OnTurnSettled()
         {
+            try
+            {
+                var pool = GameApi.FindSingleton(Symbols.BuildingPool);
+                if (pool != null) CheckBanAll(pool);
+            }
+            catch (Exception e) { Log.Once("banall:turn", "ban-everything turn check failed: " + e.Message); }
+
             float topMultiplier;
             if (!CountMap(out topMultiplier)) return;
             MapChallenges.Send();
@@ -288,10 +295,14 @@ namespace Combolands.Archipelago
 
         /// <summary>
         /// Every building this run could draft is banned. The pool is the game's <c>_allInPool</c> (both
-        /// chosen guilds' buildings), narrowed to the ones unlocked, since a locked building can never be
-        /// offered and so can never be banned.
+        /// chosen guilds' buildings), narrowed to unlocked buildings that are either already banned or
+        /// pass vanilla's own <c>CanAddToDraftingPool</c>. A locked building can never be offered, and
+        /// neither can an unlocked one that vanilla currently excludes (a Temple wing whose partner is
+        /// missing or which is already on the map, Reservoir/Irrigation's map conditions, Quay without
+        /// a port, Inn without enough rares, a vote-gated Arcane/Rogues building, our own payoff gate);
+        /// those can never be dismissed, so counting them made the challenge impossible.
         /// </summary>
-        static bool CountBans(object pool, out int bannedCount, out int total)
+        static bool CountBans(object pool, out int bannedCount, out int total, List<string> skipped = null)
         {
             bannedCount = 0;
             total = 0;
@@ -307,20 +318,34 @@ namespace Combolands.Archipelago
             foreach (var tag in all)
             {
                 var behaviour = GameApi.Invoke(lookup, behaviours, tag);
-                var unlocked = behaviour == null ? null : GameApi.FindMethod(behaviour.GetType(), Symbols.IsUnlocked, 0);
+                if (behaviour == null) continue;
+                var unlocked = GameApi.FindMethod(behaviour.GetType(), Symbols.IsUnlocked, 0);
                 var isUnlocked = GameApi.Invoke(unlocked, behaviour);
                 if (!(isUnlocked is bool) || !(bool)isUnlocked) continue;
-                total++;
-                if (bannedNames.Contains(GameApi.NameOf(tag))) bannedCount++;
+                var name = GameApi.NameOf(tag);
+                if (bannedNames.Contains(name)) { total++; bannedCount++; continue; }
+                var canDraft = GameApi.FindMethod(behaviour.GetType(), Symbols.CanAddToDraftingPool, 0);
+                var draftable = canDraft == null ? null : GameApi.Invoke(canDraft, behaviour);
+                if (draftable is bool && (bool)draftable) total++;
+                else if (skipped != null) skipped.Add(name);
             }
             return true;
         }
 
+        static string _lastBanSummary;
+
         static void CheckBanAll(object pool)
         {
             int banned, total;
-            if (!CountBans(pool, out banned, out total)) return;
-            Log.Info("bans: " + banned + "/" + total + " of this run's pool banned.");
+            var skipped = new List<string>();
+            if (!CountBans(pool, out banned, out total, skipped)) return;
+            var summary = "bans: " + banned + "/" + total + " of this run's pool banned" +
+                          (skipped.Count > 0 ? "; not draftable now: " + string.Join(", ", skipped.ToArray()) : "");
+            if (!string.Equals(summary, _lastBanSummary, StringComparison.Ordinal))
+            {
+                _lastBanSummary = summary;
+                Log.Info(summary + ".");
+            }
             if (total > 0 && banned == total) Hooks.Emit(BanAllLocation);
         }
 

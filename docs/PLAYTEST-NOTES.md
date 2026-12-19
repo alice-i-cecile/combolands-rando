@@ -10,6 +10,17 @@ until the seed is finished.
 
 ### Balance notes
 
+- **"Dismiss every building in your pool" broke at 35/39 with no building options left** (Alice,
+  2026-12-18: "I'm at 35/39 with no building options available right now"). **Cause:** `CountBans`
+  counted every *unlocked* building in `_allInPool`, but vanilla's own `CanAddToDraftingPool` excludes
+  some unlocked buildings at any given moment (a Temple wing already on the map or still missing its
+  prerequisite wing, Reservoir/Irrigation map conditions, Quay without a port or crane, Inn without two
+  rares, a Wizard/Spymaster vote-gated Arcane/Rogues building, our own payoff gates), so they can never
+  be offered and can never be dismissed. **Fixed (2026-12-18):** the target now counts unlocked
+  buildings that are either already dismissed or currently pass `CanAddToDraftingPool`; the check also
+  re-evaluates at the end of each turn (and the log names any unlocked-but-not-draftable buildings), so
+  an already-stuck board completes on the next turn instead of needing another dismiss.
+
 - **The corruption-radius challenge is a bit too easy** (Alice): raise `Challenge.BigHazard` from
   **range 7 to range 9**. **Fixed** (2026-12-18) in the world display name ("Let a Hazard Grow to Range
   9") and the client's target and Checks-tab label.
