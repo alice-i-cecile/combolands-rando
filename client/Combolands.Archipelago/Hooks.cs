@@ -474,7 +474,8 @@ namespace Combolands.Archipelago
             // CitySize.None = 0, Start = 1: the first two are not milestone locations.
             if (citySize < 2 || string.IsNullOrEmpty(name)) return;
 
-            Emit(Ids.Milestone(name));
+            // Finishing Metropolis is an Endless stage, not a milestone check (row 60).
+            if (name != "Metropolis") Emit(Ids.Milestone(name));
             ExtraChecks.OnMilestoneAdvanced();
         }
 

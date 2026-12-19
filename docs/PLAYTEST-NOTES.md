@@ -263,6 +263,8 @@ Room: Alice (Combolands), Autopelago, OpenTTD. Same options; apworld `e842c5fb`,
 - **Bank recharge** (Alice's idea, row 89): built, from the next seed. Side find while testing: the
   dev milestone key into Endless queues a stray `Milestone.Metropolis` check (that location no longer
   exists; the client logs and keeps it). Harmless; worth tidying.
+  **Fixed (2026-12-19):** newer clients already dropped it as not in the seed; the start-of-milestone hook no longer
+  sends it at all.
 
 ## 2026-12-11 (later) — second seed (archipelago.gg room, slot `Alice`)
 
