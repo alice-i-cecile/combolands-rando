@@ -205,11 +205,8 @@ def check_rules(data: ModuleType) -> str:
         require(f"Faction.{guild}" not in rules, f"Faction.{guild}: secret guilds have no win check")
         require(data.guild_copies(guild, False) == 0, f"{guild}: secret guilds ship no item")
 
-    copies = [rules[location].council_copies for location in data.COUNCIL_REWARD_LOCATIONS]
-    require(copies == sorted(copies) and copies[-1] <= data.COUNCIL_COPIES,
-            "council rewards must need more of the chain as they rise, and no more than exists")
     for location in data.COUNCIL_REWARD_LOCATIONS:
-        require(data.MECHANIC_COUNCIL in rules[location].items, f"{location} must need the Council")
+        require(rules[location].items == (data.MECHANIC_COUNCIL,), f"{location} must need the Council and nothing else (row 138)")
 
     expected_ranks = [rules[location].rank_items for location in data.SCORE_LOCATIONS]
     require(
@@ -264,8 +261,6 @@ def check_item_counts(data: ModuleType) -> str:
     require(not set(copies) & set(data.COUNCIL_PACK_STEPS), "a favour pack copy must not also bring a councillor")
     big_pack = data.COUNCIL_PACK_STEPS[-1]
     require(sum(copy < big_pack for copy in copies) == 6, "Big favour packs come right after the sixth councillor")
-    held = [sum(copy <= need for copy in copies) for need in data.COUNCIL_REWARD_COPIES]
-    require(held == [3, 6, 9, 12], f"council rewards should open at 3, 6, 9 and 12 councillors, not {held}")
     filler = TOTAL_ITEMS - data.FIXED_ITEM_COUNT - content
     require(filler >= 0, f"fixed {data.FIXED_ITEM_COUNT} + content {content} exceed the location count {TOTAL_ITEMS}")
     council = tuple(name.split(".", 1)[1] for name in data.LOCATION_ORDER if name.startswith(data.COUNCIL_TIER_PREFIX))

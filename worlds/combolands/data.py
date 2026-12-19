@@ -163,15 +163,8 @@ COUNCIL_REWARD_COUNT = 20
 COUNCIL_REWARD_LOCATIONS: tuple[str, ...] = tuple(
     f"Reward.Council.{index:02d}" for index in range(1, COUNCIL_REWARD_COUNT + 1)
 )
-"""A hard council request that pays an Archipelago item instead of its reward (row 91), in order."""
-
-COUNCIL_REWARD_COPIES: tuple[int, ...] = (1, 5, 9, 12)
-"""Progressive Council copies needed for rewards 1-5, 6-10, 11-15 and 16-20: 3, 6, 9 and 12
-councillors (row 109)."""
-
-
-def council_reward_copies(index: int) -> int:
-    return COUNCIL_REWARD_COPIES[(index - 1) // 5]
+"""A hard council request that pays an Archipelago item instead of its reward (row 91), drawn at
+random from those left, so all are equally easy and need only the Council (row 138)."""
 
 
 CHALLENGE_LOCATIONS: tuple[str, ...] = ("Challenge.BanAll", "Challenge.NineGuilds")
@@ -285,8 +278,7 @@ SPECIAL_LOCATIONS: tuple[str, ...] = (
 )
 
 SLOW_LOCATIONS: frozenset[str] = frozenset(
-    COUNCIL_REWARD_LOCATIONS[5:]  # about one a run, in order
-    + ("Endless.5", "Endless.10", "Endless.15")
+    ("Endless.5", "Endless.10", "Endless.15")
     + ("Buildings.150", "Hold.Gold.100", "Hold.Rerolls.20", "Hold.Removes.20", "Hold.Dismisses.20")
     + (TEMPLE_LOCATION, *COLLECTION_LOCATIONS)
     # The Wizard and the Spymaster join only after their first vote.
@@ -380,8 +372,6 @@ class RuleSpec:
     steps: tuple[tuple[str, str], ...] = ()
     """(guild, step) pairs: enough copies of that guild's progressive item to have the step."""
     alternatives: tuple["RuleSpec", ...] = ()
-    council_copies: int = 0
-    """At least this many Progressive Council copies (``RULE_ITEMS``), whatever the seed's order."""
 
 
 def rule_items(spec: RuleSpec) -> frozenset[str]:
@@ -519,9 +509,9 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
     for score, rank_items in SCORE_RANK_ITEMS:
         rules[f"Score.{score}"] = RuleSpec(RULE_RANK_ITEMS, rank_items=rank_items)
 
-    # Council rewards (row 91): the Council, then more of the chain for later ones.
-    for index, location in enumerate(COUNCIL_REWARD_LOCATIONS, start=1):
-        rules[location] = RuleSpec(RULE_ITEMS, items=(MECHANIC_COUNCIL,), council_copies=council_reward_copies(index))
+    # Council rewards (rows 91 and 138) are drawn at random, so each needs only the Council.
+    for location in COUNCIL_REWARD_LOCATIONS:
+        rules[location] = RuleSpec(RULE_ITEMS, items=(MECHANIC_COUNCIL,))
 
     # Challenges (row 93), both filler-only.
     rules["Challenge.BanAll"] = RuleSpec(RULE_ITEMS, items=(mechanic_item("Dismisses"),))

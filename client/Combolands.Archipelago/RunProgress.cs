@@ -154,8 +154,8 @@ namespace Combolands.Archipelago
                 case "Hold.": return ExtraChecks.HeldNow(rest.Split('.')[0]) + " now";
                 case "Unlock.": return ExtraChecks.Votes(rest == "Arcane" ? "Wizard" : "Spymaster");
                 case "Council.": return ExtraChecks.Votes(rest);
-                case "Reward.": return CouncilRewards.OnOffer(CurrentQuest()) ? "the current request pays one" : null;
-                case "Cache.": return ShopCacheCard.ForSale ? "in the shop now" : null;
+                case "Reward.": return CouncilRewards.OnOffer(CurrentQuest(), prefix + rest) ? "the current request pays this" : null;
+                case "Cache.": return ShopCacheCard.ForSale(prefix + rest) ? "in the shop now" : null;
                 case "Challenge.":
                     if (rest == "NoTurns") return Int(Game, Symbols.WeeksSoFar) + " turns used this milestone";
                     return HeirloomChallenges.Reading(rest) ?? ShopChallenges.Reading(rest) ?? MapChecks.Reading(prefix, rest);

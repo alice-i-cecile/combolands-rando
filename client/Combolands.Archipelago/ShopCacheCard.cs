@@ -30,16 +30,14 @@ namespace Combolands.Archipelago
         const string Text = "Something from the multiworld, for you or for another player.";
 
         static Component _forSale;
+        static string _forSaleLocation;
 
-        /// <summary>A cache card is in the shop the player is in.</summary>
-        internal static bool ForSale
+        /// <summary>This cache's card is in the shop the player is in.</summary>
+        internal static bool ForSale(string location)
         {
-            get
-            {
-                if (_forSale == null) return false;
-                var state = GameApi.Member(GameApi.FindSingleton(Symbols.InteractionController), Symbols.CurrentInteractionState);
-                return state != null && state.GetType().Name == Symbols.Shopping;
-            }
+            if (_forSale == null || _forSaleLocation != location) return false;
+            var state = GameApi.Member(GameApi.FindSingleton(Symbols.InteractionController), Symbols.CurrentInteractionState);
+            return state != null && state.GetType().Name == Symbols.Shopping;
         }
 
         /// <summary>The cards dealt by the Populate call in progress, or null outside one.</summary>
@@ -72,6 +70,7 @@ namespace Combolands.Archipelago
             if (card == null) return;
             Restyle(card, location);
             _forSale = card;
+            _forSaleLocation = location;
             Log.Info("shop cache on offer: " + location + " for " + Price + " gold, in place of 1 of " + cards.Count + " card(s).");
         }
 
@@ -85,9 +84,13 @@ namespace Combolands.Archipelago
                 throw new MissingMemberException("the shop card's item could not be read.");
             }
 
+            // The card names the item it unlocks (row 138), if the server has told us.
+            var preview = Previews.At(location);
+            var shownTitle = preview == null ? Title : preview.Item;
+
             // What the hover panel shows, with nothing left over from the card underneath.
-            fields.Field(Symbols.ShopItemName).SetValue(Title);
-            fields.Field(Symbols.ShopItemDesc).SetValue(Text);
+            fields.Field(Symbols.ShopItemName).SetValue(shownTitle);
+            fields.Field(Symbols.ShopItemDesc).SetValue(preview == null ? Text : Title + ", " + preview.For + ".");
             foreach (var name in new[] { Symbols.ShopItemType, Symbols.ShopItemCategory, Symbols.ShopItemRarity, Symbols.ShopItemTag })
             {
                 var field = fields.Field(name);
@@ -115,7 +118,14 @@ namespace Combolands.Archipelago
             // No data, so the shop does not count this as the card it replaced (GetTagsCurrentlyForSale).
             face.Field(Symbols.ShopSingleData).SetValue(null);
             var title = face.Field(Symbols.ShopSingleName).GetValue() as TextMeshProUGUI;
-            if (title != null) title.text = Title;
+            if (title != null)
+            {
+                // Other games' item names can be long; shrink them rather than spill off the card.
+                title.fontSizeMax = title.fontSize;
+                title.fontSizeMin = title.fontSize * 0.5f;
+                title.enableAutoSizing = true;
+                title.text = shownTitle;
+            }
             var icon = face.Field(Symbols.ShopSingleIcon).GetValue() as Image;
             if (icon != null)
             {

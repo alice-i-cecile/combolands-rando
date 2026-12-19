@@ -169,7 +169,7 @@ namespace Combolands.Archipelago
         }
 
         // Groups that count one thing towards several checks: the number goes on the next unfinished rung.
-        static readonly string[] LadderGroups = { "Rank.", "Endless.", "Score.", "Hold.", "Reward.", "Cache.", "Buildings.", "Activations.", "Multiplier." };
+        static readonly string[] LadderGroups = { "Rank.", "Endless.", "Score.", "Hold.", "Buildings.", "Activations.", "Multiplier." };
 
         /// <summary>
         /// "   (12 now)": this run's progress towards a check (rows 102 and 127). A ladder shows it once, on

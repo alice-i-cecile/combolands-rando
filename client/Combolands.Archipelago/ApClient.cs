@@ -436,7 +436,7 @@ namespace Combolands.Archipelago
 
             TrackHints(session, login.Slot);
             WatchOwnChecks(session);
-            if (Plugin.MarkProgression) ScoutProgression(session);
+            ScoutOurLocations(session);
 
             var captured = slotData;
             MainThread.Post(() =>
@@ -637,35 +637,63 @@ namespace Combolands.Archipelago
         }
 
         /// <summary>
-        /// Row 78 (opt-in spoiler): silently scout our unchecked locations and remember which hold
-        /// anyone's progression item. No hint is created and no item name is kept.
+        /// Look up, without creating hints, what our shop caches and council rewards hold (row 138) and, if
+        /// opted in, which unchecked locations hold anyone's progression item (row 78). One request for both:
+        /// the library keeps a single pending lookup, so a second would replace the first.
         /// </summary>
-        static void ScoutProgression(ArchipelagoSession session)
+        static void ScoutOurLocations(ArchipelagoSession session)
         {
             try
             {
-                var missing = new List<long>(session.Locations.AllMissingLocations);
-                if (missing.Count == 0) return;
-                session.Locations.ScoutLocationsAsync(HintCreationPolicy.None, missing.ToArray()).ContinueWith(task =>
+                var wanted = new Dictionary<long, string>();
+                foreach (var id in session.Locations.AllMissingLocations)
                 {
-                    if (task.IsFaulted || task.Result == null)
+                    var name = Names.InternalLocation(session.Locations.GetLocationNameFromId(id, GameApi.GameName));
+                    if (!string.IsNullOrEmpty(name) && (Plugin.MarkProgression || Previews.Wants(name))) wanted[id] = name;
+                }
+                if (wanted.Count == 0) return;
+                var mark = Plugin.MarkProgression;
+                session.Locations.ScoutLocationsAsync(HintCreationPolicy.None, new List<long>(wanted.Keys).ToArray()).ContinueWith(task =>
+                {
+                    if (task.IsFaulted || task.IsCanceled || task.Result == null)
                     {
-                        Log.Warn("could not scout locations for progression markers.");
+                        Log.Warn("could not look up our locations; offers will not name their item.");
                         return;
                     }
-                    var names = new HashSet<string>(StringComparer.Ordinal);
-                    foreach (var pair in task.Result)
+                    try
                     {
-                        if ((pair.Value.Flags & ItemFlags.Advancement) == 0) continue;
-                        var name = Names.InternalLocation(session.Locations.GetLocationNameFromId(pair.Key, GameApi.GameName));
-                        if (!string.IsNullOrEmpty(name)) names.Add(name);
+                        var progression = new HashSet<string>(StringComparer.Ordinal);
+                        var previews = new Dictionary<string, Preview>(StringComparer.Ordinal);
+                        foreach (var pair in task.Result)
+                        {
+                            string name;
+                            if (!wanted.TryGetValue(pair.Key, out name)) continue;
+                            var item = pair.Value;
+                            if ((item.Flags & ItemFlags.Advancement) != 0) progression.Add(name);
+                            if (!Previews.Wants(name)) continue;
+                            var mine = item.Player == null || item.Player.Slot == session.ConnectionInfo.Slot;
+                            var shown = item.ItemName ?? ("item " + item.ItemId);
+                            previews[name] = new Preview
+                            {
+                                Item = Previews.Plain(mine ? Names.Shown(shown) : shown),
+                                Receiver = mine ? null : Previews.Plain(item.Player.Alias ?? item.Player.Name),
+                            };
+                        }
+                        MainThread.Post(() =>
+                        {
+                            Previews.Set(previews);
+                            if (mark) Hints.SetProgressionChecks(progression);
+                        });
                     }
-                    MainThread.Post(() => Hints.SetProgressionChecks(names));
+                    catch (Exception e)
+                    {
+                        Log.Warn("could not read what our locations hold: " + e.Message);
+                    }
                 });
             }
             catch (Exception e)
             {
-                Log.Warn("could not scout locations for progression markers: " + e.Message);
+                Log.Warn("could not look up our locations: " + e.Message);
             }
         }
 

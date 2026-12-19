@@ -8,11 +8,12 @@ namespace Combolands.Archipelago
     /// <summary>
     /// Council rewards (DESIGN 13, row 91): when the Council offers its three requests, the hard one
     /// has a 30% chance to pay an Archipelago item instead of its gold, pack, blueprint or heirloom, while any of the seed's
-    /// twenty <c>Reward.Council.NN</c> locations remain. They are handed out in order when claimed.
+    /// twenty <c>Reward.Council.NN</c> locations remain. Which one is drawn at random when the request is
+    /// offered, so the request can name its item (row 138); one not taken goes back.
     ///
     /// The mark lives in the reward itself, so it survives the game's save and reload (a saved quest
     /// keeps its <c>QuestReward</c>, and the copy constructor copies the fields): <c>RewardAmount</c> is
-    /// set to <see cref="Marker"/>, a value no vanilla reward uses. <c>Description</c> and
+    /// set to <see cref="Marker"/> minus the reward's number, values no vanilla reward uses. <c>Description</c> and
     /// <c>ProcessReward</c> are then replaced for marked rewards only. The councillor's vote that comes on
     /// top of every vanilla reward is still paid (row 137).
     /// </summary>
@@ -36,38 +37,50 @@ namespace Combolands.Archipelago
             GameApi.PatchGroup(harmony, typeof(Patch_ProcessReward), "council reward claimed -> council reward check");
         }
 
-        /// <summary>The next reward location this seed has and has not checked, or null.</summary>
-        static string NextUnclaimed()
+        static bool Unclaimed(int index)
         {
-            for (var i = 1; i <= Count; i++)
-            {
-                var location = Location(i);
-                if (!ApState.InSeed(location)) return null; // older seeds have none
-                if (!ApState.IsDone(location)) return location;
-            }
-            return null;
+            var location = Location(index);
+            return ApState.InSeed(location) && !ApState.IsDone(location);
+        }
+
+        /// <summary>The number of a random reward this seed has and has not checked, or 0.</summary>
+        static int PickUnclaimed()
+        {
+            var unclaimed = new List<int>();
+            for (var i = 1; i <= Count; i++) if (Unclaimed(i)) unclaimed.Add(i);
+            return unclaimed.Count == 0 ? 0 : unclaimed[UnityEngine.Random.Range(0, unclaimed.Count)];
+        }
+
+        /// <summary>The reward number a marked reward carries: 0 in a run saved before row 138, -1 if not marked.</summary>
+        static int MarkedIndex(object reward)
+        {
+            int amount;
+            if (reward == null || !GameApi.TryInt(GameApi.Member(reward, Symbols.RewardAmount), out amount)) return -1;
+            var index = Marker - amount;
+            return index >= 0 && index <= Count ? index : -1;
         }
 
         static bool IsMarked(object reward)
         {
-            int amount;
-            return reward != null && GameApi.TryInt(GameApi.Member(reward, Symbols.RewardAmount), out amount) && amount == Marker;
+            return MarkedIndex(reward) >= 0;
         }
 
-        /// <summary>The request under way (or waiting to be claimed) pays an Archipelago item.</summary>
-        internal static bool OnOffer(object quest)
+        /// <summary>The request under way (or waiting to be claimed) pays this reward location.</summary>
+        internal static bool OnOffer(object quest, string location)
         {
             var reward = GameApi.Member(quest, Symbols.QuestReward);
             var claimed = GameApi.Member(reward, Symbols.RewardClaimed);
-            return IsMarked(reward) && !(claimed is bool && (bool)claimed);
+            var index = MarkedIndex(reward);
+            return index > 0 && Location(index) == location && !(claimed is bool && (bool)claimed);
         }
 
         static void OnQuestsGenerated(object[] args, Array quests)
         {
             if (!ApRuntime.Authoritative || quests == null || args == null || args.Length < 2) return;
             var difficulties = args[1] as int[];
-            if (difficulties == null || NextUnclaimed() == null) return;
-            if (UnityEngine.Random.value >= OfferChance) return;
+            if (difficulties == null || UnityEngine.Random.value >= OfferChance) return;
+            var index = PickUnclaimed();
+            if (index == 0) return;
 
             // GenerateQuests builds its result in difficulty order and stops early only if it runs out.
             for (var i = 0; i < quests.Length && i < difficulties.Length; i++)
@@ -75,9 +88,9 @@ namespace Combolands.Archipelago
                 if (difficulties[i] != HardDifficulty) continue;
                 var reward = GameApi.Member(quests.GetValue(i), Symbols.QuestReward);
                 if (reward == null) return;
-                Traverse.Create(reward).Field(Symbols.RewardAmount).SetValue(Marker);
+                Traverse.Create(reward).Field(Symbols.RewardAmount).SetValue(Marker - index);
                 Log.Info("council: the hard request (" + GameApi.NameOf(GameApi.Member(quests.GetValue(i), "Type")) +
-                         ") pays an Archipelago item.");
+                         ") pays " + Location(index) + ".");
                 return;
             }
         }
@@ -127,7 +140,9 @@ namespace Combolands.Archipelago
                 text += GameApi.Invoke(getText, prepend) as string ?? "";
             }
             // Plain: the game's text processor applies a colour tag to the first word only.
-            text += Text;
+            var index = MarkedIndex(reward);
+            var preview = index > 0 && Unclaimed(index) ? Previews.At(Location(index)) : null;
+            text += preview == null ? Text : preview.Item + " " + preview.For;
             var vote = Vote(reward);
             if (vote != null) text += " & [" + GameApi.NameOf(vote) + "]";
             if (questCompleted) text = "<invalid>" + text + "</invalid>";
@@ -157,17 +172,19 @@ namespace Combolands.Archipelago
             return null;
         }
 
-        /// <summary>Send the next council reward check in place of the vanilla reward.</summary>
+        /// <summary>Send the council reward check on offer in place of the vanilla reward.</summary>
         static void Pay(object reward)
         {
             Traverse.Create(reward).Field(Symbols.RewardClaimed).SetValue(true);
-            var location = NextUnclaimed();
-            if (location == null)
+            var index = MarkedIndex(reward);
+            // Checked some other way since it was offered (a release, say): pay another one.
+            if (index <= 0 || !Unclaimed(index)) index = PickUnclaimed();
+            if (index == 0)
             {
                 Log.Warn("council: an Archipelago reward was claimed but every council reward is already checked.");
                 return;
             }
-            Hooks.Emit(location);
+            Hooks.Emit(Location(index));
             Ui.Notice("Council reward sent to the multiworld", Ui.RankUpColor);
         }
 
