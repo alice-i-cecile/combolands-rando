@@ -125,6 +125,7 @@ namespace Combolands.Archipelago
                 ShopChallenges.Install(_harmony);
                 RunProgress.Install(_harmony);
                 CouncilRewards.Install(_harmony);
+                QuestBadge.Install(_harmony);
                 PaintGate.Install(_harmony);
 
                 SceneManager.sceneLoaded += OnSceneLoaded;

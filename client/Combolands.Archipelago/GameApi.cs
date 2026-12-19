@@ -242,6 +242,9 @@ namespace Combolands.Archipelago
         internal const string GetFirstAvailableSlot = "GetFirstAvailableSlot";            // HeirloomsPanel ()
         internal const string ProcessReward = "ProcessReward";                            // QuestReward (Vector3, bool) -> bool
         internal const string Description = "Description";                                // QuestReward (bool, bool)
+        internal const string CouncilQuestOptionButton = "CouncilQuestOptionButton";      // UI.Quests: one request in the selection
+        internal const string RequestCardInit = "Init";                                   // CouncilQuestOptionButton (CouncilQuest, CouncilCharacter)
+        internal const string RequestCardIcon = "_characterIcon";                         // CouncilQuestOptionButton field, Image
         internal const string VoteReward = "VoteReward";                                  // QuestReward, GameTag field: the favour paid on top
         internal const string RewardTag = "RewardTag";                                    // QuestReward, GameTag field: the favour itself on a favour request
         internal const string RewardClaimed = "RewardClaimed";                            // QuestReward, bool field
