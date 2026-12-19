@@ -116,8 +116,7 @@ def check_locations(data: ModuleType) -> str:
     require(paced <= set(locations), f"pacing lists name unknown locations: {sorted(paced - set(locations))}")
     require(not data.SLOW_LOCATIONS & data.NOT_EARLY_LOCATIONS, "a location is in both pacing lists")
     filler_only = set(
-        data.CACHE_LOCATIONS
-        + data.GOLD_EXCLUDED_LOCATIONS
+        data.GOLD_EXCLUDED_LOCATIONS
         + data.HOLD_EXCLUDED_LOCATIONS
         + data.SCORE_EXCLUDED_LOCATIONS
         + data.HARD_EXCLUDED_LOCATIONS
@@ -216,6 +215,7 @@ def check_rules(data: ModuleType) -> str:
 
     for cache in data.CACHE_LOCATIONS:
         require(rules[cache].kind == data.RULE_ALWAYS, f"{cache}: caches are unconditional")
+        require(cache in data.SLOW_LOCATIONS, f"{cache}: caches never hold difficulties or the Council (row 139)")
 
     for location in data.ENDLESS_DEPTH_LOCATIONS:
         require(rules[location].items == (data.MECHANIC_ENDLESS,), f"{location} must need Mechanic.Endless")

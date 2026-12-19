@@ -278,7 +278,8 @@ SPECIAL_LOCATIONS: tuple[str, ...] = (
 )
 
 SLOW_LOCATIONS: frozenset[str] = frozenset(
-    ("Endless.5", "Endless.10", "Endless.15")
+    CACHE_LOCATIONS  # shop luck, and 25 gold each
+    + ("Endless.5", "Endless.10", "Endless.15")
     + ("Buildings.150", "Hold.Gold.100", "Hold.Rerolls.20", "Hold.Removes.20", "Hold.Dismisses.20")
     + (TEMPLE_LOCATION, *COLLECTION_LOCATIONS)
     # The Wizard and the Spymaster join only after their first vote.
@@ -454,6 +455,7 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
     for guild in MAJOR_GUILDS:
         rules[f"Faction.{guild}"] = RuleSpec(RULE_GUILDS, guilds=(guild,))
 
+    # A cache takes a shop card's place; heirloom cards are dealt from the start (row 80).
     for location in CACHE_LOCATIONS:
         rules[location] = RuleSpec(RULE_ALWAYS)
 

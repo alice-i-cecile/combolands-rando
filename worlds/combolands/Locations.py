@@ -23,17 +23,12 @@ assert set(data.LOCATION_ORDER) <= set(data.build_location_registry()), "locatio
 assert len(set(LOCATION_NAME_TO_ID.values())) == len(LOCATION_NAME_TO_ID), "duplicate location id"
 
 _EXCLUDED_LOCATIONS = frozenset(
-    data.CACHE_LOCATIONS
-    + data.GOLD_EXCLUDED_LOCATIONS
+    data.GOLD_EXCLUDED_LOCATIONS
     + data.HOLD_EXCLUDED_LOCATIONS
     + data.SCORE_EXCLUDED_LOCATIONS
     + data.HARD_EXCLUDED_LOCATIONS
 )
-"""Shop caches are genuinely missable, so they must never hold a progression item.
-
-Marking them EXCLUDED keeps the fill algorithm from placing anything goal-critical
-there (DESIGN.md 8).
-"""
+"""Challenges and the top rungs of each family: the fill never places anything goal-critical there."""
 
 
 class CombolandsLocation(Location):
