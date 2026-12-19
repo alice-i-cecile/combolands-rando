@@ -36,6 +36,7 @@ until the seed is finished.
   also names the locations `Buildings.<n>`) and `client/Combolands.Archipelago/MapChecks.cs`
   (`BuildingThresholds`), plus the hard-coded `Buildings.100` / `Buildings.75` references in
   `HARD_EXCLUDED_LOCATIONS` / `LATE_LOCATIONS` and the Checks-tab wording in `UiTracker.cs`.
+  **Decided (2026-12-19, row 135):** 25 / 50 / 100 / 150 / 200 / Fill. Implemented, not yet seen in game.
 
 ### Design notes
 

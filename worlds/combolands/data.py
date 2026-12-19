@@ -173,11 +173,18 @@ def council_reward_copies(index: int) -> int:
 CHALLENGE_LOCATIONS: tuple[str, ...] = ("Challenge.BanAll", "Challenge.NineGuilds")
 """Ban every building in the run's pool; place buildings from all nine guilds in one run (row 93)."""
 
-BUILDING_THRESHOLDS: tuple[int, ...] = (10, 25, 50, 75, 100)
+BUILDING_THRESHOLDS: tuple[int, ...] = (25, 50, 100, 150, 200)
 BUILDING_LOCATIONS: tuple[str, ...] = tuple(f"Buildings.{count}" for count in BUILDING_THRESHOLDS) + (
     "Buildings.Fill",
 )
-"""Buildings standing on the map at once; ``Fill`` is every buildable tile (row 94)."""
+"""Buildings standing on the map at once; ``Fill`` is every buildable tile (rows 94 and 135)."""
+
+_FIRST_BUILDING_LOCATIONS: tuple[str, ...] = tuple(f"Buildings.{count}" for count in (10, 25, 50, 75, 100)) + (
+    "Buildings.Fill",
+)
+_ADDED_BUILDING_LOCATIONS: tuple[str, ...] = ("Buildings.150", "Buildings.200")
+RETIRED_BUILDING_LOCATIONS: tuple[str, ...] = ("Buildings.10", "Buildings.75")
+"""Row 135 rescaled the ladder. The registry keeps the first ladder in place and appends the new rungs."""
 
 ACTIVATION_THRESHOLDS: tuple[int, ...] = (10, 25, 50, 100, 250, 500)
 ACTIVATION_LOCATIONS: tuple[str, ...] = tuple(f"Activations.{count}" for count in ACTIVATION_THRESHOLDS)
@@ -219,14 +226,14 @@ a Hazard at range 8, a blueprint with 20 charges, and a win with nothing bought.
 HARD_EXCLUDED_LOCATIONS: tuple[str, ...] = CHALLENGE_LOCATIONS + LATER_CHALLENGE_LOCATIONS + (
     "Multiplier.25",
     "Multiplier.100",
-    "Buildings.100",
+    "Buildings.200",
     "Buildings.Fill",
     "Activations.250",
     "Activations.500",
 )
 """Filler-only: challenges and the top two rungs of each family (rows 93-94)."""
 
-LATE_LOCATIONS: frozenset[str] = frozenset(("Hold.Gold.100", "Buildings.75", "Activations.100"))
+LATE_LOCATIONS: frozenset[str] = frozenset(("Hold.Gold.100", "Buildings.150", "Activations.100"))
 """Checks logic calls reachable from the start that take real time or luck in practice, so Council
 is barred from them (DESIGN.md 13, row 54)."""
 
@@ -299,14 +306,15 @@ _REGISTRY_ORDER: tuple[str, ...] = (
     + SCORE_LOCATIONS
     + COUNCIL_REWARD_LOCATIONS
     + CHALLENGE_LOCATIONS
-    + BUILDING_LOCATIONS
+    + _FIRST_BUILDING_LOCATIONS
     + ACTIVATION_LOCATIONS
     + MULTIPLIER_LOCATIONS
     + LATER_CHALLENGE_LOCATIONS
+    + _ADDED_BUILDING_LOCATIONS
 )
 """Every location ever registered, in id order.  Append-only: location ids are positional."""
 
-RETIRED_LOCATIONS: frozenset[str] = frozenset(WIN_COUNT_LOCATIONS)
+RETIRED_LOCATIONS: frozenset[str] = frozenset(WIN_COUNT_LOCATIONS + RETIRED_BUILDING_LOCATIONS)
 """Registered (their ids stay reserved) but no longer created in a seed."""
 
 LOCATION_ORDER: tuple[str, ...] = tuple(name for name in _REGISTRY_ORDER if name not in RETIRED_LOCATIONS)
@@ -510,7 +518,8 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
 
     # Map and combo rungs (row 94): reachable from the start; the top two are filler-only.
     for location in BUILDING_LOCATIONS + ACTIVATION_LOCATIONS:
-        rules[location] = RuleSpec(RULE_ALWAYS)
+        if location not in _ADDED_BUILDING_LOCATIONS:
+            rules[location] = RuleSpec(RULE_ALWAYS)
 
     # Row 95: multipliers are flexible to raise, so every rung is open from the start (the top two are
     # filler-only); Enchantment is Arcane's, so x10 needs the Wizard route; -10,000 needs nothing.
@@ -547,6 +556,8 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
     rules["Challenge.BigHazard"] = RuleSpec(RULE_RANK_ITEMS, rank_items=3)
     rules["Challenge.BigStack"] = RuleSpec(RULE_ITEMS, items=(mechanic_item("Blueprints"),))
     rules["Challenge.NoShop"] = RuleSpec(RULE_ALWAYS)
+    for location in _ADDED_BUILDING_LOCATIONS:
+        rules[location] = RuleSpec(RULE_ALWAYS)
     return rules
 
 

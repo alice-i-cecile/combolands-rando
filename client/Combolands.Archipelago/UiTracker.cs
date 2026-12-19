@@ -124,9 +124,10 @@ namespace Combolands.Archipelago
                 var group = new Group { Title = LocationGroups[g][1], Lines = new List<Row>() };
                 var done = new List<Row>();
                 var readings = new HashSet<string>(StringComparer.Ordinal);
-                for (var i = 0; i < all.Count; i++)
+                var ordered = prefix == "Buildings." ? InRungOrder(all, prefix) : all;
+                for (var i = 0; i < ordered.Count; i++)
                 {
-                    var name = all[i];
+                    var name = ordered[i];
                     if (!name.StartsWith(prefix, StringComparison.Ordinal)) continue;
 
                     group.Total++;
@@ -151,6 +152,20 @@ namespace Combolands.Archipelago
 
             GUILayout.Label(RunProgress.RunIsLive() ? "In brackets: your progress in this run." : "Start a run to see your progress beside each check.", _mutedStyle);
             DrawGroups(groups, "remaining");
+        }
+
+        /// <summary>One ladder's rungs by size, with Fill last: rungs added later have later ids (row 135).</summary>
+        static List<string> InRungOrder(List<string> all, string prefix)
+        {
+            var rungs = all.FindAll(name => name.StartsWith(prefix, StringComparison.Ordinal));
+            rungs.Sort((a, b) => Rung(a, prefix).CompareTo(Rung(b, prefix)));
+            return rungs;
+        }
+
+        static int Rung(string name, string prefix)
+        {
+            int size;
+            return int.TryParse(name.Substring(prefix.Length), out size) ? size : int.MaxValue;
         }
 
         // Groups that count one thing towards several checks: the number goes on the next unfinished rung.

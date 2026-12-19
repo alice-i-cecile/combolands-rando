@@ -18,7 +18,7 @@ namespace Combolands.Archipelago
     /// </summary>
     internal static class MapChecks
     {
-        static readonly int[] BuildingThresholds = { 10, 25, 50, 75, 100 };
+        static readonly int[] BuildingThresholds = { 25, 50, 100, 150, 200 };
         static readonly int[] ActivationThresholds = { 10, 25, 50, 100, 250, 500 };
         static readonly string[] MultiplierThresholds = { "1.5", "2", "5", "10", "25", "100" };
 
