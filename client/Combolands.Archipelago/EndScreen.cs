@@ -64,6 +64,37 @@ namespace Combolands.Archipelago
         }
 
         /// <summary>
+        /// Both screens write a guild's level once, when they are built, so a tier that arrived later still
+        /// showed Level 0: the victory panels when the win itself sent it, the Guild Progress rows for any
+        /// guild outside the run (playtest 2026-12-12). The panels last shown are kept, and every item
+        /// refreshes them.
+        /// </summary>
+        static readonly List<object> VictoryPanels = new List<object>();
+        static object _progressScreen;
+
+        static bool IsAlive(object panel)
+        {
+            return panel is Component component && component != null;
+        }
+
+        internal static void Refresh()
+        {
+            VictoryPanels.RemoveAll(panel => !IsAlive(panel));
+            for (var i = 0; i < VictoryPanels.Count; i++) Patch_VictoryProgressInit.Refresh(VictoryPanels[i]);
+            // A hidden Guild Progress screen is brought up to date when it is next shown.
+            if (IsAlive(_progressScreen) && ((Component)_progressScreen).gameObject.activeInHierarchy) Patch_ShowRetoggle.Refresh(_progressScreen);
+        }
+
+        static void ShowLevel(object panel, string guild)
+        {
+            var state = GuildLevels.StateOf(guild);
+            int level;
+            if (state == null || !GameApi.TryInt(GameApi.Member(state, Symbols.CurrentLevel), out level)) return;
+            var text = GameApi.Invoke(GameApi.FindMethod(state.GetType(), Symbols.LevelAsString, 1), state, level) as string;
+            if (!string.IsNullOrEmpty(text)) SetText(panel, Symbols.ScreenGuildLevel, text);
+        }
+
+        /// <summary>
         /// The Guild Progress screen sets each row locked or unlocked once, in Start; Show never redoes it
         /// for the major guilds, so guilds found later still showed locked and vanilla's default guilds
         /// unlocked (second seed, 2026-12-11). Re-toggle every row from AP whenever it is shown.
@@ -79,10 +110,16 @@ namespace Combolands.Archipelago
             [HarmonyPostfix]
             static void Postfix(object __instance)
             {
+                _progressScreen = __instance;
+                Refresh(__instance);
+            }
+
+            internal static void Refresh(object screen)
+            {
                 if (!ApRuntime.Authoritative) return;
                 try
                 {
-                    var rows = GameApi.Member(__instance, Symbols.UnlockScreenGuilds) as System.Collections.IEnumerable;
+                    var rows = GameApi.Member(screen, Symbols.UnlockScreenGuilds) as System.Collections.IEnumerable;
                     if (rows == null) return;
                     foreach (var row in rows)
                     {
@@ -94,7 +131,10 @@ namespace Combolands.Archipelago
                             component.gameObject.SetActive(granted);
                         }
                         GameApi.InvokeByName(row, Symbols.ToggleState, granted ? 0 : 1);
-                        if (granted) ShowNextStep(row);
+                        if (!granted) continue;
+                        ShowNextStep(row);
+                        var state = GuildLevels.StateOf(guild);
+                        if (state != null) GameApi.InvokeByName(row, Symbols.SyncLevelUpBlocksAndText, state);
                     }
                 }
                 catch (Exception e)
@@ -114,15 +154,22 @@ namespace Combolands.Archipelago
             }
 
             [HarmonyPostfix]
-            internal static void Postfix(object __instance)
+            static void Postfix(object __instance)
+            {
+                if (!VictoryPanels.Contains(__instance)) VictoryPanels.Add(__instance);
+                Refresh(__instance);
+            }
+
+            internal static void Refresh(object panel)
             {
                 if (!ApRuntime.Authoritative) return;
                 try
                 {
-                    var guild = GameApi.NameOf(Traverse.Create(__instance).Field(Symbols.VictoryGuildField).GetValue());
+                    var guild = GameApi.NameOf(Traverse.Create(panel).Field(Symbols.VictoryGuildField).GetValue());
                     if (string.IsNullOrEmpty(guild) || guild == "Neutral") return;
-                    SetText(__instance, Symbols.ScreenGuildProgress, Grants.NextStepText(guild) ?? "all steps found");
-                    Hide(__instance, Symbols.ScreenProgressSlider);
+                    ShowLevel(panel, guild);
+                    SetText(panel, Symbols.ScreenGuildProgress, Grants.NextStepText(guild) ?? "all steps found");
+                    Hide(panel, Symbols.ScreenProgressSlider);
                 }
                 catch (Exception e)
                 {
@@ -153,7 +200,7 @@ namespace Combolands.Archipelago
             static System.Collections.IEnumerator Then(System.Collections.IEnumerator inner, object panel)
             {
                 while (inner.MoveNext()) yield return inner.Current;
-                Patch_VictoryProgressInit.Postfix(panel);
+                Patch_VictoryProgressInit.Refresh(panel);
             }
         }
 

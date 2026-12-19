@@ -25,6 +25,16 @@ namespace Combolands.Archipelago
             GameApi.PatchGroup(harmony, typeof(Patch_GetUnlockStateForGuild), "guild levels follow held tiers");
         }
 
+        /// <summary>A guild's saved state with its AP level already written, or null.</summary>
+        internal static object StateOf(string guild)
+        {
+            var controller = GameApi.FindSingleton(Symbols.UnlockStateController);
+            var categoryType = GameApi.FindType(Symbols.GamePieceCategory);
+            if (controller == null || categoryType == null || !Enum.IsDefined(categoryType, guild)) return null;
+            var read = GameApi.FindMethod(controller.GetType(), Symbols.GetUnlockStateForGuild, 1);
+            return GameApi.Invoke(read, controller, Enum.Parse(categoryType, guild));
+        }
+
         /// <summary>
         /// Touch every guild's state so the postfix writes it now, not only when a screen asks. The end
         /// screen builds itself once, possibly before the connection is authoritative, and would show
@@ -46,6 +56,7 @@ namespace Combolands.Archipelago
                     catch (Exception) { continue; }
                     GameApi.InvokeByName(controller, Symbols.GetUnlockStateForGuild, category);
                 }
+                EndScreen.Refresh();
             }
             catch (Exception e)
             {

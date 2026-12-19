@@ -34,6 +34,9 @@ namespace Combolands.Archipelago
         internal const string ScreenGuild = "Guild";                                      // UnlockScreenGuild field, GamePieceCategory
         internal const string ScreenGuildName = "_guildName";                             // UnlockScreenGuild field, TextMeshProUGUI
         internal const string ScreenGuildProgress = "_guildProgress";                     // UnlockScreenGuild field, TextMeshProUGUI (XP text)
+        internal const string ScreenGuildLevel = "_guildLevel";                           // UnlockScreenGuild and VictoryScreenGuildProgress field, TextMeshProUGUI
+        internal const string LevelAsString = "GetCurrentLevelAsString";                  // UnlockState.GuildUnlockState (int) -> string
+        internal const string SyncLevelUpBlocksAndText = "SyncLevelUpBlocksAndText";      // UnlockScreenGuild (GuildUnlockState)
         internal const string ScreenProgressSlider = "_progressSlider";                   // UnlockScreenGuild field, Slider (XP)
         internal const string ScreenUnlockCondition = "_unlockConditionText";             // UnlockScreenGuild field, TextMeshProUGUI
         internal const string ScreenUnlockSlider = "_unlockProgressSlider";               // UnlockScreenGuild field, Slider

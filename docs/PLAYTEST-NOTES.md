@@ -224,6 +224,8 @@ until the seed is finished.
   batch: "Advanced Paints unlocked"). Not yet fixed: the end screen showed **Martial at Level 0** right
   after its tier 1 arrived mid-victory, and **Civic at Level 0** after a tier arrived mid-run (row 70's
   level sync may lose to the end-screen animation, or skip items received mid-run).
+  **Fixed (2026-12-19), not yet seen in game:** the levels were right, the text was stale. Both end screens write it
+  once, when built; now they refresh it when shown and whenever an item arrives.
 - **Checks batch (rows 90-94)** built and tried on a local seed: new Checks groups, Council Reward 1
   sent from a hard request, Free Blueprint / Heirloom / Pack claimed, "Have 10 Buildings" at the
   right count. Two bugs found and fixed on the way: scenery counted as buildings (all five building
