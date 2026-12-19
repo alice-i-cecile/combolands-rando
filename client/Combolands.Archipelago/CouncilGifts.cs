@@ -38,7 +38,7 @@ namespace Combolands.Archipelago
         {
             var scorer = GameApi.FindSingleton(Symbols.ScoreController);
             if (scorer != null) GameApi.InvokeByName(scorer, Symbols.ChangeMoney, Gold, null, false);
-            Ui.Notice("Council gift: " + Gold + " gold instead of " + what + " (Heirlooms not found yet)", Ui.RankUpColor);
+            Ui.Notice("Council gift: " + Gold + " gold instead of " + what + " (Heirlooms locked)", Ui.RankUpColor);
             Log.Info("council: swapped " + what + " for " + Gold + " gold; Heirlooms is locked.");
         }
 

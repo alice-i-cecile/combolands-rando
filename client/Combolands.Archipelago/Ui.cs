@@ -616,12 +616,12 @@ namespace Combolands.Archipelago
             var recharge = Filler.RechargeLine();
             if (Filler.TotalBanked == 0)
             {
-                GUILayout.Label("Nothing banked. Gifts from the multiworld wait here until you claim them, in any run.", _mutedStyle);
+                GUILayout.Label("No gifts banked.", _mutedStyle);
                 if (recharge != null) GUILayout.Label(recharge, _mutedStyle);
                 return;
             }
 
-            GUILayout.Label("Gifts wait here until you claim them. Each lasts for the run you claim it in.", _mutedStyle);
+            GUILayout.Label("A claimed gift lasts for that run.", _mutedStyle);
             if (recharge != null) GUILayout.Label(recharge, _textStyle);
             var kinds = Filler.AllKinds;
             for (var i = 0; i < kinds.Count; i++)

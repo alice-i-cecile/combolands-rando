@@ -117,9 +117,9 @@ namespace Combolands.Archipelago
                 case "Progressive Bans": return "+2 dismisses";
                 case "Progressive Potions": return "a random potion";
                 case "Progressive Supplies": return "a random building supply";
-                case CouncilFavour: return "a random councillor's vote, to use when you like";
+                case CouncilFavour: return "a random councillor's vote";
                 case ExtraWeek: return "+1 week this stage";
-                case FreeBlueprint: return "a blueprint of a random unlocked building";
+                case FreeBlueprint: return "a random blueprint";
                 case FreeHeirloom: return "a random heirloom";
                 // Free Pack has no second line: the title says it (Alice, 2026-12-12).
                 default: return "";
@@ -188,7 +188,7 @@ namespace Combolands.Archipelago
                 var returned = 0;
                 foreach (var paid in ApState.Data.FillerPaid.Values) returned += paid;
                 ApState.Data.FillerPaid.Clear();
-                if (returned > 0) Ui.Notice("The bank has recharged: " + returned + " claimed gift(s) are back", Ui.RankUpColor);
+                if (returned > 0) Ui.Notice("Bank recharged: " + returned + " gift(s) back", Ui.RankUpColor);
                 Log.Info("bank recharged after " + every + " wins: " + returned + " gift(s) back.");
             }
             ApState.Save();

@@ -82,6 +82,8 @@ until the seed is finished.
   councillor's vote, to use when you like" (`Filler.Effect`), when it should just be **"a random
   councillor's vote"**. General direction, not just this line: audit the player-facing explanatory
   strings across the AP window and item/gift descriptions and cut the extra clauses. No fixes today.
+  **Done (2026-12-19):** shortened the Council Favour and Free Blueprint lines, the Bank, Checks and Hints
+  intros, and the bank-recharge, Rumour, council-gift and Extra Weeks toasts.
 
 - **The consumable panel did not redraw after the Artist vote's extra slot** (Alice). Getting an extra
   consumable slot from the Artist councillor's vote left the panel mis-laid-out. This is the game's own

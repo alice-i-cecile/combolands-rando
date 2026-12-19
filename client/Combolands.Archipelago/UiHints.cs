@@ -29,7 +29,7 @@ namespace Combolands.Archipelago
         static void DrawHintsTab()
         {
             GUILayout.Label(HintPointsLine(), _textStyle);
-            GUILayout.Label("Ask for a hint with the hint button beside any missing item in the Items tab.", _mutedStyle);
+            GUILayout.Label("Ask for hints in the Items tab.", _mutedStyle);
 
             var mine = new List<HintView>();
             var wanted = new List<HintView>();

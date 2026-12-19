@@ -96,7 +96,7 @@ namespace Combolands.Archipelago
             var rumour = Next("gift");
             if (rumour == null)
             {
-                if (ApRuntime.Authoritative && Plugin.Client != null) Ui.Notice("A Rumour arrived, but the Council has nothing left to tell", Theme.InkMuted);
+                if (ApRuntime.Authoritative && Plugin.Client != null) Ui.Notice("Rumour: the Council has nothing left to tell", Theme.InkMuted);
                 return;
             }
             Tell(Speaker(), new List<string> { rumour });

@@ -150,7 +150,7 @@ namespace Combolands.Archipelago
                 if (group.Total > 0) groups.Add(group);
             }
 
-            GUILayout.Label(RunProgress.RunIsLive() ? "In brackets: your progress in this run." : "Start a run to see your progress beside each check.", _mutedStyle);
+            GUILayout.Label(RunProgress.RunIsLive() ? "In brackets: your progress in this run." : "Start a run to see your progress.", _mutedStyle);
             DrawGroups(groups, "remaining");
         }
 
