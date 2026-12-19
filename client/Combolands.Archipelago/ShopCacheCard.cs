@@ -144,7 +144,8 @@ namespace Combolands.Archipelago
                 title.fontSizeMax = title.fontSize;
                 title.fontSizeMin = title.fontSize * 0.5f;
                 title.enableAutoSizing = true;
-                title.text = shownTitle;
+                // The hover panel has the full name.
+                title.text = shownTitle.StartsWith("Progressive ", StringComparison.Ordinal) ? shownTitle.Substring("Progressive ".Length) : shownTitle;
             }
             var icon = face.Field(Symbols.ShopSingleIcon).GetValue() as Image;
             if (icon != null)

@@ -140,6 +140,7 @@ namespace Combolands.Archipelago
                 var getText = prepend == null ? null : GameApi.FindMethod(prepend.GetType(), Symbols.GetText, 0);
                 text += GameApi.Invoke(getText, prepend) as string ?? "";
             }
+            if (text.Length > 0 && !char.IsWhiteSpace(text[text.Length - 1])) text += " ";
             // Plain: the game's text processor applies a colour tag to the first word only.
             var index = MarkedIndex(reward);
             var preview = index > 0 && Unclaimed(index) ? Previews.At(Location(index)) : null;

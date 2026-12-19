@@ -168,7 +168,7 @@ namespace Combolands.Archipelago
         static string Whispering(string who)
         {
             string[] verbs = { "whispers", "heard", "swears", "lets slip" };
-            return "The " + who + " " + verbs[UnityEngine.Random.Range(0, verbs.Length)];
+            return "The " + Names.Shown(who) + " " + verbs[UnityEngine.Random.Range(0, verbs.Length)];
         }
     }
 }
