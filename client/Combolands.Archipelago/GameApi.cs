@@ -242,6 +242,8 @@ namespace Combolands.Archipelago
         internal const string GetFirstAvailableSlot = "GetFirstAvailableSlot";            // HeirloomsPanel ()
         internal const string ProcessReward = "ProcessReward";                            // QuestReward (Vector3, bool) -> bool
         internal const string Description = "Description";                                // QuestReward (bool, bool)
+        internal const string VoteReward = "VoteReward";                                  // QuestReward, GameTag field: the favour paid on top
+        internal const string RewardTag = "RewardTag";                                    // QuestReward, GameTag field: the favour itself on a favour request
         internal const string RewardClaimed = "RewardClaimed";                            // QuestReward, bool field
         internal const string RewardPackData = "RewardPackData";                          // QuestReward, PackData field
         internal const string StringProcessor = "StringProcessor";                        // Entities.Data

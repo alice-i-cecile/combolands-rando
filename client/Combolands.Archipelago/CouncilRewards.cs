@@ -7,13 +7,14 @@ namespace Combolands.Archipelago
 {
     /// <summary>
     /// Council rewards (DESIGN 13, row 91): when the Council offers its three requests, the hard one
-    /// has a 30% chance to pay an Archipelago item instead of its vanilla reward, while any of the seed's
+    /// has a 30% chance to pay an Archipelago item instead of its gold, pack, blueprint or heirloom, while any of the seed's
     /// twenty <c>Reward.Council.NN</c> locations remain. They are handed out in order when claimed.
     ///
     /// The mark lives in the reward itself, so it survives the game's save and reload (a saved quest
     /// keeps its <c>QuestReward</c>, and the copy constructor copies the fields): <c>RewardAmount</c> is
     /// set to <see cref="Marker"/>, a value no vanilla reward uses. <c>Description</c> and
-    /// <c>ProcessReward</c> are then replaced for marked rewards only.
+    /// <c>ProcessReward</c> are then replaced for marked rewards only. The councillor's vote that comes on
+    /// top of every vanilla reward is still paid (row 137).
     /// </summary>
     internal static class CouncilRewards
     {
@@ -81,6 +82,39 @@ namespace Combolands.Archipelago
             }
         }
 
+        /// <summary>
+        /// The favour this request pays, or null: normally on top of the reward, but the Spymaster's first
+        /// request (and any introductory one) has it as the reward itself.
+        /// </summary>
+        static object Vote(object reward)
+        {
+            foreach (var field in new[] { Symbols.VoteReward, Symbols.RewardTag })
+            {
+                var tag = GameApi.Member(reward, field);
+                var name = GameApi.NameOf(tag);
+                if (name != null && name.StartsWith("Favour", StringComparison.Ordinal)) return tag;
+            }
+            return null;
+        }
+
+        /// <summary>Pay the vote as vanilla does: a favour to hold, or cast at once when the slots are full.</summary>
+        static void PayVote(object reward)
+        {
+            var vote = Vote(reward);
+            if (vote == null) return;
+
+            var panel = GameApi.FindSingleton(Symbols.ConsumablesPanel);
+            var hasSpace = panel == null ? null : panel.GetType().GetMethod("HasSpace", new[] { typeof(bool) });
+            if (hasSpace != null && (bool)hasSpace.Invoke(panel, new object[] { false }) &&
+                GameApi.InvokeByName(panel, Symbols.AddConsumable, vote, 0)) return;
+
+            var favour = GameApi.FindSingleton(Symbols.CouncilFavour);
+            // AddVoteFor is overloaded (GameTag, CouncilCharacter).
+            var cast = favour == null ? null : favour.GetType().GetMethod(Symbols.AddVoteFor, new[] { vote.GetType() });
+            if (cast == null) throw new MissingMethodException(Symbols.CouncilFavour, Symbols.AddVoteFor);
+            cast.Invoke(favour, new[] { vote });
+        }
+
         /// <summary>The reward line, built the way the game builds its own.</summary>
         static object Describe(object reward, bool questCompleted, bool prependSuccess)
         {
@@ -94,6 +128,8 @@ namespace Combolands.Archipelago
             }
             // Plain: the game's text processor applies a colour tag to the first word only.
             text += Text;
+            var vote = Vote(reward);
+            if (vote != null) text += " & [" + GameApi.NameOf(vote) + "]";
             if (questCompleted) text = "<invalid>" + text + "</invalid>";
 
             var processor = GameApi.FindType(Symbols.StringProcessor);
@@ -121,7 +157,7 @@ namespace Combolands.Archipelago
             return null;
         }
 
-        /// <summary>Send the next council reward check instead of the vanilla reward.</summary>
+        /// <summary>Send the next council reward check in place of the vanilla reward.</summary>
         static void Pay(object reward)
         {
             Traverse.Create(reward).Field(Symbols.RewardClaimed).SetValue(true);
@@ -196,6 +232,14 @@ namespace Combolands.Archipelago
                 catch (Exception e)
                 {
                     Log.Error("council reward claim failed: " + e);
+                }
+                try
+                {
+                    PayVote(__instance);
+                }
+                catch (Exception e)
+                {
+                    Log.Error("council reward: the councillor's vote was not paid: " + e);
                 }
                 __result = true;
                 return false;
