@@ -19,7 +19,7 @@ namespace Combolands.Archipelago
         {
             { "Pyres", 20 }, { "Slums", 25 }, { "Rails", 20 }, { "Portals", 3 }, { "Plaza", 8 },
             { "Walls", 25 }, { "Palisades", 36 }, { "Chests", 20 }, { "Flowers", 50 }, { "Quays", 20 },
-            { "Hazards", 5 }, { "BigHazard", 9 },
+            { "Hazards", 5 }, { "BigHazard", 8 },
         };
 
         /// <summary>Building -> the challenge that counts it.</summary>

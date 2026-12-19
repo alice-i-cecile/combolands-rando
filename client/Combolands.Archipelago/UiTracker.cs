@@ -244,7 +244,7 @@ namespace Combolands.Archipelago
                         case "Quays": return "Connect 20 Quays";
                         case "Hazards": return "Have 5 Hazards at once";
                         case "ThreeAlike": return "Hold 3 of the same heirloom at once";
-                        case "BigHazard": return "Let a Hazard grow to range 9";
+                        case "BigHazard": return "Get a Hazard to range 8 (they stop growing at 7)";
                         case "BigStack": return "Hold a blueprint with 20 charges";
                         case "NoShop": return "Win without buying anything from the shop";
                         case "Furniture": return "Gain 10 gold at once from Furniture";

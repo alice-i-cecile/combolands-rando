@@ -24,6 +24,8 @@ until the seed is finished.
 - **The corruption-radius challenge is a bit too easy** (Alice): raise `Challenge.BigHazard` from
   **range 7 to range 9**. **Fixed** (2026-12-18) in the world display name ("Let a Hazard Grow to Range
   9") and the client's target and Checks-tab label.
+  **Amended (2026-12-19, row 134):** Hazards stop growing by themselves at range 7, so the target becomes
+  **range 8** (one boost) with a hint saying so. Implemented, not yet seen in game.
 
 - **The "buildings on the map" ladder is far too easy** (Alice). On the very first run of the seed,
   playing Maritime, she hit every numeric rung — `Buildings.10`, `.25`, `.50`, `.75` and `.100` all
