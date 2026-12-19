@@ -214,7 +214,7 @@ milestone with no week used, 20 Effigy Pyres, 25 Slums, 20 connected rails, 3 Ma
 building beside a Plaza, 25 tiles inside walls and 36 inside palisades. Then rows 120-124: 20 Treasure
 Chests, 50 Flowers, no Nature left on the map, 20 connected quays, 5 Hazards. Rows 125-126:
 three copies of one heirloom held, and 10 gold from one Furniture payout. Rows 128-130:
-a Hazard at its full range of 7, a blueprint with 20 charges, and a win with nothing bought."""
+a Hazard at range 9, a blueprint with 20 charges, and a win with nothing bought."""
 
 HARD_EXCLUDED_LOCATIONS: tuple[str, ...] = CHALLENGE_LOCATIONS + LATER_CHALLENGE_LOCATIONS + (
     "Multiplier.25",
@@ -967,7 +967,7 @@ def display_location(name: str) -> str:
             "Hazards": "Have 5 Hazards at Once",
             "ThreeAlike": "Hold 3 of the Same Heirloom at Once",
             "Furniture": "Gain 10 Gold at Once from Furniture",
-            "BigHazard": "Let a Hazard Grow to Range 7",
+            "BigHazard": "Let a Hazard Grow to Range 9",
             "BigStack": "Hold a Blueprint with 20 Charges",
             "NoShop": "Win Without Buying Anything from the Shop",
         }[rest]
