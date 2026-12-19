@@ -861,9 +861,18 @@ def _spaced(text: str) -> str:
 
 
 _MECHANIC_DISPLAY = {
-    "Endless": "Endless Mode",
     "ShopRefresh": "Shop Refresh",
     "Council": "Council Mechanic",
+    "ChooseWhenToEndMilestone": "Complete Milestones Early",
+    "GoldPerWeekEarly": "Gold for Weeks Early",
+}
+
+_ITEM_DISPLAY = {
+    # The game's own words, from its localization strings (DESIGN.md 13, rows 131 and 143).
+    "Progressive Bans": "Progressive Dismisses",
+    "Progressive Rewind": "Progressive Extra Weeks",
+    "Progressive Heirloom Pack": "Progressive Heirloom Chest",
+    "Council Favour": "Council Vote",
 }
 
 
@@ -912,17 +921,16 @@ def display_item(name: str) -> str:
         return name[: -len(_CODE_GUILD)] + _PLAYER_GUILD
     if name.startswith("Councillor."):
         return "Councillor " + display_councillor(name.split(".", 1)[1])
-    if name == "Progressive Bans":
-        return "Progressive Dismisses"
-    if name == "Progressive Rewind":
-        return "Progressive Extra Weeks"
-    return name
+    return _ITEM_DISPLAY.get(name, name)
 
 
 QUEST_WORDING: Mapping[str, str] = MappingProxyType(
     {
-        # The game's enum says UseSpells; the thing you spend is a potion (Alice, 2026-12-12).
+        # The enum names against the text of the requests themselves.
         "UseSpells": "Use Potions",
+        "RerollTimes": "Gain Rerolls",
+        "BuildBlueprints": "Create Blueprints",
+        "EarnPointsOfCategory": "Score with a Category",
     }
 )
 """Quest types whose enum name is not what the game calls them. Mirrored in the client's
@@ -939,7 +947,7 @@ def display_location(name: str) -> str:
     if kind == "Milestone":
         return "Finish " + _MILESTONE_DISPLAY.get(rest, _spaced(rest))
     if kind == "Quest":
-        return "Quest: " + QUEST_WORDING.get(rest, _spaced(rest))
+        return "Request: " + QUEST_WORDING.get(rest, _spaced(rest))
     if kind == "Faction":
         return "Win with " + _player_words(rest)
     if kind == "Wins":
@@ -970,8 +978,8 @@ def display_location(name: str) -> str:
             "BanAll": "Dismiss Every Building in Your Pool",
             "NineGuilds": "Build from All Nine Guilds in One Run",
             "Enchant10": "Reach x10 Enchantment",
-            "Negative10000": "End a Turn at -10000 Points",
-            "NoTurns": "Finish a Milestone Without Using a Turn",
+            "Negative10000": "End a Week at -10000 Points",
+            "NoTurns": "Finish a Milestone Without Using a Week",
             "Pyres": "Have 20 Effigy Pyres at Once",
             "Slums": "Have 25 Slums at Once",
             "Rails": "Connect 20 Railways",
@@ -993,7 +1001,7 @@ def display_location(name: str) -> str:
     if kind == "Buildings":
         return "Fill the Map" if rest == "Fill" else f"Have {rest} Buildings at Once"
     if kind == "Activations":
-        return f"{rest} Activations in One Turn"
+        return f"{rest} Triggers in One Week"
     if kind == "Multiplier":
         return f"A Building at x{rest} Multiplier"
     return name

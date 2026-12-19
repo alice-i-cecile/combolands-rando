@@ -1266,7 +1266,7 @@ namespace Combolands.Archipelago
                 var steps = ApState.Data.CouncilPackSteps;
                 if (steps != null && steps.Contains(_councilCopies))
                 {
-                    return "Councillor packs: " + (_councillorPackTier >= 2 ? "Big" : "Small") + " unlocked";
+                    return (_councillorPackTier >= 2 ? "Large" : "Small") + " Voting Ballots unlocked";
                 }
                 return members.Count > 0 ? "Councillor joined: " + members[members.Count - 1] : "Progressive Council";
             }
@@ -1293,12 +1293,12 @@ namespace Combolands.Archipelago
             }
             if (string.Equals(item, HeirloomPack, StringComparison.Ordinal))
             {
-                return "Heirloom packs: " + (_heirloomPackTier >= 2 ? "Big" : "Small") + " unlocked";
+                return (_heirloomPackTier >= 2 ? "Large" : "Small") + " Heirloom Chests unlocked";
             }
             if (string.Equals(item, Blueprints, StringComparison.Ordinal))
             {
                 if (_blueprintPackTier <= 0) return "Blueprints unlocked";
-                return "Blueprint packs: " + BlueprintPackName(_blueprintPackTier) + " unlocked";
+                return BlueprintPackName(_blueprintPackTier) + " Blueprint Satchels unlocked";
             }
 
             if (string.Equals(item, SlotHeirloom, StringComparison.Ordinal)) return "Heirloom slot +1";

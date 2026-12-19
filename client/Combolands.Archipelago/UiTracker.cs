@@ -88,7 +88,7 @@ namespace Combolands.Archipelago
             new[] { "Pair.", "Pairs" },
             new[] { "Rank.", "Difficulty ranks" },
             new[] { "Milestone.", "Milestones" },
-            new[] { "Quest.", "Council quests" },
+            new[] { "Quest.", "Council requests" },
             new[] { "Faction.", "Guild wins" },
             new[] { "Wins.", "Win count" },
             new[] { "Endless.", "Endless" },
@@ -101,7 +101,7 @@ namespace Combolands.Archipelago
             new[] { "Clear.", "Full clears" },
             new[] { "Reward.", "Council rewards" },
             new[] { "Buildings.", "Buildings on the map" },
-            new[] { "Activations.", "Activations in one turn" },
+            new[] { "Activations.", "Triggers in one week" },
             new[] { "Multiplier.", "Building multiplier" },
             new[] { "Challenge.", "Challenges" },
             new[] { "Cache.", "Shop caches" },
@@ -236,7 +236,7 @@ namespace Combolands.Archipelago
                 case "Faction.": return "Win with " + rest;
                 case "Reward.": return "Council reward " + rest.Substring(rest.LastIndexOf('.') + 1).TrimStart('0');
                 case "Buildings.": return rest == "Fill" ? "Fill the map (every buildable tile)" : "Have " + rest + " buildings at once";
-                case "Activations.": return rest + " activations in one turn";
+                case "Activations.": return rest + " triggers in one week";
                 case "Multiplier.": return "A building at x" + rest + " multiplier";
                 case "Challenge.":
                     switch (rest)
@@ -244,8 +244,8 @@ namespace Combolands.Archipelago
                         case "BanAll": return "Dismiss every building in your pool";
                         case "NineGuilds": return "Build from all nine guilds in one run";
                         case "Enchant10": return "Reach x10 Enchantment";
-                        case "Negative10000": return "End a turn at -10,000 points or lower";
-                        case "NoTurns": return "Finish a milestone without using a turn";
+                        case "Negative10000": return "End a week at -10,000 points or lower";
+                        case "NoTurns": return "Finish a milestone without using a week";
                         case "Pyres": return "Have 20 Effigy Pyres at once";
                         case "Slums": return "Have 25 Slums at once";
                         case "Rails": return "Connect 20 Railways";
@@ -268,7 +268,15 @@ namespace Combolands.Archipelago
                 case "Unlock.": return rest == "Arcane" ? "Summon the Arcane (first Wizard vote)" : "Summon the Rogues (first Spymaster vote)";
                 // The enum says UseSpells; the thing you spend is a potion (Alice, 2026-12-12).
                 // Mirrored in the world's QUEST_WORDING so both sides word it the same.
-                case "Quest.": return rest == "UseSpells" ? "Use Potions" : Spaced(rest);
+                case "Quest.":
+                    switch (rest)
+                    {
+                        case "UseSpells": return "Use Potions";
+                        case "RerollTimes": return "Gain Rerolls";
+                        case "BuildBlueprints": return "Create Blueprints";
+                        case "EarnPointsOfCategory": return "Score with a Category";
+                        default: return Spaced(rest);
+                    }
                 case "Milestone.": return "Finish " + MilestoneName(rest);
                 case "Clear.": return rest == "AllPairsRank10" ? "All pairs at Rank 10" : rest == "AllPairs" ? "All pairs" : Spaced(rest);
                 default: return Spaced(rest);
@@ -341,7 +349,7 @@ namespace Combolands.Archipelago
                 Kind("Slots", "Slot.", null),
                 Kind("Shop slots", "ShopSlot.", null),
                 Kind("Blueprints", Grants.Blueprints, null),
-                Kind("Heirloom packs", "Progressive Heirloom Pack", null),
+                Kind("Heirloom Chests", "Progressive Heirloom Pack", null),
                 Kind("Extra Weeks", "Progressive Rewind", null),
                 Kind("Councillors", "Councillor.", null),
                 Kind("Gifts", "", gifts),
@@ -405,7 +413,7 @@ namespace Combolands.Archipelago
                     if (total > 1) label += "  " + got + "/" + total;
                     if (name == Grants.Blueprints && got < total)
                     {
-                        label += "   next: " + (got == 0 ? "Blueprints" : Grants.BlueprintPackName(got) + " packs");
+                        label += "   next: " + (got == 0 ? "Blueprints" : Grants.BlueprintPackName(got));
                     }
                     var text = got >= total ? Paint(label, ItemColor, true) : Paint(label, got > 0 ? Theme.Ink : MutedColor, false);
                     // A hint reveals every copy, so hints and the button live on the unlock's line only.
@@ -495,7 +503,7 @@ namespace Combolands.Archipelago
                                     Grants.CouncilItem, got < total));
             if (Grants.CouncillorPackTier > 0)
             {
-                group.Lines.Add(new Row("   " + Paint(Grants.CouncillorPackTier >= 2 ? "Small and Big councillor packs" : "Small councillor packs", ItemColor, true)));
+                group.Lines.Add(new Row("   " + Paint(Grants.CouncillorPackTier >= 2 ? "Small and Large Voting Ballots" : "Small Voting Ballots", ItemColor, true)));
             }
             foreach (var member in Grants.CouncilMembers())
             {
@@ -533,6 +541,8 @@ namespace Combolands.Archipelago
         static string ItemLabelRaw(string name, string prefix)
         {
             if (name == prefix) return name;
+            if (name == "Mechanic.ChooseWhenToEndMilestone") return "Complete Milestones Early";
+            if (name == "Mechanic.GoldPerWeekEarly") return "Gold for Weeks Early";
             if (name.StartsWith(Grants.MechanicPrefix, StringComparison.Ordinal)) return Spaced(name.Substring(Grants.MechanicPrefix.Length));
             if (Filler.MechanicFor(name) != null) return name.Substring(Grants.ProgressivePrefix.Length);
             var rest = name.Substring(prefix.Length);

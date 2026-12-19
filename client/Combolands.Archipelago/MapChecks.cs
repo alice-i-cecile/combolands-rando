@@ -216,7 +216,7 @@ namespace Combolands.Archipelago
             var run = RunProgress.Now;
             switch (prefix)
             {
-                case "Activations.": return "best " + run.PeakActivations + ", last turn " + run.LastActivations;
+                case "Activations.": return "best " + run.PeakActivations + ", last week " + run.LastActivations;
                 case "Multiplier.": return "best x" + Math.Max(1f, run.PeakMultiplier).ToString("0.##");
                 case "Buildings.":
                     CountIfStale();

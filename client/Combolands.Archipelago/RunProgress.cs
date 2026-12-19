@@ -157,7 +157,7 @@ namespace Combolands.Archipelago
                 case "Reward.": return CouncilRewards.OnOffer(CurrentQuest(), prefix + rest) ? "the current request pays this" : null;
                 case "Cache.": return ShopCacheCard.ForSale(prefix + rest) ? "in the shop now" : null;
                 case "Challenge.":
-                    if (rest == "NoTurns") return Int(Game, Symbols.WeeksSoFar) + " turns used this milestone";
+                    if (rest == "NoTurns") return Int(Game, Symbols.WeeksSoFar) + " weeks used this milestone";
                     return HeirloomChallenges.Reading(rest) ?? ShopChallenges.Reading(rest) ?? MapChecks.Reading(prefix, rest);
                 default: return MapChecks.Reading(prefix, rest);
             }

@@ -135,6 +135,7 @@ namespace Combolands.Archipelago
                 case "Progressive Bans": return "Dismiss Bundle";
                 case "Progressive Potions": return "Potion";
                 case "Progressive Supplies": return "Building Supply";
+                case CouncilFavour: return "Council Vote";
                 default: return kind;
             }
         }
