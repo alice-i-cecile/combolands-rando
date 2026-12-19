@@ -152,6 +152,7 @@ namespace Combolands.Archipelago
         {
             MainThread.Drain();
             PanelLayout.Update();
+            ShopCacheCard.Update();
 
             // Coalesced: a login can apply dozens of items in one frame, and the pool only has to be
             // rebuilt once before the next draft.

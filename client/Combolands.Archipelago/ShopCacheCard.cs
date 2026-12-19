@@ -32,12 +32,31 @@ namespace Combolands.Archipelago
         static Component _forSale;
         static string _forSaleLocation;
 
+        static bool _revealed;
+
         /// <summary>This cache's card is in the shop the player is in.</summary>
         internal static bool ForSale(string location)
         {
-            if (_forSale == null || _forSaleLocation != location) return false;
+            return _forSaleLocation == location && Seen();
+        }
+
+        /// <summary>The player is inside with the card. The shop is stocked while they are still outside, free to skip it.</summary>
+        static bool Seen()
+        {
+            if (_forSale == null) return false;
             var state = GameApi.Member(GameApi.FindSingleton(Symbols.InteractionController), Symbols.CurrentInteractionState);
-            return state != null && state.GetType().Name == Symbols.Shopping;
+            if (state == null || state.GetType().Name != Symbols.Shopping) return false;
+            var exterior = GameApi.Member(GameApi.FindSingleton(Symbols.ShopPanel), Symbols.ShopExterior);
+            var outside = GameApi.Member(exterior, Symbols.ShopExteriorIsShown);
+            return outside is bool && !(bool)outside;
+        }
+
+        /// <summary>Called every frame: log the cache's item as a hint once the player has seen the card (row 139).</summary>
+        internal static void Update()
+        {
+            if (_revealed || _forSale == null || !Seen()) return;
+            _revealed = true;
+            Previews.Reveal(_forSaleLocation);
         }
 
         /// <summary>The cards dealt by the Populate call in progress, or null outside one.</summary>
@@ -71,6 +90,7 @@ namespace Combolands.Archipelago
             Restyle(card, location);
             _forSale = card;
             _forSaleLocation = location;
+            _revealed = false;
             Log.Info("shop cache on offer: " + location + " for " + Price + " gold, in place of 1 of " + cards.Count + " card(s).");
         }
 

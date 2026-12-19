@@ -268,6 +268,12 @@ namespace Combolands.Archipelago
             _commands.Enqueue(session => session.Hints.CreateHints(findingPlayer, HintStatus.Unspecified, locationId));
         }
 
+        /// <summary>Record what one of our own locations holds as a server hint, once the player has been shown it (row 139).</summary>
+        internal void CreateOwnHint(long locationId)
+        {
+            _commands.Enqueue(session => session.Hints.CreateHints(session.ConnectionInfo.Slot, HintStatus.Unspecified, locationId));
+        }
+
         internal void ReportGoal()
         {
             _reportGoal = true;
@@ -675,6 +681,7 @@ namespace Combolands.Archipelago
                             var shown = item.ItemName ?? ("item " + item.ItemId);
                             previews[name] = new Preview
                             {
+                                LocationId = pair.Key,
                                 Item = Previews.Plain(mine ? Names.Shown(shown) : shown),
                                 Receiver = mine ? null : Previews.Plain(item.Player.Alias ?? item.Player.Name),
                             };

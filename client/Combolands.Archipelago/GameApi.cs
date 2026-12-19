@@ -278,6 +278,8 @@ namespace Combolands.Archipelago
         internal const string ShopItemOnBuy = "_onBuy";                                   // ShopItem, Action, run after the gold is taken
         internal const string ShopItemPriceTag = "_priceTag";                             // ShopItem, PriceTag
         internal const string SetPrice = "SetPrice";                                      // PriceTag (int, bool canBeDiscounted)
+        internal const string ShopExterior = "Exterior";                                  // ShopPanel field, ShopExterior
+        internal const string ShopExteriorIsShown = "IsShown";                            // ShopExterior: still outside, with the enter and skip buttons
         internal const string ShopSingleData = "_data";                                   // ShopSingle, _BaseData
         internal const string ShopSingleName = "_name";                                   // ShopSingle, TextMeshProUGUI
         internal const string ShopSingleIcon = "_icon";                                   // ShopSingle, Image

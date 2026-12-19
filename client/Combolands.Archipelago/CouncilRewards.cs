@@ -91,6 +91,7 @@ namespace Combolands.Archipelago
                 Traverse.Create(reward).Field(Symbols.RewardAmount).SetValue(Marker - index);
                 Log.Info("council: the hard request (" + GameApi.NameOf(GameApi.Member(quests.GetValue(i), "Type")) +
                          ") pays " + Location(index) + ".");
+                Previews.Reveal(Location(index)); // the selection is on screen as soon as it is generated
                 return;
             }
         }
