@@ -43,7 +43,7 @@ until the seed is finished.
 - **Names that differ from the game's own display text** (Alice: "the name is Warrior, not Sensei. Can
   you please do a pass for other mismatches like this?"). Audited our player-facing names against the
   game's localization strings in `resources.assets`, **fixed** (source + world display table; client
-  build succeeded, not yet deployed to the running game, so it applies from the next seed/restart):
+  installed 2026-12-18; the world's names apply from the next seed):
   - **Endless label:** the first Endless check now reads **"Finish 1 Endless stage"** (Alice,
     2026-12-18: "Finish Metropolis should just be 'Finish 1 Endless stage'"), in the world display name
     and client Checks tab alike; the higher rungs say "Finish N Endless stages".
@@ -77,6 +77,9 @@ until the seed is finished.
   marked rewards; `CouncilGifts` only swaps heirlooms while Heirlooms is locked), so check whether
   vanilla `QuestReward.ProcessReward` returns false on `HasSpace`, whether one of our patches is
   changing that path, or whether the AP reward replacement is involved. No fixes today.
+  **Closed (2026-12-19), no change:** this is vanilla. `QuestReward.ProcessReward` refuses heirlooms and blueprints
+  with no free slot; the reward stays claimable, and the milestone waits until it is claimed or skipped. Alice:
+  leave it alone.
 
 - **Explanatory text is far too verbose** (Alice). Example: **Council's Favor** says "a random
   councillor's vote, to use when you like" (`Filler.Effect`), when it should just be **"a random
