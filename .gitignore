@@ -2,6 +2,7 @@
 bin/
 obj/
 *.user
+*.apworld
 
 # Anything derived from the paid game — never commit these.
 # The repository holds prose only; see README.md.
