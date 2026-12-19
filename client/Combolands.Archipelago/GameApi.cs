@@ -251,6 +251,8 @@ namespace Combolands.Archipelago
         internal const string SetBannerMode = "SetBannerMode";                            // CategoryBanner (BannerMode), set whenever guild select opens
         internal const string BannerImage = "_mainBanner";                                // CategoryBanner field, Image
         internal const string BannerCategory = "Category";                                // CategoryBanner property, GamePieceCategory
+        internal const string Victories = "Victories";                                    // UnlockStateController property, VictoriesState
+        internal const string ManuallySave = "ManuallySave";                              // UnlockStateController (): writes Unlocks.save
         internal const string VoteReward = "VoteReward";                                  // QuestReward, GameTag field: the favour paid on top
         internal const string RewardTag = "RewardTag";                                    // QuestReward, GameTag field: the favour itself on a favour request
         internal const string RewardClaimed = "RewardClaimed";                            // QuestReward, bool field

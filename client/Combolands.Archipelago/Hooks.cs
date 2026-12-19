@@ -423,6 +423,7 @@ namespace Combolands.Archipelago
                 {
                     Log.Error("victory hook failed: " + e);
                 }
+                WinHistory.OnVictory();
             }
         }
 

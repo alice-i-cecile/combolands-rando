@@ -154,6 +154,7 @@ namespace Combolands.Archipelago
             MainThread.Drain();
             PanelLayout.Update();
             ShopCacheCard.Update();
+            WinHistory.Update();
 
             // Coalesced: a login can apply dozens of items in one frame, and the pool only has to be
             // rebuilt once before the next draft.
@@ -316,6 +317,7 @@ namespace Combolands.Archipelago
                 GameApi.RefreshDraftPool();
 
                 Hooks.ReconcileWinMilestones();
+                WinHistory.OnConnected();
                 GuildLevels.SyncAll();
 
                 // Re-send everything already recorded: the server de-duplicates, so this is both the
