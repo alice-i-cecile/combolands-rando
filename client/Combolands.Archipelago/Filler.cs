@@ -141,8 +141,9 @@ namespace Combolands.Archipelago
         }
 
         /// <summary>
-        /// What a banked gift is waiting for, or null if it can be claimed now. Nothing is lost by waiting,
-        /// so every line says "kept until" rather than reading as an error (DESIGN 13, row 105).
+        /// What a banked gift is waiting for, or null if it can be claimed now. The Bank tab only uses
+        /// the null check, greying an unavailable gift's text instead of explaining when it can be used
+        /// (DESIGN 13, rows 105 and 147). Nothing is lost by waiting.
         /// </summary>
         internal static string WaitingFor(string kind)
         {
@@ -195,13 +196,14 @@ namespace Combolands.Archipelago
             ApState.Save();
         }
 
-        /// <summary>"refreshes in 2 wins", or null when the seed's bank does not recharge.</summary>
+        /// <summary>"Gifts are one-time bonuses. Gifts reset in 2 wins." (without the reset clause when the seed's bank does not recharge).</summary>
         internal static string RechargeLine()
         {
+            const string oneTime = "Gifts are one-time bonuses.";
             var every = ApState.Data.BankRechargeWins;
-            if (every <= 0) return null;
+            if (every <= 0) return oneTime;
             var left = Math.Max(1, every - ApState.Data.WinsSinceRecharge);
-            return "Claimed gifts come back in " + left + (left == 1 ? " win" : " wins") + ".";
+            return oneTime + " Gifts reset in " + left + (left == 1 ? " win" : " wins") + ".";
         }
 
         /// <summary>Spend one banked gift. Recorded only if the game took it.</summary>

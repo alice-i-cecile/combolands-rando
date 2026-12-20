@@ -627,12 +627,11 @@ namespace Combolands.Archipelago
             if (Filler.TotalBanked == 0)
             {
                 GUILayout.Label("No gifts banked.", _mutedStyle);
-                if (recharge != null) GUILayout.Label(recharge, _mutedStyle);
+                GUILayout.Label(recharge, _mutedStyle);
                 return;
             }
 
-            GUILayout.Label("A claimed gift lasts for that run.", _mutedStyle);
-            if (recharge != null) GUILayout.Label(recharge, _textStyle);
+            GUILayout.Label(recharge, _textStyle);
             var kinds = Filler.AllKinds;
             for (var i = 0; i < kinds.Count; i++)
             {
@@ -642,15 +641,15 @@ namespace Combolands.Archipelago
 
                 var waiting = Filler.WaitingFor(kind);
                 var effect = Filler.Effect(kind);
+                var title = Filler.Title(kind) + "  x" + count;
                 GUILayout.BeginHorizontal();
-                GUILayout.Label(Bold(Filler.Title(kind)) + "  x" + count +
+                GUILayout.Label((waiting == null ? Bold(title) : Paint(title, MutedColor, true)) +
                                 (effect == "" ? "" : "\n" + Paint(effect, MutedColor, false)), _textStyle);
                 GUILayout.FlexibleSpace();
                 GUI.enabled = waiting == null;
                 if (GameButton(waiting == null ? "Claim" : "Waiting", false, GUILayout.Width(84f * Theme.Scale))) Filler.Claim(kind);
                 GUI.enabled = true;
                 GUILayout.EndHorizontal();
-                if (waiting != null) GUILayout.Label("      " + waiting, _mutedStyle);
             }
         }
 

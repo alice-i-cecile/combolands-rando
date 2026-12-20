@@ -92,6 +92,9 @@ until the seed is finished.
   strings across the AP window and item/gift descriptions and cut the extra clauses. No fixes today.
   **Done (2026-12-19):** shortened the Council Favour and Free Blueprint lines, the Bank, Checks and Hints
   intros, and the bank-recharge, Rumour, council-gift and Extra Weeks toasts.
+  **Done (2026-12-20, row 147):** merged the Bank's two explanatory lines into "Gifts are one-time
+  bonuses. Gifts reset in N wins." and dropped the per-gift "kept until ..." reasons, greying the gift
+  text instead.
 
 - **The consumable panel did not redraw after the Artist vote's extra slot** (Alice). Getting an extra
   consumable slot from the Artist councillor's vote left the panel mis-laid-out. This is the game's own
