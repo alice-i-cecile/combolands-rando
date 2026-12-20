@@ -77,8 +77,6 @@ namespace Combolands.Archipelago
         internal const string CompleteCurrentMilestone = "CompleteCurrentMilestone";     // MilestoneManager
         internal const string CompleteQuest = "CompleteQuest";                           // CouncilQuest
         internal const string SelectStartingCategories = "SelectStartingCategories";     // GameController
-        internal const string PressLeftRankArrow = "PressLeftRankArrow";                 // StartingSelectionPanel
-        internal const string PressRightRankArrow = "PressRightRankArrow";               // StartingSelectionPanel
 
         // ---- achievements, neutered (DESIGN 15) ----
         internal const string EvaluateAchievements = "EvaluateAchievements";             // AchievementsHandler
@@ -271,7 +269,6 @@ namespace Combolands.Archipelago
         internal const string ChangeEnchantment = "ChangeEnchantment";                    // ScoreController (float)
         internal const string ChangeMoney = "ChangeMoney";                                // ScoreController
         internal const string CitySize = "CitySize";                                     // Milestone
-        internal const string CurrentlySelectedRank = "_currentlySelectedRank";          // StartingSelectionPanel
 
         // Shop cache card, row 110 (2026-12-13).
         internal const string ShopItem = "ShopItem";                                      // UI.Shop, beside every ShopSingle

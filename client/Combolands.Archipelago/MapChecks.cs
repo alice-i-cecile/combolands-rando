@@ -239,8 +239,10 @@ namespace Combolands.Archipelago
                     return "x" + ((float)enchant + 1f).ToString("0.##") + " now, best x" + (run.PeakEnchant + 1f).ToString("0.##");
                 case "Negative10000": return "lowest " + run.LowestScore;
                 case "BanAll":
+                    var pool = GameApi.FindSingleton(Symbols.BuildingPool);
+                    if (pool == null) return null; // between runs
                     int banned, total;
-                    if (!CountBans(GameApi.FindSingleton(Symbols.BuildingPool), out banned, out total)) throw new MissingMemberException(Symbols.AllInPool);
+                    if (!CountBans(pool, out banned, out total)) throw new MissingMemberException(Symbols.AllInPool);
                     return banned + " of " + total;
                 default:
                     CountIfStale();

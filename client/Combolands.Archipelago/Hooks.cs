@@ -93,14 +93,6 @@ namespace Combolands.Archipelago
     /// </summary>
     internal static class RunContext
     {
-        /// <summary>
-        /// The rank this run is being played at, 0..10. Tracked from the rank selector because the
-        /// only mid-run reads of "current rank" are behind run-state members that are not verified;
-        /// if the selector cannot be read the milestone-at-rank checks simply do not fire (a missing
-        /// check is recoverable, a wrongly credited one is not).
-        /// </summary>
-        internal static int Rank;
-
         static int _capturedCitySize = -1;
         static string _capturedCitySizeName;
         static int _capturedEndlessIndex = -1;
@@ -112,27 +104,6 @@ namespace Combolands.Archipelago
         internal static int CapturedEndlessIndex
         {
             get { return _capturedEndlessIndex; }
-        }
-
-        internal static void OnRankSelection(object panel, int direction)
-        {
-            int rank;
-            if (GameApi.TryInt(GameApi.Member(panel, Symbols.CurrentlySelectedRank), out rank))
-            {
-                Rank = Clamp(rank);
-                return;
-            }
-
-            Rank = Clamp(Rank + direction);
-            Log.Once("rank:blind", "the rank selector's selected rank could not be read; tracking it by counting " +
-                                   "key presses instead. Milestone-at-rank checks remain accurate only if the player " +
-                                   "never changes rank without pressing an arrow.");
-        }
-
-        static int Clamp(int rank)
-        {
-            if (rank < 0) return 0;
-            return rank > Ids.TopRank ? Ids.TopRank : rank;
         }
 
         /// <summary>
@@ -183,11 +154,12 @@ namespace Combolands.Archipelago
             _capturedEndlessIndex = -1;
         }
 
-        internal static void BeginRun()
+        internal static void BeginRun(object rank)
         {
             RunProgress.OnNewRun();
             MapChecks.Forget();
-            Log.Info("run started at rank " + Rank + ".");
+            int number;
+            Log.Info("run started at " + GameApi.NameOf(rank) + (GameApi.TryInt(rank, out number) ? " (rank " + number + ")" : "") + ".");
         }
 
         internal static void OnSceneChanged()
@@ -210,7 +182,6 @@ namespace Combolands.Archipelago
             GameApi.PatchGroup(harmony, typeof(Patch_StartCurrentMilestone), "milestone start -> milestone / milestone at rank");
             GameApi.PatchGroup(harmony, typeof(Patch_CompleteQuest), "council quest -> quest type");
             GameApi.PatchGroup(harmony, typeof(Patch_SelectStartingCategories), "run start -> per-run reset");
-            GameApi.PatchGroup(harmony, typeof(Patch_RankSelection), "rank selector -> run rank");
         }
 
         internal static void OnSceneChanged()
@@ -558,42 +529,15 @@ namespace Combolands.Archipelago
             }
 
             [HarmonyPostfix]
-            static void Postfix()
+            static void Postfix(object[] __args)
             {
                 try
                 {
-                    RunContext.BeginRun();
+                    RunContext.BeginRun(__args != null && __args.Length > 1 ? __args[1] : null);
                 }
                 catch (Exception e)
                 {
                     Log.Error("run-start hook failed: " + e);
-                }
-            }
-        }
-
-        [HarmonyPatch]
-        static class Patch_RankSelection
-        {
-            static IEnumerable<MethodBase> TargetMethods()
-            {
-                var methods = new List<MethodBase>();
-                methods.AddRange(GameApi.Require(Symbols.StartingSelectionPanel, Symbols.PressLeftRankArrow));
-                methods.AddRange(GameApi.Require(Symbols.StartingSelectionPanel, Symbols.PressRightRankArrow));
-                return methods;
-            }
-
-            [HarmonyPostfix]
-            static void Postfix(object __instance, MethodBase __originalMethod)
-            {
-                try
-                {
-                    var up = __originalMethod != null &&
-                             string.Equals(__originalMethod.Name, Symbols.PressRightRankArrow, StringComparison.Ordinal);
-                    RunContext.OnRankSelection(__instance, up ? 1 : -1);
-                }
-                catch (Exception e)
-                {
-                    Log.Error("rank selector hook failed: " + e);
                 }
             }
         }
