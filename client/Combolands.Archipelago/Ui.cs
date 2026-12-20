@@ -580,7 +580,17 @@ namespace Combolands.Archipelago
             }
             var rankDone = ApState.IsChecked(Goal.MaxRankLocation);
             var line = pairs.Count > 0 ? Progress("Pairs", pairsDone, pairs.Count) + "     " : "";
-            return line + "Rank 10 win  " + (rankDone ? Paint("done", GoodColor, true) : Bold("not yet"));
+            return line + "Highest win  " + (rankDone ? Paint(HighestWin(), GoodColor, true) : Bold(HighestWin()));
+        }
+
+        /// <summary>"Chancellor (8/10)": how close this seed is to the rank 10 win the goal needs.</summary>
+        static string HighestWin()
+        {
+            var rank = Ids.TopRank;
+            while (rank > 0 && !ApState.IsChecked(Ids.Rank(rank))) rank--;
+            // Explorer has no check of its own; any pair won says that much.
+            if (rank == 0 && !Ids.AllPairs().Exists(ApState.IsChecked)) return "none yet";
+            return (Progression.ProgressionRank)rank + " (" + rank + "/10)";
         }
 
         static void DrawSummaryTab()
