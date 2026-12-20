@@ -245,7 +245,10 @@ namespace Combolands.Archipelago
         {
             if (string.IsNullOrEmpty(_tooltip)) return;
             var content = new GUIContent(_tooltip);
-            var size = _toastStyle.CalcSize(content);
+            // CalcSize with wordWrap underestimates multi-line height, so width from CalcSize and height
+            // from CalcHeight (as the toasts do).
+            var size = new Vector2(_toastStyle.CalcSize(content).x, 0f);
+            size.y = _toastStyle.CalcHeight(content, size.x);
             var mouse = GUIUtility.ScreenToGUIPoint(_hoverAt);
             var rect = new Rect(mouse.x + 18f, mouse.y + 10f, size.x, size.y);
             if (rect.xMax > _window.width - 6f) rect.x = Mathf.Max(6f, _window.width - 6f - rect.width);

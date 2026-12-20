@@ -9,6 +9,7 @@ until the seed is finished.
 ## 2026-12-20 — local solo session (21 pairs, slot `Alice`)
 
 - **Hints tab showed "unspecified" buttons** (Alice). Fresh hints — rumours and our own — carry Archipelago's `HintStatus.Unspecified`, and the status-cycle button printed the raw enum word. The label now reads **"unmarked"**, which clicking moves to priority as before.
+- **Multi-line hint tooltips lacked vertical space** (Alice). `DrawTooltip` sized its box with `GUIStyle.CalcSize` while `wordWrap` was on, which under-measures height for newline-separated locations. Width still comes from `CalcSize`, height now from `CalcHeight`.
 
 ## 2026-12-18 — new multiworld (room `58818`, slot `Alice`)
 
