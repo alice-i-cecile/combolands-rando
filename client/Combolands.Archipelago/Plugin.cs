@@ -417,13 +417,21 @@ namespace Combolands.Archipelago
             if (_source != null) _source.LogError(message);
         }
 
+        /// <summary>Something is wrong: warn, once per key.</summary>
         internal static void Once(string key, string message)
         {
-            lock (OnceLock)
-            {
-                if (!OnceKeys.Add(key)) return;
-            }
-            Warn(message);
+            if (First(key)) Warn(message);
+        }
+
+        /// <summary>Routine, but worth one line: what the client read or decided.</summary>
+        internal static void InfoOnce(string key, string message)
+        {
+            if (First(key)) Info(message);
+        }
+
+        static bool First(string key)
+        {
+            lock (OnceLock) return OnceKeys.Add(key);
         }
     }
 

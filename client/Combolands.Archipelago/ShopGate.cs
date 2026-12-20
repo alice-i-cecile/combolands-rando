@@ -210,7 +210,7 @@ namespace Combolands.Archipelago
                     var shownPacks = Math.Max(0, packs - (ShopSlotItemsPerKind - Math.Min(Grants.ShopPackSlots, ShopSlotItemsPerKind)));
                     if (!AnyShopPackAvailable()) shownPacks = 0;
 
-                    Log.Once("shop:config:" + visits + ":" + individuals + ":" + packs + ":" + shownIndividuals + ":" + shownPacks,
+                    Log.InfoOnce("shop:config:" + visits + ":" + individuals + ":" + packs + ":" + shownIndividuals + ":" + shownPacks,
                              "shop config (visits >= " + visits + "): vanilla " + individuals + " cards + " + packs +
                              " packs; showing " + shownIndividuals + " + " + shownPacks + ".");
 

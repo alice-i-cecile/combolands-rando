@@ -70,7 +70,7 @@ namespace Combolands.Archipelago
                     }
                     if (dropped.Count == 0) return;
 
-                    Log.Once("quests:" + string.Join(",", dropped.ToArray()),
+                    Log.InfoOnce("quests:" + string.Join(",", dropped.ToArray()),
                              "council requests: not offering " + string.Join(", ", dropped.ToArray()) + " (mechanic not unlocked).");
                     __state = all;
                     field.SetValue(possible);

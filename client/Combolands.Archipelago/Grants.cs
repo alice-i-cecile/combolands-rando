@@ -454,7 +454,7 @@ namespace Combolands.Archipelago
             {
                 if (Array.IndexOf(AlwaysAvailableMechanics, value) >= 0)
                 {
-                    Log.Once("redundant:" + item, "item '" + item + "' is redundant: that mechanic is always available.");
+                    Log.InfoOnce("redundant:" + item, "item '" + item + "' is redundant: that mechanic is always available.");
                 }
                 _mechanics.Add(value);
                 return;
@@ -589,14 +589,14 @@ namespace Combolands.Archipelago
                 {
                     if (!GameApi.GetGuildLevelTags(guild, position, buildingIds, heirloomIds)) continue;
                     trackHeirlooms = heirloomIds.Count; // cumulative: each level repeats the ones before it
-                    Log.Once("level:" + guild + ":" + position, "level: " + guild + " " + position + " buildings [" + GroupNames(buildingIds) + "].");
+                    Log.InfoOnce("level:" + guild + ":" + position, "level: " + guild + " " + position + " buildings [" + GroupNames(buildingIds) + "].");
                     for (var i = 0; i < buildingIds.Count; i++) _claimedBuildings.Add(buildingIds[i]);
                     for (var i = 0; i < heirloomIds.Count; i++) _claimedHeirlooms.Add(heirloomIds[i]);
                     LogPlacements(guild, track.Count, position, buildingIds, false);
                     LogPlacements(guild, track.Count, position, heirloomIds, true);
                 }
                 LogBundleSizes(guild, track.Count);
-                Log.Once("track:" + guild, "track: " + guild + " has " + track.Count + " level(s) and " + trackHeirlooms + " heirloom(s).");
+                Log.InfoOnce("track:" + guild, "track: " + guild + " has " + track.Count + " level(s) and " + trackHeirlooms + " heirloom(s).");
 
                 // Heirlooms in a guild's starting and invisible lists (each guild's book, for one) are
                 // claimed for every guild and granted with that guild (DESIGN 13, row 47). Before this,
@@ -608,7 +608,7 @@ namespace Combolands.Archipelago
                 foreach (var list in new[] { Symbols.StartingBuildings, Symbols.TagsToUnlockInvisibly })
                 {
                     GameApi.ReadTagList(track.Config, list, buildingIds, heirloomIds);
-                    Log.Once("start:" + guild + ":" + list, "start: " + guild + "." + list + " buildings [" + GroupNames(buildingIds) + "].");
+                    Log.InfoOnce("start:" + guild + ":" + list, "start: " + guild + "." + list + " buildings [" + GroupNames(buildingIds) + "].");
                 }
                 foreach (var list in new[] { Symbols.StartingHeirlooms, Symbols.TagsToUnlockInvisibly })
                 {
@@ -677,14 +677,14 @@ namespace Combolands.Archipelago
                     try { value = Enum.Parse(tagType, piece); }
                     catch (Exception) { continue; }
                     var id = Convert.ToInt32(value);
-                    Log.Once("piece:" + piece, "piece: " + piece + " claimed=" + _claimedHeirlooms.Contains(id) +
+                    Log.InfoOnce("piece:" + piece, "piece: " + piece + " claimed=" + _claimedHeirlooms.Contains(id) +
                                                " granted=" + _heirloomTags.Contains(id));
                 }
             }
 
             var baseline = "baseline: mechanics [" + string.Join(", ", new List<string>(_baselineMechanics).ToArray()) +
                            "], councillors [" + string.Join(", ", new List<string>(_baselineCouncillors).ToArray()) + "]";
-            Log.Once("baseline:" + baseline, baseline);
+            Log.InfoOnce("baseline:" + baseline, baseline);
         }
 
         /// <summary>
@@ -735,7 +735,7 @@ namespace Combolands.Archipelago
                     BundleTags(guild, count, heirlooms, b, members);
                     if (members.Contains(tagIds[i])) bundle = b;
                 }
-                Log.Once("placement:" + name, "placement: " + name + " is on " + guild + " level " + position + " (" +
+                Log.InfoOnce("placement:" + name, "placement: " + name + " is on " + guild + " level " + position + " (" +
                                               (heirlooms ? "Heirlooms." + guild + ".H" : "Buildings." + guild + ".T") + bundle + ").");
             }
         }
@@ -792,7 +792,7 @@ namespace Combolands.Archipelago
                 if (name == null) continue;
                 if (!(name.StartsWith("Book", StringComparison.Ordinal) || name.StartsWith("Gem", StringComparison.Ordinal) ||
                       name == "JewelleryBox" || name == "LostCrown" || name == "UncommonTome")) continue;
-                Log.Once("source:" + guild + ":" + list + ":" + name, "source: " + name + " is in " + guild + "." + list + ".");
+                Log.InfoOnce("source:" + guild + ":" + list + ":" + name, "source: " + name + " is in " + guild + "." + list + ".");
             }
         }
 
@@ -1027,7 +1027,7 @@ namespace Combolands.Archipelago
                 var role = _draftRoles[tag];
                 if (role != "Default") named.Add(TagNames(new List<int> { tag }) + ":" + role);
             }
-            Log.Once("draftroles:" + guild, "draft roles: " + guild + " " + starters + " Starter + " + secondaries +
+            Log.InfoOnce("draftroles:" + guild, "draft roles: " + guild + " " + starters + " Starter + " + secondaries +
                                             " Secondary slots [" + string.Join(", ", named.ToArray()) + "].");
         }
 
@@ -1064,14 +1064,14 @@ namespace Combolands.Archipelago
                     // Early milestones only draft Starter, then Secondary, buildings (CanAddToDraftingPool).
                     var groups = new List<string>();
                     foreach (var slot in deal) groups.Add(CountGroup(slot, "Starter") + "/" + CountGroup(slot, "Secondary"));
-                    Log.Once("draftgroups:" + guild, "draft groups: " + guild + " dealt base/T1-T4 Starter/Secondary [" + string.Join(" ", groups.ToArray()) + "].");
+                    Log.InfoOnce("draftgroups:" + guild, "draft groups: " + guild + " dealt base/T1-T4 Starter/Secondary [" + string.Join(" ", groups.ToArray()) + "].");
                 }
                 for (var b = 1; b <= BundleCount(guild, heirlooms); b++)
                 {
                     BundleTags(guild, count, heirlooms, b, sizes);
                     parts.Add((heirlooms ? "H" : "T") + b + "=" + sizes.Count);
                 }
-                Log.Once("bundles:" + guild + ":" + heirlooms, "bundles: " + guild + (heirlooms ? " heirlooms " : " buildings ") +
+                Log.InfoOnce("bundles:" + guild + ":" + heirlooms, "bundles: " + guild + (heirlooms ? " heirlooms " : " buildings ") +
                                                                string.Join(" ", parts.ToArray()) + ".");
             }
         }

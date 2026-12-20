@@ -232,7 +232,7 @@ namespace Combolands.Archipelago
             // server's list is known, those are not recorded at all, so they never show as Recent checks.
             if (ApState.CatalogueKnown && !ApState.InSeed(location))
             {
-                Log.Once("notinseed:" + location, "'" + location + "' is not a location in this seed; ignored.");
+                Log.InfoOnce("notinseed:" + location, "'" + location + "' is not a location in this seed; ignored.");
                 return;
             }
 

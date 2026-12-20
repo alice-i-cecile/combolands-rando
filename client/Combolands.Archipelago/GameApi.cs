@@ -700,7 +700,11 @@ namespace Combolands.Archipelago
             int maxLevel;
             if (!TryInt(Member(config, Symbols.MaxLevel), out maxLevel) || maxLevel <= 0)
             {
-                Log.Once("track:max:" + guildName, "GuildUnlockConfig for '" + guildName + "' has no readable MaxLevel.");
+                // Arcane and Rogues have no levels at all: they unlock whole.
+                if (guildName != "Arcane" && guildName != "Rogues")
+                {
+                    Log.Once("track:max:" + guildName, "GuildUnlockConfig for '" + guildName + "' has no readable MaxLevel.");
+                }
                 return track;
             }
 
@@ -1035,7 +1039,7 @@ namespace Combolands.Archipelago
             var pool = FindSingleton(Symbols.BuildingPool);
             if (pool == null)
             {
-                Log.Once("pool:missing", "BuildingPool not found; the draft pool picks up granted content " +
+                Log.InfoOnce("pool:missing", "BuildingPool not found; the draft pool picks up granted content " +
                                          "at its next build instead of immediately.");
                 return false;
             }

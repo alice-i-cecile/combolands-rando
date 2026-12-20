@@ -69,7 +69,7 @@ namespace Combolands.Archipelago
             var source = args.Length > 1 ? args[1] as Component : null;
             Ui.LockedGain((kind == Rerolls ? "Reroll" : "Remove") + " locked", source);
             GameApi.PlaySound(Symbols.LockedGainSound);
-            Log.Once("lock:" + kind, kind + " are locked until their item arrives; gains are dropped.");
+            Log.InfoOnce("lock:" + kind, kind + " are locked until their item arrives; gains are dropped.");
             return true;
         }
 
