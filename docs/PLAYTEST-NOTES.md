@@ -20,6 +20,8 @@ until the seed is finished.
   buildings that are either already dismissed or currently pass `CanAddToDraftingPool`; the check also
   re-evaluates at the end of each turn (and the log names any unlocked-but-not-draftable buildings), so
   an already-stuck board completes on the next turn instead of needing another dismiss.
+  **Corrected (2026-12-19, row 144):** that made it far too easy, since only a few starters can be drafted at the
+  start of a run and dismissing those finished it. Every unlocked building counts until Quaint Village.
 
 - **The corruption-radius challenge is a bit too easy** (Alice): raise `Challenge.BigHazard` from
   **range 7 to range 9**. **Fixed** (2026-12-18) in the world display name ("Let a Hazard Grow to Range
