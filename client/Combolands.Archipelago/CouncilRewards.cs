@@ -186,8 +186,7 @@ namespace Combolands.Archipelago
                 Log.Warn("council: an Archipelago reward was claimed but every council reward is already checked.");
                 return;
             }
-            Hooks.Emit(Location(index));
-            Ui.Notice("Council reward sent to the multiworld", Ui.RankUpColor);
+            Hooks.Emit(Location(index)); // the check's own toast says what was sent, and to whom (row 99)
         }
 
         [HarmonyPatch]
