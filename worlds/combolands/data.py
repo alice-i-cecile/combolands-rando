@@ -873,6 +873,7 @@ _ITEM_DISPLAY = {
     "Progressive Rewind": "Progressive Extra Weeks",
     "Progressive Heirloom Pack": "Progressive Heirloom Chest",
     "Council Favour": "Council Vote",
+    "Progressive Supplies": "Progressive Building Upgrades",
 }
 
 
@@ -928,6 +929,7 @@ QUEST_WORDING: Mapping[str, str] = MappingProxyType(
     {
         # The enum names against the text of the requests themselves.
         "UseSpells": "Use Potions",
+        "UseBuildingSupplies": "Use Building Upgrades",
         "RerollTimes": "Gain Rerolls",
         "BuildBlueprints": "Create Blueprints",
         "EarnPointsOfCategory": "Score with a Category",

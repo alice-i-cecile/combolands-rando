@@ -272,6 +272,7 @@ namespace Combolands.Archipelago
                     switch (rest)
                     {
                         case "UseSpells": return "Use Potions";
+                        case "UseBuildingSupplies": return "Use Building Upgrades";
                         case "RerollTimes": return "Gain Rerolls";
                         case "BuildBlueprints": return "Create Blueprints";
                         case "EarnPointsOfCategory": return "Score with a Category";
@@ -544,6 +545,7 @@ namespace Combolands.Archipelago
             if (name == "Mechanic.ChooseWhenToEndMilestone") return "Complete Milestones Early";
             if (name == "Mechanic.GoldPerWeekEarly") return "Gold for Weeks Early";
             if (name.StartsWith(Grants.MechanicPrefix, StringComparison.Ordinal)) return Spaced(name.Substring(Grants.MechanicPrefix.Length));
+            if (name == "Progressive Supplies") return "Building Upgrades"; // "Building Supplies" is an heirloom
             if (Filler.MechanicFor(name) != null) return name.Substring(Grants.ProgressivePrefix.Length);
             var rest = name.Substring(prefix.Length);
             return Spaced(rest.Replace(".", " "));

@@ -54,7 +54,8 @@ namespace Combolands.Archipelago
             if (string.IsNullOrEmpty(text)) return text;
             text = text.Replace("Progressive Rewind", "Progressive Extra Weeks")
                        .Replace("Progressive Heirloom Pack", "Progressive Heirloom Chest")
-                       .Replace("Council Favour", "Council Vote");
+                       .Replace("Council Favour", "Council Vote")
+                       .Replace("Progressive Supplies", "Progressive Building Upgrades");
             return System.Text.RegularExpressions.Regex.Replace(text, @"\b(Marine|Farmer|Sensei|Bans)\b", delegate(System.Text.RegularExpressions.Match match)
             {
                 switch (match.Value)
