@@ -156,6 +156,11 @@ namespace Combolands.Archipelago
 
         internal static void BeginRun(object rank)
         {
+            if (!RunProgress.TakeRunStart())
+            {
+                Log.Info("the run's guilds changed; its progress is kept.");
+                return;
+            }
             RunProgress.OnNewRun();
             MapChecks.Forget();
             int number;

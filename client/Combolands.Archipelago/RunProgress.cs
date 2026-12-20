@@ -61,6 +61,20 @@ namespace Combolands.Archipelago
             GameApi.PatchGroup(harmony, typeof(Patch_GameStart), "run continued -> restore its counters");
         }
 
+        /// <summary>
+        /// The scene was loaded for a run that has not picked its guilds yet. The game uses the same call to
+        /// add a guild later (the Politician's votes), which must not count as a new run (row 146).
+        /// </summary>
+        static bool _awaitingGuilds;
+
+        /// <summary>True once per new run, when its guilds are picked.</summary>
+        internal static bool TakeRunStart()
+        {
+            var starting = _awaitingGuilds;
+            _awaitingGuilds = false;
+            return starting;
+        }
+
         /// <summary>A new run: report the last one's peaks (for retuning rows 35 and 94), then start from zero.</summary>
         internal static void OnNewRun()
         {
@@ -98,7 +112,8 @@ namespace Combolands.Archipelago
                 {
                     Cache.Clear();
                     MapChecks.Forget();
-                    if (GameApi.Member(GameApi.FindSingleton(Symbols.SceneOrchestrator), Symbols.SavedGame) == null) return;
+                    _awaitingGuilds = GameApi.Member(GameApi.FindSingleton(Symbols.SceneOrchestrator), Symbols.SavedGame) == null;
+                    if (_awaitingGuilds) return;
                     Now = (ApState.Data.Run ?? new RunCounters()).Copy();
                     Log.Info("run continued: " + Now.GuildsBuilt.Count + " guild(s) built, best " + Now.PeakActivations + " activations.");
                 }
