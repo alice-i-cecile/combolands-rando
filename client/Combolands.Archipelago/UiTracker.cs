@@ -328,8 +328,8 @@ namespace Combolands.Archipelago
             // Title, then a name prefix or the exact members.
             var draft = new[] { "Progressive Rerolls", "Progressive Removes", "Progressive Bans", "Mechanic.Skip" };
             var consumables = new[] { "Progressive Potions", "Progressive Supplies", "Mechanic.BasicPaints", "Mechanic.AdvancedPaints" };
-            var economy = new[] { "Mechanic.ShopRefresh", "Mechanic.GoldPerWeekEarly" };
-            var run = new[] { "Mechanic.Council", "Mechanic.Endless", "Mechanic.ChooseWhenToEndMilestone" };
+            var shop = new[] { "Mechanic.ShopRefresh" };
+            var run = new[] { "Mechanic.Council", "Mechanic.Endless", "Mechanic.ChooseWhenToEndMilestone", "Mechanic.GoldPerWeekEarly" };
             // The first copy of a progressive mechanic is its unlock; every later copy is a gift bundle,
             // so the bundles are counted under Gifts rather than under the mechanic.
             var bundles = new[] { "Progressive Rerolls", "Progressive Removes", "Progressive Bans", "Progressive Potions", "Progressive Supplies" };
@@ -345,10 +345,9 @@ namespace Combolands.Archipelago
                 Kind("Guilds", "Guild.", null),
                 Kind("Mechanics: draft", "", draft),
                 Kind("Mechanics: consumables", "", consumables),
-                Kind("Mechanics: shop and economy", "", economy),
                 Kind("Mechanics: run", "", run),
                 Kind("Slots", "Slot.", null),
-                Kind("Shop slots", "ShopSlot.", null),
+                Kind("Shop", "ShopSlot.", shop),
                 Kind("Blueprints", Grants.Blueprints, null),
                 Kind("Heirloom Chests", "Progressive Heirloom Pack", null),
                 Kind("Extra Weeks", "Progressive Rewind", null),
@@ -387,8 +386,7 @@ namespace Combolands.Archipelago
                 for (var i = 0; i < names.Count; i++)
                 {
                     var name = names[i];
-                    if (!name.StartsWith(kind.Prefix, StringComparison.Ordinal)) continue;
-                    if (kind.Members != null && Array.IndexOf(kind.Members, name) < 0) continue;
+                    if (!InKind(kind, name)) continue;
 
                     var total = pool[name];
                     int got;
@@ -441,6 +439,13 @@ namespace Combolands.Archipelago
         static ItemKind Kind(string title, string prefix, string[] members)
         {
             return new ItemKind { Title = title, Prefix = prefix, Members = members };
+        }
+
+        /// <summary>A group's prefix matches its members, and <c>Members</c> can add exceptions (the Shop's refresh).</summary>
+        static bool InKind(ItemKind kind, string name)
+        {
+            if (kind.Members != null && Array.IndexOf(kind.Members, name) >= 0) return true;
+            return !string.IsNullOrEmpty(kind.Prefix) && name.StartsWith(kind.Prefix, StringComparison.Ordinal);
         }
 
         /// <summary>"Industrial  3/7   next: buildings tier 2", one line per progressive guild item.</summary>
@@ -544,6 +549,8 @@ namespace Combolands.Archipelago
             if (name == prefix) return name;
             if (name == "Mechanic.ChooseWhenToEndMilestone") return "Complete Milestones Early";
             if (name == "Mechanic.GoldPerWeekEarly") return "Gold for Weeks Early";
+            if (name == "ShopSlot.Individual") return "Shop Card Slot";
+            if (name == "ShopSlot.Pack") return "Shop Pack Slot";
             if (name.StartsWith(Grants.MechanicPrefix, StringComparison.Ordinal)) return Spaced(name.Substring(Grants.MechanicPrefix.Length));
             if (name == "Progressive Supplies") return "Building Upgrades"; // "Building Supplies" is an heirloom
             if (Filler.MechanicFor(name) != null) return name.Substring(Grants.ProgressivePrefix.Length);

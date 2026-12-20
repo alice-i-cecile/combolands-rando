@@ -10,6 +10,7 @@ until the seed is finished.
 
 - **Hints tab showed "unspecified" buttons** (Alice). Fresh hints — rumours and our own — carry Archipelago's `HintStatus.Unspecified`, and the status-cycle button printed the raw enum word. The label now reads **"unmarked"**, which clicking moves to priority as before.
 - **Multi-line hint tooltips lacked vertical space** (Alice). `DrawTooltip` sized its box with `GUIStyle.CalcSize` while `wordWrap` was on, which under-measures height for newline-separated locations. Width still comes from `CalcSize`, height now from `CalcHeight`.
+- **Shop and economy grouping on the Items tab** (Alice). "Mechanics: shop and economy" mixed two unrelated items. **Fixed (2026-12-20):** Gold for Weeks Early moves to "Mechanics: run"; Shop Refresh joins the shop-slot items in a renamed **"Shop"** group (rows Shop Refresh, Shop Card Slot, Shop Pack Slot).
 
 ## 2026-12-18 — new multiworld (room `58818`, slot `Alice`)
 
