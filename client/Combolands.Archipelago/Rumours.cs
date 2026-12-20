@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
 using Newtonsoft.Json;
 
 namespace Combolands.Archipelago
@@ -16,8 +18,8 @@ namespace Combolands.Archipelago
 
     /// <summary>
     /// Council rumours (DESIGN 13, rows 77 and 96): the world bakes an ordered list of hints into
-    /// slot_data, one per real item, progression first and earliest sphere first. Completed council
-    /// requests reveal them at the seed's rate (by difficulty), each Rumour gift reveals one, and stale
+    /// slot_data, one per real item, progression first and earliest sphere first. Council
+    /// requests reveal them, once the reward is claimed or skipped (row 145), at the seed's rate (by difficulty), each Rumour gift reveals one, and stale
     /// entries are skipped. A revealed rumour becomes a real server hint (CreateHints), so it
     /// shows in the Hints tab, beside its item in the Items tab, and in every other client.
     /// </summary>
@@ -82,6 +84,49 @@ namespace Combolands.Archipelago
             // One toast per request, from the councillor who was helped (rows 101 and 111).
             var giver = GameApi.NameOf(GameApi.Member(quest, Symbols.QuestGiver));
             Tell(string.IsNullOrEmpty(giver) || giver == "None" ? "A Council rumour" : Whispering(giver), told);
+        }
+
+        internal static void Install(Harmony harmony)
+        {
+            GameApi.PatchGroup(harmony, typeof(Patch_ClaimReward), "council reward claimed -> rumours");
+            GameApi.PatchGroup(harmony, typeof(Patch_SkipReward), "council reward skipped -> rumours");
+        }
+
+        static void OnRewardSettled(object quest)
+        {
+            try { if (ApRuntime.Authoritative) OnRequestCompleted(quest); }
+            catch (Exception e) { Log.Error("rumours after a council reward failed: " + e); }
+        }
+
+        [HarmonyPatch]
+        static class Patch_ClaimReward
+        {
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                return GameApi.Require(Symbols.CouncilQuest, Symbols.ClaimReward);
+            }
+
+            /// <summary>A refused claim (no free slot) is not a claim: the reward is still waiting.</summary>
+            [HarmonyPostfix]
+            static void Postfix(object __instance, bool __result)
+            {
+                if (__result) OnRewardSettled(__instance);
+            }
+        }
+
+        [HarmonyPatch]
+        static class Patch_SkipReward
+        {
+            static IEnumerable<MethodBase> TargetMethods()
+            {
+                return GameApi.Require(Symbols.CouncilQuest, Symbols.SkipReward);
+            }
+
+            [HarmonyPostfix]
+            static void Postfix(object __instance)
+            {
+                OnRewardSettled(__instance);
+            }
         }
 
         static void Tell(string speaker, List<string> told)

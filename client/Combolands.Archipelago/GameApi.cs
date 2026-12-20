@@ -253,6 +253,8 @@ namespace Combolands.Archipelago
         internal const string BannerCategory = "Category";                                // CategoryBanner property, GamePieceCategory
         internal const string Victories = "Victories";                                    // UnlockStateController property, VictoriesState
         internal const string ManuallySave = "ManuallySave";                              // UnlockStateController (): writes Unlocks.save
+        internal const string ClaimReward = "ClaimReward";                                // CouncilQuest (Vector3, bool) -> bool, false if refused for want of a slot
+        internal const string SkipReward = "SkipReward";                                  // CouncilQuest ()
         internal const string VoteReward = "VoteReward";                                  // QuestReward, GameTag field: the favour paid on top
         internal const string RewardTag = "RewardTag";                                    // QuestReward, GameTag field: the favour itself on a favour request
         internal const string RewardClaimed = "RewardClaimed";                            // QuestReward, bool field

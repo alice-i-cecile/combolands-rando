@@ -398,7 +398,6 @@ namespace Combolands.Archipelago
             if (string.Equals(questType, "None", StringComparison.Ordinal)) return;
 
             Emit(Ids.Quest(questType));
-            Rumours.OnRequestCompleted(quest);
         }
 
         // ---- patch classes. One class per target, installed individually so a missing symbol
