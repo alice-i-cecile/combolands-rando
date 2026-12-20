@@ -63,7 +63,7 @@ namespace Combolands.Archipelago
 
         /// <summary>
         /// The scene was loaded for a run that has not picked its guilds yet. The game uses the same call to
-        /// add a guild later (the Politician's votes), which must not count as a new run (row 146).
+        /// change them later (the Politician's fourth vote), which must not count as a new run (row 146).
         /// </summary>
         static bool _awaitingGuilds;
 
