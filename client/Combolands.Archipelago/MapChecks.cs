@@ -29,6 +29,8 @@ namespace Combolands.Archipelago
 
         const string FillLocation = "Buildings.Fill";
         const string BanAllLocation = "Challenge.BanAll";
+        /// <summary>CitySize.Village, the last stage that opens more of the pool (_TempleWing.CanAddToDraftingPool).</summary>
+        const int LastStageGate = 4;
         const string NineGuildsLocation = "Challenge.NineGuilds";
         const int GuildCount = 9;
 
@@ -301,6 +303,10 @@ namespace Combolands.Archipelago
         /// missing or which is already on the map, Reservoir/Irrigation's map conditions, Quay without
         /// a port, Inn without enough rares, a vote-gated Arcane/Rogues building, our own payoff gate);
         /// those can never be dismissed, so counting them made the challenge impossible.
+        ///
+        /// Most buildings are also held back by stage: a run opens with a few starters, the rest come at Tiny
+        /// Hamlet and the Temple's wings at Quaint Village. Those will be offered, so until every stage gate
+        /// is open all unlocked buildings count; otherwise the first four dismissals finished the challenge.
         /// </summary>
         static bool CountBans(object pool, out int bannedCount, out int total, List<string> skipped = null)
         {
@@ -313,6 +319,7 @@ namespace Combolands.Archipelago
             var bannedNames = new HashSet<string>(StringComparer.Ordinal);
             foreach (var tag in banned) bannedNames.Add(GameApi.NameOf(tag));
 
+            var gatesOpen = StageGatesOpen();
             var behaviours = GameApi.StaticMember(Symbols.BuildingBehaviours, Symbols.Instance);
             var lookup = behaviours == null ? null : GameApi.FindMethod(behaviours.GetType(), Symbols.GetBehaviourFor, 1);
             foreach (var tag in all)
@@ -324,12 +331,21 @@ namespace Combolands.Archipelago
                 if (!(isUnlocked is bool) || !(bool)isUnlocked) continue;
                 var name = GameApi.NameOf(tag);
                 if (bannedNames.Contains(name)) { total++; bannedCount++; continue; }
+                if (!gatesOpen) { total++; continue; }
                 var canDraft = GameApi.FindMethod(behaviour.GetType(), Symbols.CanAddToDraftingPool, 0);
                 var draftable = canDraft == null ? null : GameApi.Invoke(canDraft, behaviour);
                 if (draftable is bool && (bool)draftable) total++;
                 else if (skipped != null) skipped.Add(name);
             }
             return true;
+        }
+
+        /// <summary>From Quaint Village on, no building is waiting for a later stage.</summary>
+        static bool StageGatesOpen()
+        {
+            var milestone = GameApi.Member(GameApi.FindSingleton(Symbols.MilestoneManager), Symbols.CurrentMilestone);
+            int size;
+            return GameApi.TryInt(GameApi.Member(milestone, Symbols.CitySize), out size) && size >= LastStageGate;
         }
 
         static string _lastBanSummary;
