@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Test only: tools/playtest.py builds this, loads it for a test and removes it on stop. Never ship it. -->
+
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>Combolands.PlaytestHelper</AssemblyName>
+    <RootNamespace>Combolands.PlaytestHelper</RootNamespace>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <Managed>$(COMBOLANDS_MANAGED)</Managed>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="$(Managed)/Assembly-CSharp.dll;$(Managed)/UnityEngine.dll;$(Managed)/UnityEngine.CoreModule.dll;$(Managed)/UnityEngine.UI.dll;$(Managed)/Sirenix.Serialization.dll;$(Managed)/Sirenix.OdinInspector.Attributes.dll;$(Managed)/BepInEx.dll;$(Managed)/netstandard.dll">
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>

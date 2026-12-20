@@ -25,6 +25,9 @@ BEPINEX = GAME / "BepInEx"
 PLUGIN = BEPINEX / "plugins" / "Combolands.Archipelago"
 CONFIG = BEPINEX / "config" / "ambrose.combolands.archipelago.cfg"
 LOG = BEPINEX / "LogOutput.log"
+HELPER = BEPINEX / "plugins" / "Combolands.PlaytestHelper"
+HELPER_COMMANDS = BEPINEX / "playtest-commands.txt"
+HELPER_RESULTS = BEPINEX / "playtest-results.txt"
 SAVES = STEAMAPPS / "compatdata/4075620/pfx/drive_c/users/steamuser/AppData/LocalLow/Crux Games/Combolands"
 ARCHIPELAGO = Path(os.environ.get("ARCHIPELAGO", Path.home() / "Applications/Archipelago"))
 
@@ -87,15 +90,43 @@ def restore() -> None:
     print("saves, config and log restored")
 
 
-def build() -> None:
+def dotnet_build(project: Path, *extra: str) -> None:
     env = {**os.environ, "COMBOLANDS_MANAGED": str(GAME / "Combolands_Data/Managed")}
     dotnet = shutil.which("dotnet") or str(Path.home() / ".dotnet/dotnet")
-    done = subprocess.run(
-        [dotnet, "build", "-c", "Release", f"-p:BepInExPlugins={PLUGIN}"], cwd=CLIENT, env=env, capture_output=True, text=True
-    )
+    done = subprocess.run([dotnet, "build", "-c", "Release", *extra], cwd=project, env=env, capture_output=True, text=True)
     if done.returncode:
         sys.exit(done.stdout[-3000:])
-    print("client built and installed (it stays installed after 'stop')")
+
+
+def remove_helper() -> None:
+    shutil.rmtree(HELPER, ignore_errors=True)
+    HELPER_COMMANDS.unlink(missing_ok=True)
+    HELPER_RESULTS.unlink(missing_ok=True)
+
+
+def build() -> None:
+    dotnet_build(CLIENT, f"-p:BepInExPlugins={PLUGIN}")
+    project = REPO / "tools" / "playtest-helper"
+    dotnet_build(project)
+    remove_helper()
+    HELPER.mkdir(parents=True)
+    shutil.copy2(project / "bin/Release/Combolands.PlaytestHelper.dll", HELPER)
+    print("client built and installed (it stays installed after 'stop'); test helper loaded until 'stop'")
+
+
+def arrange(line: str) -> None:
+    """Have the helper plugin change the run, and print its answer."""
+    before = HELPER_RESULTS.read_text() if HELPER_RESULTS.exists() else ""
+    draft = HELPER_COMMANDS.with_suffix(".part")
+    draft.write_text(line + "\n")
+    draft.rename(HELPER_COMMANDS)
+    for _ in range(900):  # a crowded map can take the game a minute or two
+        time.sleep(0.2)
+        after = HELPER_RESULTS.read_text() if HELPER_RESULTS.exists() else ""
+        if len(after) > len(before):
+            print(after[len(before):].rstrip())
+            return
+    sys.exit("the helper did not answer: is a run in progress?")
 
 
 def generate(seed: int | None, options: list[str]) -> Path:
@@ -235,12 +266,12 @@ def start(args: argparse.Namespace) -> None:
         sys.exit("an earlier test was not stopped: run 'stop' first")
     kill(SERVER_PROCESS)
     WORK.mkdir(parents=True, exist_ok=True)
-    build()
     serve(generate(args.seed, args.option))
     for wanted in args.send:
         item, _, count = wanted.partition(":")
         console(f"/send_multiple {count or 1} {SLOT} {item}")
     backup()
+    build()
     configure()
     launch()
 
@@ -256,6 +287,7 @@ def restart(_: argparse.Namespace) -> None:
 def stop(_: argparse.Namespace) -> None:
     kill(GAME_PROCESS)
     kill(SERVER_PROCESS)
+    remove_helper()
     if LOG.exists() and COMPLETE.exists():
         shutil.copy2(LOG, WORK / "last-playtest.log")
     restore()
@@ -285,6 +317,9 @@ def main() -> None:
     line = commands.add_parser("console", help="type into the server console")
     line.add_argument("line")
     line.set_defaults(run=lambda a: console(a.line))
+    change = commands.add_parser("do", help="have the test helper change the run (see tools/playtest-helper/Helper.cs)")
+    change.add_argument("line")
+    change.set_defaults(run=lambda a: arrange(a.line))
     args = parser.parse_args()
     args.run(args)
 

@@ -322,9 +322,15 @@ python3 tools/playtest.py shot menu          # screenshot; prints its path
 python3 tools/playtest.py click 150 771      # in window coordinates
 python3 tools/playtest.py key F10            # F5 +100 gold, F6 open the shop, F10 complete the milestone
 python3 tools/playtest.py console "/send_location Playtest Win with Civic"
+python3 tools/playtest.py do "put Quay 19"   # arrange the run itself: see tools/playtest-helper/Helper.cs
 python3 tools/playtest.py restart            # rebuild, redeploy and relaunch on the same seed
 python3 tools/playtest.py stop               # ALWAYS finish with this: it restores everything
 ```
+
+`do` talks to a small test-only plugin that `start` loads and `stop` removes. It places and removes buildings,
+ends weeks, gives heirlooms, votes and so on through the game's own functions, and never sends a check itself, so
+a challenge can be tried just under and at its target. The log reaches the disk a few seconds late: wait before
+deciding that a check did not fire.
 
 `start` refuses to run while the game is open or an earlier test has not been stopped. It needs
 `xdotool`, `xwininfo`, `ffmpeg` and an installed Archipelago.
