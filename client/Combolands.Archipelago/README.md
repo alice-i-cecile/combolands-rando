@@ -169,6 +169,12 @@ Changes take effect on the next launch.
 | `EndScreen.cs` | end-of-run guild screens: "Find X in the multiworld", next step instead of XP |
 | `Hints.cs` | every hint involving this slot, resolved names, priority notices, opt-in progression markers |
 | `UiHints.cs` | the Hints tab: your items, wanted from you, found; status re-marking |
+| `Previews.cs` | the items behind shop caches and council rewards, and their hints once seen |
+| `CouncilRewards.cs` | hard requests that pay an Archipelago item on top of the vote |
+| `ShopCacheCard.cs` | shop caches as a shop card |
+| `CheckBadges.cs` | the icon on guilds, requests and councillors whose check is still to be had |
+| `WinHistory.cs` | saves the game's record of wins and matches it to the seed |
+| `PanelLayout.cs` | resizes the heirloom and consumables panels when a slot or button appears |
 | `Rumours.cs` | Council rumours from `slot_data`, revealed by council requests and Rumour gifts |
 
 `GameApi.cs` exists so that porting to a game update is one diff against one file: no other file
@@ -221,8 +227,9 @@ A cache is an ordinary shop card (DESIGN 13, row 110; `ShopCacheCard`). Each tim
 (`ShopPanel.Populate`; a paid refresh stocks it again) there is a 60% chance that the last card dealt
 becomes an "Archipelago Cache" for 25 gold. The game has no card type for it, so the dealt card is
 restyled: its name, text, icon, price and purchase action are replaced, and the game still handles the
-click, the gold and the hover panel. An unbought cache can be offered again. Caches are `EXCLUDED`
-locations, so they only ever hold filler.
+click, the gold and the hover panel. The card names the item it unlocks and for whom, and once the player has
+seen it that becomes a server hint (rows 138-139). An unbought cache can be offered again, so caches may hold
+progression, though not difficulties or the Council (row 139).
 
 Every patch class needs `[HarmonyPatch]`. `CreateClassProcessor` silently patches nothing for a class
 without it, which kept the first version of the caches hidden; `PatchGroup` now reports that as an error.
@@ -268,8 +275,8 @@ cannot be written without a decompile, or that a stronger equivalent exists.
   test run.
 - **Collection checks** (`Collection.*`, `Unlock.Arcane`, `Council.Wizard`) are in logic on a rule that
   the placement data has not yet confirmed (DESIGN 13, row 45); the `piece:` log settles it.
-- **Profiles are keyed by slot name, not seed.** Reusing a slot name for a new seed inherits the old
-  profile; use a fresh slot name per seed.
+- **Profiles are keyed by slot name, not seed.** Reusing a slot name inherits the old profile's run in progress
+  and statistics. Its wins are matched to the new seed's checks (row 142), but a fresh slot name is cleaner.
 - **`RequiredPairs` fallback.** With no `slot_data`, the client assumes "all 21 pairs", which is right
   for the design defaults but wrong for a `pairs_required: 5` seed generated without `slot_data`.
 - **Newtonsoft.Json is shipped in the plugin folder.** Two plugins carrying different
@@ -316,8 +323,6 @@ diagnostics: milestone index 1 -> 2.   check: Milestone.Hamlet
 and the server answered with items (see `Received` in `ap_state.json`), which is the first end-to-end
 proof of check -> server -> item.
 
-**Reaching the debug path.** Set `DebugCompleteMilestoneKey` in `[diagnostics]` (default `None`) to a key
-that is not `F7` (the game reserves it), `F8` or `F9` (the client's own). The key calls
-`DebugSetCurrentMilestone(index + 1)` then `StartCurrentMilestone()`, which is the same pair of steps a
-real advance performs — so it exercises the production hook rather than a bypass. The run starts on
-`Start`, which is deliberately not a location, so the first press is expected to produce no check.
+**Reaching the debug path.** Set `DebugCompleteMilestoneKey` in `[diagnostics]` (default `None`) to a key that is
+not `F7` (the game's feedback form), `F8` or `F9` (the client's own). It runs the game's own completion, so
+milestone screens, shops, council requests and the victory screen all follow. `tools/playtest.py` sets it to F10.

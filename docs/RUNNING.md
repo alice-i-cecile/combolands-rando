@@ -224,12 +224,9 @@ Verified 2026-11-28 on Unity 6000.0.66f2, BepInEx 5.4.23.3, Proton Experimental 
 | Run-start hook fires | ✅ `run started at rank 0` |
 | Vanilla profile untouched | ✅ `Unlocks.save` byte-identical (sha256) before and after |
 
-**Still unverified:** win/pair/difficulty checks, council-quest checks, and shop-cache purchases. A
-guarded diagnostic key was added to make this testable — `DebugCompleteMilestoneKey` in `[diagnostics]`
-— and it exposed that the milestone path cannot be triggered on demand. The patch attaches and runs
-correctly; the debug trigger is what does nothing. See
-[the open bug](../client/Combolands.Archipelago/README.md#open-bug-milestone-checks-never-fire-found-in-the-first-live-run).
-Item grants from the server are proven; shop-cache purchases are not.
+**Since then** (by 2026-12-19) real seeds and test runs have covered wins, pairs, ranks, council requests and
+rewards, shop caches, the bank, rumours and hints. Each decision row in [`DESIGN.md`](../DESIGN.md) §13 says
+whether it has been seen in game.
 
 **Install round trip verified.** Strip → reinstall → play was exercised once in each direction. After
 stripping, the game folder contains exactly `Combolands_Data`, `Combolands.exe`, `D3D12`,
@@ -312,6 +309,25 @@ python tools/validate_world.py
 # build + deploy + relaunch; there is no hot reload
 dotnet build -c Release -p:BepInExPlugins=".../BepInEx/plugins/Combolands.Archipelago"
 ```
+
+### Play-testing (Linux)
+
+Look at anything visual in the real game: a build cannot tell you that a badge covers the title.
+`tools/playtest.py` runs the game against a throwaway seed on a local server, with your own saves, config and
+log backed up first and put back afterwards:
+
+```bash
+python3 tools/playtest.py start --send "Progressive Council" --send "Council Vote:3"
+python3 tools/playtest.py shot menu          # screenshot; prints its path
+python3 tools/playtest.py click 150 771      # in window coordinates
+python3 tools/playtest.py key F10            # F5 +100 gold, F6 open the shop, F10 complete the milestone
+python3 tools/playtest.py console "/send_location Playtest Win with Civic"
+python3 tools/playtest.py restart            # rebuild, redeploy and relaunch on the same seed
+python3 tools/playtest.py stop               # ALWAYS finish with this: it restores everything
+```
+
+`start` refuses to run while the game is open or an earlier test has not been stopped. It needs
+`xdotool`, `xwininfo`, `ffmpeg` and an installed Archipelago.
 
 To see debug-level client logging (scene loads, check sends), raise `Logging.LogLevels` in
 `BepInEx/config/BepInEx.cfg`.
