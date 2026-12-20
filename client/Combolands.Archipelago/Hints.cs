@@ -129,8 +129,9 @@ namespace Combolands.Archipelago
                 case HintStatus.Priority: return "priority";
                 case HintStatus.NoPriority: return "no priority";
                 case HintStatus.Avoid: return "avoid";
+                case HintStatus.Unspecified: return "unmarked";
                 case HintStatus.Found: return "found";
-                default: return "unspecified";
+                default: return "unmarked";
             }
         }
     }

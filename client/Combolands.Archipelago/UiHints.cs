@@ -8,7 +8,7 @@ namespace Combolands.Archipelago
     /// <summary>
     /// The AP window's Hints tab (DESIGN 13, row 75): where our items are, and which of our checks
     /// other players are waiting on, priority first; found hints collapse at the bottom. Our own items'
-    /// hints can be re-marked priority / no priority / avoid (the server only lets the receiver do it).
+    /// hints can be re-marked from unmarked to priority / no priority / avoid (the server only lets the receiver do it).
     /// </summary>
     internal static partial class Ui
     {

@@ -6,6 +6,10 @@ what was seen; a fix goes in only once it has been decided (see `DESIGN.md` §13
 Spoiler rule: no notes about where this seed's items are placed, or what the logs reveal about it,
 until the seed is finished.
 
+## 2026-12-20 — local solo session (21 pairs, slot `Alice`)
+
+- **Hints tab showed "unspecified" buttons** (Alice). Fresh hints — rumours and our own — carry Archipelago's `HintStatus.Unspecified`, and the status-cycle button printed the raw enum word. The label now reads **"unmarked"**, which clicking moves to priority as before.
+
 ## 2026-12-18 — new multiworld (room `58818`, slot `Alice`)
 
 ### Balance notes
