@@ -24,6 +24,7 @@ until the seed is finished.
 - **Buildings ladder rebalanced** (Alice, 2026-12-20): 200 was too hard and 150 very tough. **Changed (row 157):** **25 / 50 / 75 / 100 / 150 / Fill**, reusing the old `.75` location and retiring `.200`.
 - **Legacy compatibility removed during active development** (Alice, 2026-12-20): deleted retired location/item registry history and old-seed fallbacks; left empty `RETIRED_LOCATIONS` / `RETIRED_ITEMS` stubs for after the first numbered release. Existing dev seed requires regeneration.
 - **Summary counts show denominators** (Alice, 2026-12-21): dropped the Max difficulty line; Checks and Items now read done/total using the seed's location catalogue and item pool.
+- **Check hint tags moved to their own smaller line** (Alice, 2026-12-21) in the Checks tab, clearly separated from goal/check text.
 
 ## 2026-12-18 — new multiworld (room `58818`, slot `Alice`)
 

@@ -113,6 +113,7 @@ namespace Combolands.Archipelago
         static GUIStyle _textStyle;
         static GUIStyle _headingStyle;
         static GUIStyle _mutedStyle;
+        static GUIStyle _smallTagStyle;
         static Texture2D _windowBackground;
 
         static readonly Color GoodColor = Theme.Green;
@@ -383,13 +384,21 @@ namespace Combolands.Archipelago
             _mutedStyle.normal.textColor = Theme.Text(MutedColor);
             _mutedStyle.fontSize = 13;
 
+            // Check tags get their own dedicated line and a smaller, quieter size. They remain coloured
+            // by tag type but never share a line with the check name itself.
+            _smallTagStyle = new GUIStyle(_textStyle);
+            _smallTagStyle.normal.textColor = Theme.Text(MutedColor);
+            _smallTagStyle.fontSize = 11;
+            _smallTagStyle.margin = new RectOffset(0, 0, 0, 0);
+            _smallTagStyle.padding = new RectOffset(0, 0, 0, 0);
+
             if (font != null)
             {
                 // The pixel font only stays crisp at its native size, so every style uses it.
-                foreach (var style in new[] { _toastStyle, _windowStyle, _textStyle, _headingStyle, _floaterStyle, _groupStyle, _smallButtonStyle, _buttonTextStyle, _mutedStyle })
+                foreach (var style in new[] { _toastStyle, _windowStyle, _textStyle, _headingStyle, _floaterStyle, _groupStyle, _smallButtonStyle, _buttonTextStyle, _mutedStyle, _smallTagStyle })
                 {
                     style.font = font;
-                    style.fontSize = Theme.FontSize;
+                    if (style != _smallTagStyle) style.fontSize = Theme.FontSize;
                 }
             }
 

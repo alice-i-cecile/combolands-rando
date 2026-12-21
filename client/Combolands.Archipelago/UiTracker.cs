@@ -168,8 +168,7 @@ namespace Combolands.Archipelago
                         var finished = LocationLabel(name, prefix, false);
                         done.Add(new Row(Paint(finished, MutedColor, false), key: finished, done: true));
                     }
-                    else group.Lines.Add(new Row(LocationLabel(name, prefix) + (open ? ReadingSuffix(name, prefix, readings) : "") + HintedSuffix(name) +
-                                                 (Hints.HoldsProgression(name) ? "   " + Paint("important", ItemColor, true) : ""),
+                    else group.Lines.Add(new Row(LocationLabel(name, prefix) + (open ? ReadingSuffix(name, prefix, readings) : "") + CheckTags(name, HintedSuffix(name)),
                                                  key: LocationLabel(name, prefix, false)));
                 }
                 if (Array.IndexOf(AlphabeticalLocationGroups, descriptor) >= 0)
@@ -247,14 +246,24 @@ namespace Combolands.Archipelago
             return string.IsNullOrEmpty(reading) ? "" : "   " + Paint("(" + reading + ")", MutedColor, false);
         }
 
-        /// <summary>"   wanted: Bob's Hookshot" when another player's hint points at this check (row 75).</summary>
+        /// <summary>"wanted: Bob's Hookshot" when another player's hint points at this check (row 75).</summary>
         static string HintedSuffix(string location)
         {
             var hint = Hints.AtMyLocation(location);
             if (hint == null) return "";
             var whose = hint.Mine ? "your " : hint.Receiver + "'s ";
             var colour = hint.Status == global::Archipelago.MultiClient.Net.Enums.HintStatus.Priority ? RankUpColor : GoalColor;
-            return "   " + Paint("wanted: " + whose + hint.Item, colour, true);
+            return Paint("wanted: " + whose + hint.Item, colour, false);
+        }
+
+        /// <summary>
+        /// Small, dedicated-line check tags (goal / wanted), kept distinct from the normal check label
+        /// and from each other (Alice, 2026-12-21).
+        /// </summary>
+        static string CheckTags(string text, string wanted)
+        {
+            if (string.IsNullOrEmpty(wanted)) return text;
+            return text + "\n      " + wanted;
         }
 
         /// <summary>One of our location names in the Checks tab's wording ("Win 3 runs").</summary>
@@ -288,7 +297,7 @@ namespace Combolands.Archipelago
                         parts[0] = parts[1];
                         parts[1] = swap;
                     }
-                    return string.Join(" + ", parts) + (tags && IsRequiredPair(name) ? "   " + Paint("goal", GoalColor, true) : "");
+                    return string.Join(" + ", parts) + (tags && IsRequiredPair(name) ? "\n      " + Paint("goal", GoalColor, false) : "");
                 }
                 case "Rank.": return "Win at rank " + rest + " or higher";
                 case "Endless.": return "Finish " + rest + (rest == "1" ? " Endless stage" : " Endless stages");
