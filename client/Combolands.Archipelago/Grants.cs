@@ -253,9 +253,10 @@ namespace Combolands.Archipelago
         }
 
         /// <summary>
-        /// Rows 86 and 109: the first Progressive Council unlocks the Council and the first three
+        /// Rows 86, 109 and 148: the first Progressive Council unlocks the Council and the first three
         /// councillors of the seed's order; the copies in council_pack_steps unlock Small, then Big favour
-        /// packs; each other copy adds the next councillor.
+        /// packs; each other copy up to <see cref="CouncilChainLength"/> adds the next councillor; later
+        /// copies bank a Council Vote gift instead.
         /// </summary>
         static void ExpandCouncil()
         {
@@ -271,6 +272,24 @@ namespace Combolands.Archipelago
             var steps = ApState.Data.CouncilPackSteps;
             if (steps != null) for (var i = 0; i < steps.Count; i++) if (steps[i] <= copies) packs++;
             return packs;
+        }
+
+        /// <summary>
+        /// Row 148: how many Progressive Council copies unlock the Council, all ordinary councillors and the
+        /// favour packs. Later copies are banked Council Votes. Fallback for older seeds computes the same
+        /// length from the chain's parts.
+        /// </summary>
+        internal static int CouncilChainLength
+        {
+            get
+            {
+                var sent = ApState.Data.CouncilChainCopies;
+                if (sent > 0) return sent;
+                var order = ApState.Data.CouncilOrder;
+                if (order == null || order.Count == 0) return 0;
+                var steps = ApState.Data.CouncilPackSteps;
+                return 1 + Math.Max(0, order.Count - CouncilOpening) + (steps == null ? 0 : steps.Count);
+            }
         }
 
         /// <summary>The councillors held through the chain, in the order they joined.</summary>
@@ -1261,6 +1280,8 @@ namespace Combolands.Archipelago
             if (string.Equals(item, Rumours.Item, StringComparison.Ordinal)) return "Rumour: the Council has news";
             if (string.Equals(item, CouncilItem, StringComparison.Ordinal))
             {
+                var chain = CouncilChainLength;
+                if (chain > 0 && _councilCopies > chain) return Filler.Describe(Filler.CouncilFavour);
                 var members = CouncilMembers();
                 if (_councilCopies == 1) return "Council unlocked: " + string.Join(", ", members.ToArray());
                 var steps = ApState.Data.CouncilPackSteps;

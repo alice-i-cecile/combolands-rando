@@ -50,6 +50,9 @@ namespace Combolands.Archipelago
         /// <summary>Which copies of that chain are favour packs: Small, then Big (row 109).</summary>
         [JsonProperty("council_pack_steps")] public List<int> CouncilPackSteps { get; set; }
 
+        /// <summary>Unlock copies of Progressive Council; later copies bank Council Votes (row 148). 0: older seed.</summary>
+        [JsonProperty("council_chain_copies")] public int CouncilChainCopies { get; set; }
+
         /// <summary>Internal -> readable item and location names (row 88); absent before it.</summary>
         [JsonProperty("display_names")] public Dictionary<string, Dictionary<string, string>> DisplayNames { get; set; }
 

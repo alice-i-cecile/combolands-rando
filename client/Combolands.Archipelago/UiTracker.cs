@@ -338,6 +338,7 @@ namespace Combolands.Archipelago
                 Filler.GoldPurse, Filler.CouncilFavour, Filler.ExtraWeek, Filler.FreeBlueprint, Filler.FreeHeirloom,
                 Filler.FreePack, Rumours.Item,
                 "Progressive Rerolls", "Progressive Removes", "Progressive Bans", "Progressive Potions", "Progressive Supplies",
+                Grants.CouncilItem,
             };
             var kinds = new[]
             {
@@ -392,12 +393,14 @@ namespace Combolands.Archipelago
                     int got;
                     received.TryGetValue(name, out got);
                     var bundle = Array.IndexOf(bundles, name) >= 0;
-                    var asGift = bundle && kind.Title == "Gifts";
+                    var councilChain = string.Equals(name, Grants.CouncilItem, StringComparison.Ordinal);
+                    var asGift = (bundle || councilChain) && kind.Title == "Gifts";
                     if (asGift)
                     {
-                        // Copies after the first: the gift bundles.
-                        total -= 1;
-                        got = Math.Max(0, got - 1);
+                        // Copies after the unlock: gift bundles after one, Council Votes after the whole chain.
+                        var unlockCopies = councilChain ? Math.Max(1, Grants.CouncilChainLength) : 1;
+                        total -= unlockCopies;
+                        got = Math.Max(0, got - unlockCopies);
                         if (total <= 0) continue;
                     }
                     else if (bundle)
@@ -408,7 +411,8 @@ namespace Combolands.Archipelago
                     group.Total += total;
                     group.Done += got;
 
-                    var label = asGift ? Filler.Title(name) : ItemLabel(name, kind.Prefix);
+                    var giftName = councilChain ? Filler.Title(Filler.CouncilFavour) : Filler.Title(name);
+                    var label = asGift ? giftName : ItemLabel(name, kind.Prefix);
                     if (total > 1) label += "  " + got + "/" + total;
                     if (name == Grants.Blueprints && got < total)
                     {
@@ -416,7 +420,7 @@ namespace Combolands.Archipelago
                     }
                     var text = got >= total ? Paint(label, ItemColor, true) : Paint(label, got > 0 ? Theme.Ink : MutedColor, false);
                     // A hint reveals every copy, so hints and the button live on the unlock's line only.
-                    var key = asGift ? Filler.Title(name) : ItemLabel(name, kind.Prefix);
+                    var key = asGift ? giftName : ItemLabel(name, kind.Prefix);
                     // Paints sort together, basic before advanced, rather than by their first letter.
                     if (name == "Mechanic.BasicPaints") key = "Paints 1";
                     else if (name == "Mechanic.AdvancedPaints") key = "Paints 2";
@@ -497,8 +501,10 @@ namespace Combolands.Archipelago
         /// </summary>
         static void AddCouncilChain(ref Group group, Dictionary<string, int> pool, Dictionary<string, int> received)
         {
-            int total;
-            if (!pool.TryGetValue(Grants.CouncilItem, out total)) return;
+            int poolTotal;
+            if (!pool.TryGetValue(Grants.CouncilItem, out poolTotal)) return;
+            var chain = Grants.CouncilChainLength;
+            var total = chain > 0 ? Math.Min(poolTotal, chain) : poolTotal;
             int got;
             received.TryGetValue(Grants.CouncilItem, out got);
             got = Math.Min(got, total);

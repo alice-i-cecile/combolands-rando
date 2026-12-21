@@ -107,6 +107,8 @@ class CombolandsWorld(World):
             "council_order": list(self.council_order),
             # Which copies of that chain are favour packs instead of a councillor (row 109).
             "council_pack_steps": list(data.COUNCIL_PACK_STEPS),
+            # Unlock-chain length: later Progressive Council copies bank Council Votes (row 148).
+            "council_chain_copies": data.COUNCIL_COPIES,
             "required_pairs": list(self.required_pairs),
             "goal": self.options.goal.current_key,
             "rank_ups_required": data.RANK_UP_COUNT,
@@ -134,6 +136,7 @@ class CombolandsWorld(World):
         if self.options.council_rumours.value == 0:
             return []
         gifts = frozenset(data.display_item(name) for name in data.FILLER_WEIGHTS)
+        gifts |= {data.display_item(data.COUNCIL_ITEM)}
         mine = [
             location
             for location in self.multiworld.get_filled_locations()

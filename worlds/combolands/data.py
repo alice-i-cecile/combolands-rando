@@ -627,7 +627,8 @@ COUNCIL_PACK_STEPS: tuple[int, ...] = (2, 6)
 one with more than five. Sent in ``slot_data`` so the client cannot disagree."""
 
 COUNCIL_COPIES = 1 + len(COUNCILLOR_NAMES) - COUNCIL_OPENING + len(COUNCIL_PACK_STEPS)
-"""Copies shipped: the Council and its first three, one per remaining councillor, one per pack size."""
+"""Copies in the unlock chain: the Council and its first three, one per remaining councillor, one per pack
+size. Every copy after this is a banked Council Vote gift (DESIGN.md 13, row 148)."""
 
 
 def council_order(rng: Random) -> tuple[str, ...]:
@@ -713,7 +714,8 @@ FIXED_ITEM_COUNT = RANK_UP_COPIES + GUILD_POOL_COUNT + len(FIXED_ITEMS)
 
 def content_item_names(seeded_councillors: Sequence[str] = ()) -> tuple[str, ...]:
     """The Council chain: the Council and every councillor, as ``COUNCIL_COPIES`` copies of one
-    progressive item (row 86). Buildings and heirlooms come through the guild items.
+    progressive item (row 86). Buildings and heirlooms come through the guild items. Extra copies
+    past the chain are filler Council Votes, rolled by ``filler_items`` (row 148).
 
     ``seeded_councillors`` is kept for older callers and ignored: no councillor starts unlocked."""
     return (COUNCIL_ITEM,) * COUNCIL_COPIES
@@ -738,6 +740,11 @@ RUMOUR_ITEM = "Rumour"
 FILLER_ITEM = "Gold Purse"
 """+10 gold; also what core gets if it needs a spare item (DESIGN.md 13, row 39)."""
 
+COUNCIL_VOTE_FILLER = "Council Favour"
+"""Legacy filler token and item name (displayed "Council Vote"). New seeds roll this weight as extra
+``Progressive Council`` copies, whose excess past ``COUNCIL_COPIES`` banks a Council Vote (row 148);
+the literal item stays registered so old seeds and their sidecars keep working."""
+
 FILLER_WEIGHTS = MappingProxyType(
     {
         FILLER_ITEM: 4,
@@ -746,7 +753,7 @@ FILLER_WEIGHTS = MappingProxyType(
         PROGRESSIVE_MECHANICS["Dismisses"]: 2,
         PROGRESSIVE_MECHANICS["Potions"]: 3,
         PROGRESSIVE_MECHANICS["BuildingSupplies"]: 3,
-        "Council Favour": 4,
+        COUNCIL_VOTE_FILLER: 4,
         "Extra Week": 1,
         RUMOUR_ITEM: 2,
         # Row 92: granted through the game's own quest-reward paths.
@@ -755,8 +762,9 @@ FILLER_WEIGHTS = MappingProxyType(
         "Free Pack": 3,
     }
 )
-"""What pads the pool up to the location count, and how often. Council Favour is a vote for a random
-councillor the player has; Extra Week adds one to the current stage (row 62)."""
+"""What pads the pool up to the location count, and how often. The Council Vote weight rolls extra
+Progressive Council copies past the unlock chain, so all ordinary councillors must arrive first (row
+148). Extra Week adds one to the current stage (row 62)."""
 
 
 ITEM_NAME_GROUPS: Mapping[str, frozenset[str]] = MappingProxyType(
@@ -781,11 +789,16 @@ ITEM_NAME_GROUPS: Mapping[str, frozenset[str]] = MappingProxyType(
 
 
 def filler_items(count: int, rng: Random | None = None, rumours: bool = True) -> tuple[str, ...]:
-    """``count`` weighted filler items, or plain Gold Purses without an ``rng``."""
+    """``count`` weighted filler items, or plain Gold Purses without an ``rng``.
+
+    The Council Favour weight becomes extra ``Progressive Council`` copies, which the client banks as
+    Council Votes once the unlock chain is complete (row 148).
+    """
     if rng is None:
         return (FILLER_ITEM,) * count
     weights = {name: weight for name, weight in FILLER_WEIGHTS.items() if rumours or name != RUMOUR_ITEM}
-    return tuple(rng.choices(tuple(weights), tuple(weights.values()), k=count))
+    rolled = rng.choices(tuple(weights), tuple(weights.values()), k=count)
+    return tuple(COUNCIL_ITEM if name == COUNCIL_VOTE_FILLER else name for name in rolled)
 
 
 def item_pool(

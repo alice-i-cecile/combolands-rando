@@ -61,7 +61,7 @@ namespace Combolands.Archipelago
             return Grants.MechanicPrefix + mechanic;
         }
 
-        static int ReceivedCount(string item)
+        static int RawCount(string item)
         {
             var count = 0;
             var received = ApState.Data.Received;
@@ -72,7 +72,15 @@ namespace Combolands.Archipelago
         /// <summary>Copies that are gifts rather than the unlock.</summary>
         static int Gifts(string item)
         {
-            return Math.Max(0, ReceivedCount(item) - (Unlocks.ContainsKey(item) ? 1 : 0));
+            if (string.Equals(item, CouncilFavour, StringComparison.Ordinal))
+            {
+                // Row 148: new seeds bank Council Votes as Progressive Council copies past the unlock
+                // chain; the literal Council Favour item remains for older seeds.
+                var chain = Grants.CouncilChainLength;
+                var excess = chain > 0 ? Math.Max(0, RawCount(Grants.CouncilItem) - chain) : 0;
+                return RawCount(item) + excess;
+            }
+            return Math.Max(0, RawCount(item) - (Unlocks.ContainsKey(item) ? 1 : 0));
         }
 
         internal static string Describe(string item)

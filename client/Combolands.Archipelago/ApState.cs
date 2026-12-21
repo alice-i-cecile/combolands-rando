@@ -90,6 +90,9 @@ namespace Combolands.Archipelago
         /// <summary>Which Progressive Council copies are favour packs instead of a councillor (row 109).</summary>
         public List<int> CouncilPackSteps = new List<int>();
 
+        /// <summary>Unlock-chain length of Progressive Council; extra copies bank Council Votes (row 148).</summary>
+        public int CouncilChainCopies;
+
         /// <summary>The current run's counters as of the game's last save (RunProgress).</summary>
         public RunCounters Run = new RunCounters();
         public int RumoursRevealed;

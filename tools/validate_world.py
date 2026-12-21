@@ -313,7 +313,14 @@ def check_item_pools(data: ModuleType) -> str:
                 f"{context}: councillors and the Council come only through the Progressive Council (row 86)",
             )
             council = sum(name == data.COUNCIL_ITEM for name in pool)
-            require(council == data.COUNCIL_COPIES, f"{context}: {council} Progressive Council copies")
+            require(
+                council >= data.COUNCIL_COPIES,
+                f"{context}: {council} Progressive Council copies; need the {data.COUNCIL_COPIES}-copy unlock chain",
+            )
+            require(
+                "Council Favour" not in pool,
+                f"{context}: literal Council Favour items are retired in favour of extra Progressive Council copies (row 148)",
+            )
 
             # Every seed ships every mechanic (DESIGN.md 13, row 23), so none is ever free.
             missing_mechanics = sorted(set(data.MECHANIC_ITEMS) - set(pool))

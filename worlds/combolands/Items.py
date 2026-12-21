@@ -60,11 +60,17 @@ def create_all_items(world: CombolandsWorld) -> None:
     assert all(data.display_item(name) in ITEM_NAME_TO_ID for name in item_names), "unregistered item name in pool"
     bundles = frozenset(data.PROGRESSIVE_MECHANICS.values()) | {data.BLUEPRINTS_ITEM}
     seen: set[str] = set()
+    council_copies = 0
     for name in item_names:
         item = create_item(world, name)
         # Only the copy that unlocks the mechanic matters to logic; later ones are filler bundles or blueprint packs.
         if name in bundles and name in seen:
             item.classification = ItemClassification.filler
+        # The first COUNCIL_COPIES copies unlock the Council chain; later copies are banked Council Votes.
+        if name == data.COUNCIL_ITEM:
+            council_copies += 1
+            if council_copies > data.COUNCIL_COPIES:
+                item.classification = ItemClassification.filler
         seen.add(name)
         world.multiworld.itempool.append(item)
 

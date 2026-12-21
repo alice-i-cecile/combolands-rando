@@ -288,6 +288,7 @@ namespace Combolands.Archipelago
                     ApState.Data.Rumours = slotData.Rumours ?? new List<RumourData>();
                     ApState.Data.CouncilOrder = slotData.CouncilOrder ?? new List<string>();
                     ApState.Data.CouncilPackSteps = slotData.CouncilPackSteps ?? new List<int>();
+                    ApState.Data.CouncilChainCopies = Math.Max(0, slotData.CouncilChainCopies);
                     ApState.Data.BankRechargeWins = Math.Max(0, slotData.BankRechargeWins);
                     ApState.Data.RumourRate = slotData.RumourRate;
                     ApState.Save();
