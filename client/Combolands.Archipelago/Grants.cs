@@ -289,11 +289,8 @@ namespace Combolands.Archipelago
             }
         }
 
-        /// <summary>
-        /// Row 148: how many Progressive Council copies unlock the Council, all ordinary councillors and the
-        /// favour packs. Later copies are banked Council Votes. Fallback for older seeds computes the same
-        /// length from the chain's parts.
-        /// </summary>
+        /// <summary>Row 148: how many Progressive Council copies unlock the Council, all ordinary councillors and the
+        /// favour packs. Later copies are banked Council Votes.</summary>
         internal static int CouncilChainLength
         {
             get

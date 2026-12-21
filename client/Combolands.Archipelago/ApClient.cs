@@ -50,16 +50,16 @@ namespace Combolands.Archipelago
         /// <summary>Which copies of that chain are favour packs: Small, then Big (row 109).</summary>
         [JsonProperty("council_pack_steps")] public List<int> CouncilPackSteps { get; set; }
 
-        /// <summary>Unlock copies of Progressive Council; later copies bank Council Votes (row 148). 0: older seed.</summary>
+        /// <summary>Unlock copies of Progressive Council; later copies bank Council Votes (row 148).</summary>
         [JsonProperty("council_chain_copies")] public int CouncilChainCopies { get; set; }
 
-        /// <summary>Unlock copies of Progressive Paints; later copies bank Free Paint gifts (row 149). 0: older seed.</summary>
+        /// <summary>Unlock copies of Progressive Paints; later copies bank Free Paint gifts (row 149).</summary>
         [JsonProperty("paint_unlock_copies")] public int PaintUnlockCopies { get; set; }
 
-        /// <summary>Active Shop Cache checks (row 152); 0 in old seeds: 10.</summary>
+        /// <summary>Active Shop Cache checks (row 152).</summary>
         [JsonProperty("shop_cache_count")] public int ShopCacheCount { get; set; }
 
-        /// <summary>Active Council Reward checks (row 152); 0 in old seeds: 20.</summary>
+        /// <summary>Active Council Reward checks (row 152).</summary>
         [JsonProperty("council_reward_count")] public int CouncilRewardCount { get; set; }
 
         /// <summary>Internal -> readable item and location names (row 88); absent before it.</summary>
@@ -68,7 +68,7 @@ namespace Combolands.Archipelago
         /// <summary>Claimed bank gifts come back every this many wins (row 89); 0 or absent: never.</summary>
         [JsonProperty("bank_recharge_wins")] public int BankRechargeWins { get; set; }
 
-        /// <summary>Row 96: "off", "sparse", "normal" or "generous"; absent in older seeds.</summary>
+        /// <summary>Row 96: "off", "sparse", "normal" or "generous".</summary>
         [JsonProperty("rumour_rate")] public string RumourRate { get; set; }
 
         /// <summary>Step order of the progressive guild items: "major" and "neutral".</summary>

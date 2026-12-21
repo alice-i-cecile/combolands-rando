@@ -5,9 +5,8 @@ namespace Combolands.Archipelago
 {
     /// <summary>
     /// Readable item and location names (DESIGN 13, row 88). The world shows Archipelago and the other
-    /// players "Heirloom Slot" and "Win 3 Runs"; the client keeps its internal "Slot.Heirloom" and
-    /// "Wins.3" everywhere and translates at the network edge, with the table from slot_data. Seeds
-    /// from before row 88 send no table, and every name passes through unchanged.
+    /// players "Heirloom Slot" and "Win with Civic + Maritime"; the client keeps internal names like
+    /// "Slot.Heirloom" everywhere and translates at the network edge with the table from slot_data.
     /// </summary>
     internal static class Names
     {

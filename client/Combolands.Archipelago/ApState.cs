@@ -80,7 +80,7 @@ namespace Combolands.Archipelago
         /// <summary>Row 89: the bank recharges every this many wins (slot_data; 0 = never), and the wins so far.</summary>
         public int BankRechargeWins;
 
-        /// <summary>Row 96 rumour rate from slot_data; null for older seeds (every request reveals one).</summary>
+        /// <summary>Row 96 rumour rate from slot_data.</summary>
         public string RumourRate;
         public int WinsSinceRecharge;
 
@@ -96,7 +96,7 @@ namespace Combolands.Archipelago
         /// <summary>Unlock-chain length of Progressive Paints; extra copies bank Free Paint gifts (row 149).</summary>
         public int PaintUnlockCopies;
 
-        /// <summary>Active Shop Cache / Council Reward check counts (row 152; 0 = old-seed defaults).</summary>
+        /// <summary>Active Shop Cache / Council Reward check counts (row 152).</summary>
         public int ShopCacheCount;
         public int CouncilRewardCount;
 

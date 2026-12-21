@@ -959,8 +959,6 @@ def display_location(name: str) -> str:
         return "Request: " + QUEST_WORDING.get(rest, _spaced(rest))
     if kind == "Faction":
         return "Win with " + _player_words(rest)
-    if kind == "Wins":
-        return f"Win {rest} Run" + ("" if rest == "1" else "s")
     if kind == "Endless":
         return f"Finish {rest} Endless stage" + ("" if rest == "1" else "s")
     if kind == "Temple":

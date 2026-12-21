@@ -199,13 +199,7 @@ namespace Combolands.Archipelago
         /// <summary>"The Admiral whispers", from a councillor the player has, for flavour.</summary>
         static string Speaker()
         {
-            // The Council chain (row 86) names its members; older seeds sent councillors as items.
             var councillors = new List<string>(Grants.CouncilMembers());
-            if (ApState.Data.SeededCouncillors != null) councillors.AddRange(ApState.Data.SeededCouncillors);
-            foreach (var item in ApState.Data.Received)
-            {
-                if (item.StartsWith("Councillor.", StringComparison.Ordinal)) councillors.Add(item.Substring("Councillor.".Length));
-            }
             if (councillors.Count == 0) return "A Council rumour";
             return Whispering(councillors[UnityEngine.Random.Range(0, councillors.Count)]);
         }
