@@ -96,7 +96,9 @@ namespace Combolands.Archipelago
         static readonly HashSet<string> Expanded = new HashSet<string>(StringComparer.Ordinal);
         static Vector2 _scroll;
 
-        // Order and titles of the location groups, by name prefix.
+        // Order and titles of the location groups, by name prefix. A group can collect several
+        // prefixes with '|'; Temple, Collections, Secret guilds and Challenges share the bottom
+        // Challenges group (row 151).
         static readonly string[][] LocationGroups =
         {
             new[] { "Pair.", "Pairs" },
@@ -106,20 +108,33 @@ namespace Combolands.Archipelago
             new[] { "Faction.", "Guild wins" },
             new[] { "Wins.", "Win count" },
             new[] { "Endless.", "Endless" },
-            new[] { "Temple.", "Temple" },
-            new[] { "Collection.", "Collections" },
             new[] { "Score.", "Run score" },
             new[] { "Hold.", "Stockpiles" },
-            new[] { "Unlock.", "Secret guilds" },
             new[] { "Council.", "Councillor top tiers" },
             new[] { "Clear.", "Full clears" },
             new[] { "Reward.", "Council rewards" },
             new[] { "Buildings.", "Buildings on the map" },
             new[] { "Activations.", "Triggers in one week" },
             new[] { "Multiplier.", "Building multiplier" },
-            new[] { "Challenge.", "Challenges" },
             new[] { "Cache.", "Shop caches" },
+            new[] { "Temple.|Collection.|Unlock.|Challenge.", "Challenges" },
         };
+
+        static string[] Prefixes(string descriptor)
+        {
+            return descriptor.Split('|');
+        }
+
+        /// <summary>The first prefix in <paramref name="descriptor"/> matching <paramref name="name"/>, or null.</summary>
+        static string MatchPrefix(string descriptor, string name)
+        {
+            var prefixes = Prefixes(descriptor);
+            for (var i = 0; i < prefixes.Length; i++)
+            {
+                if (name.StartsWith(prefixes[i], StringComparison.Ordinal)) return prefixes[i];
+            }
+            return null;
+        }
 
         static void DrawChecksTab()
         {
@@ -133,18 +148,19 @@ namespace Combolands.Archipelago
             var groups = new List<Group>();
             for (var g = 0; g < LocationGroups.Length; g++)
             {
-                var prefix = LocationGroups[g][0];
+                var descriptor = LocationGroups[g][0];
                 var open = Expanded.Contains(LocationGroups[g][1]);
                 var group = new Group { Title = LocationGroups[g][1], Lines = new List<Row>() };
                 var done = new List<Row>();
                 var readings = new HashSet<string>(StringComparer.Ordinal);
-                var ordered = prefix == "Buildings." ? InRungOrder(all, prefix)
-                    : prefix == "Pair." || prefix == "Faction." ? InGuildOrder(all, prefix)
+                var ordered = descriptor == "Buildings." ? InRungOrder(all, descriptor)
+                    : descriptor == "Pair." || descriptor == "Faction." ? InGuildOrder(all, descriptor)
                     : all;
                 for (var i = 0; i < ordered.Count; i++)
                 {
                     var name = ordered[i];
-                    if (!name.StartsWith(prefix, StringComparison.Ordinal)) continue;
+                    var prefix = MatchPrefix(descriptor, name);
+                    if (prefix == null) continue;
 
                     group.Total++;
                     if (ApState.IsDone(name))
@@ -157,7 +173,7 @@ namespace Combolands.Archipelago
                                                  (Hints.HoldsProgression(name) ? "   " + Paint("important", ItemColor, true) : ""),
                                                  key: LocationLabel(name, prefix, false)));
                 }
-                if (Array.IndexOf(AlphabeticalLocationGroups, prefix) >= 0)
+                if (Array.IndexOf(AlphabeticalLocationGroups, descriptor) >= 0)
                 {
                     SortRows(group.Lines, 0);
                     SortRows(done, 0);
@@ -248,7 +264,8 @@ namespace Combolands.Archipelago
             if (string.IsNullOrEmpty(name)) return name;
             for (var g = 0; g < LocationGroups.Length; g++)
             {
-                if (name.StartsWith(LocationGroups[g][0], StringComparison.Ordinal)) return LocationLabel(name, LocationGroups[g][0], false);
+                var prefix = MatchPrefix(LocationGroups[g][0], name);
+                if (prefix != null) return LocationLabel(name, prefix, false);
             }
             return name;
         }
