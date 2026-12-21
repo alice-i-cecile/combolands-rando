@@ -129,6 +129,9 @@ class CombolandsWorld(World):
             "rumour_rate": self.options.council_rumours.current_key,
             # Claimed bank gifts come back every this many wins (row 89).
             "bank_recharge_wins": data.BANK_RECHARGE_WINS,
+            # Active check counts; old seeds without these use 10 caches / 20 rewards (row 152).
+            "shop_cache_count": data.SHOP_CACHE_COUNT,
+            "council_reward_count": data.COUNCIL_REWARD_COUNT,
             # Internal -> readable item and location names, for the client's network edge (row 88).
             "display_names": data.display_names(),
         }

@@ -6,9 +6,9 @@ using HarmonyLib;
 namespace Combolands.Archipelago
 {
     /// <summary>
-    /// Council rewards (DESIGN 13, row 91): when the Council offers its three requests, the hard one
+    /// Council rewards (DESIGN 13, rows 91 and 152): when the Council offers its three requests, the hard one
     /// has a 30% chance to pay an Archipelago item instead of its gold, pack, blueprint or heirloom, while any of the seed's
-    /// twenty <c>Reward.Council.NN</c> locations remain. Which one is drawn at random when the request is
+    /// <c>Reward.Council.NN</c> locations remain. Which one is drawn at random when the request is
     /// offered, so the request can name its item (row 138); one not taken goes back.
     ///
     /// The mark lives in the reward itself, so it survives the game's save and reload (a saved quest
@@ -19,7 +19,10 @@ namespace Combolands.Archipelago
     /// </summary>
     internal static class CouncilRewards
     {
-        internal const int Count = 20;
+        internal static int Count
+        {
+            get { return Ids.CouncilRewardCount; }
+        }
         const int Marker = -7091;
         const float OfferChance = 0.3f;
         const int HardDifficulty = 3;

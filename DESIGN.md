@@ -232,7 +232,7 @@ Semantics matter more than names. **All win-checks are "at least":** winning at 
 | **Milestone at rank** | 9 | Reach milestone *i* at rank ≥ *i+1* | One per rank of the climb — see below |
 | **Quest type** | 10 | Complete each council quest the game can offer (row 107) | One-shot per type. Several (`UseSpells`, `BuildBlueprints` and others) **require a mechanic item**, giving mechanics real logic weight |
 | **Endless** | 1 | Reach endless | Deliberately one check: depth checks would pay for time in the degenerate endgame |
-| **Shop caches** | 10 | Buy an AP item from a shop | Missable, `EXCLUDED` from progression — §8 |
+| **Shop caches** | 20 | Buy an AP item from a shop | Missable, `EXCLUDED` from progression — §8 |
 | **Ruins caches** | *(v2)* | Activate a ruins-style AP item on the map | §8. Deferred: needs map-data surgery, and vanilla already gets it wrong |
 | **Full clear** | 2 | Win all 21 pairs; win all 21 at rank 10 | `WinAll21Combos`, `WinAll21CombosRank10` |
 
@@ -342,7 +342,7 @@ Both are **one-shot locations that hold an AP item** — the player spends in-ga
 the classic shop-location pattern, and it is the strongest part of your idea: it turns currency,
 which otherwise has no cross-run meaning, into AP progress.
 
-- **Shop caches: 10 per seed, on the normal shop roll, genuinely missable.** No scheduling, no
+- **Shop caches: 20 per seed, on the normal shop roll, genuinely missable.** No scheduling, no
   guarantee, no rate limiting. Each appears as an ordinary shop option; buying it consumes it forever.
 - *(Superseded by row 139: an unbought cache returns, so none can be lost, and they may now hold
   progression other than difficulties and the Council.)* **Safety guard (required):** a missable location must never hold a **progression** item, or the
@@ -429,7 +429,7 @@ Rank.<n>                  10   Rank.7                         rule: 6 rank items
 Milestone.<M>              9   Milestone.Hamlet               rule: True
 MilestoneAtRank.<M>        9   MilestoneAtRank.Hamlet         rule: (rank(M) - 1) rank items
 Quest.<Type>              12   Quest.UseSpells                rule: True ∧ Mechanic.Potions
-Faction.<G>                9   Faction.Arcane                 rule: Guild GCache.Shop.<01..10>       10   Cache.Shop.03                  rule: True
+Faction.<G>                9   Faction.Arcane                 rule: Guild GCache.Shop.<01..20>       20   Cache.Shop.03                  rule: True (01-10 original ids; 11-20 appended, row 152)
 Endless.Reach              1   Endless.Reach                  rule: Mechanic.Endless
 Clear.AllPairs             1   Clear.AllPairs                 rule: all 21 Pair locations
 Clear.AllPairsRank10       1   Clear.AllPairsRank10           rule: all 21 Pair ∧ Rank.10
@@ -750,6 +750,7 @@ skill gates (orthogonal ladders).
 | 149 | Progressive Paints and Free Paint gifts | **One `Progressive Paints` chain replaces `BasicPaints` and `AdvancedPaints`, and some filler gift weight moves to paint copies** (Alice, 2026-12-20: paints are hard to unlock). Copy 1 unlocks Basic Paints, copy 2 unlocks Advanced Paints, and every copy after 2 banks a **Free Paint** gift (a random currently valid paint consumable); the two unlock copies are progression, extras filler. One copy is requested in `early_items`, so Basic Paints opens early. Filler weight moves to `Progressive Paints: 3` from Gold Purse 4→3, Council Vote 4→3 and Free Pack 3→2 (Free Heirloom stays 2; total unchanged). Client: `slot_data.paint_unlock_copies` (fallback 2), first copies add the `BasicPaints`/`AdvancedPaints` mechanics (Rainbow/Ghost mapping unchanged), excess copies show as Free Paint in Bank and Gifts, and claiming rolls any valid paint from `ConsumablesPool.GetPaintRoll` after RefreshPool (payoff gates still apply) into a free consumable slot; waits for Basic Paints and Building Supplies. Items tab shows Paints n/2. Legacy `Mechanic.BasicPaints`/`AdvancedPaints` stay registered and still work for old seeds. *(Implemented 2026-12-20; world validates, client builds clean, fresh seed generated.)* |
 | 150 | Mechanic unlocks are never filler | **Every mechanic unlock item is progression-classified, even when no access rule names it** (Alice, 2026-12-20: `Complete Milestones Early` was sitting on the x100 multiplier check in her run; she had to hint for it). `Items._PROGRESSION_ITEMS` now includes `MECHANIC_ITEMS` alongside the logic-required mechanics, so single unlocks (`ChooseWhenToEndMilestone`, `GoldPerWeekEarly`, `Skip`, `ShopRefresh`, legacy paints) cannot land on `EXCLUDED` locations; extra copies of progressive mechanics remain filler via the existing per-copy overrides (`bundles`, Council past 13, Paints past 2). No placement or rule change for extra copies. *(Implemented 2026-12-20; world validates, fresh seed generated.)* |
 | 151 | Checks tab groups Challenges at the bottom | **Collections, Secret guilds, Temple and Challenges merge into one Challenges group at the bottom of the Checks tab** (Alice, 2026-12-20), below Shop caches; the separate Temple, Collections and Secret guilds headers are gone. Rows keep their original wording, hints and progress readings; only the grouping/order changes. Client-side display only, no new seed needed. *(Implemented 2026-12-20; client builds clean.)* |
+| 152 | Cache/reward balance | **20 Shop Caches and 10 Council Rewards** (Alice, 2026-12-20: caches are much easier, so roughly twice as many). Total locations stay 172: 10 Council Reward checks become 10 extra Shop Cache checks. `Cache.Shop.11-20` are appended after every existing registry id so no old location id moves; `Reward.Council.11-20` are retired (registered but not created). Active caches keep `RULE_ALWAYS` and stay in `SLOW_LOCATIONS`; active rewards still need the Council. Client reads `slot_data.shop_cache_count` and `council_reward_count`, falling back to 10/20 for old seeds, so both old and new rooms pick the right number of cache/reward locations. Supersedes row 91's 20 reward count and updates the counts in row 139. *(Implemented 2026-12-20; world validates, fresh seed generated, client builds clean.)* |
 
 **No design questions remain.** The design is complete. What stands between this and code is one
 unverified technical task: extracting `GuildUnlockConfig` (§18.1).
@@ -771,7 +772,7 @@ Nothing open.
 
 Retired or never built as options — do not put them in a yaml: `item_bias` (retired, row 30),
 `include_ruins` (§8, v2), `deathlink` (§10), and `caches` / `endless_checks`, whose counts are fixed in
-`data.py` (10 shop caches; Endless depths 1, 3, 5, 10, 15). Archipelago **silently ignores** option
+`data.py` (20 shop caches, 10 council rewards; Endless depths 1, 3, 5, 10, 15). Archipelago **silently ignores** option
 names it does not know, so a typo runs a seed on the defaults without complaint.
 
 ## 15. Save-state policy — decided

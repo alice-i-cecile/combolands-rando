@@ -96,6 +96,10 @@ namespace Combolands.Archipelago
         /// <summary>Unlock-chain length of Progressive Paints; extra copies bank Free Paint gifts (row 149).</summary>
         public int PaintUnlockCopies;
 
+        /// <summary>Active Shop Cache / Council Reward check counts (row 152; 0 = old-seed defaults).</summary>
+        public int ShopCacheCount;
+        public int CouncilRewardCount;
+
         /// <summary>The current run's counters as of the game's last save (RunProgress).</summary>
         public RunCounters Run = new RunCounters();
         public int RumoursRevealed;

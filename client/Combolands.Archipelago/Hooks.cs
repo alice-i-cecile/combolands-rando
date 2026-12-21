@@ -19,7 +19,24 @@ namespace Combolands.Archipelago
         internal const int RankCount = 10;
         internal const int TopRank = 10;
 
-        internal const int ShopCacheCount = 10;
+        const int DefaultShopCacheCount = 10;
+        const int DefaultCouncilRewardCount = 20;
+        internal static int ShopCacheCount
+        {
+            get
+            {
+                var sent = ApState.Data.ShopCacheCount;
+                return sent > 0 ? sent : DefaultShopCacheCount;
+            }
+        }
+        internal static int CouncilRewardCount
+        {
+            get
+            {
+                var sent = ApState.Data.CouncilRewardCount;
+                return sent > 0 ? sent : DefaultCouncilRewardCount;
+            }
+        }
 
         /// <summary>The win ladder is <c>Wins.1</c> .. <c>Wins.22</c>: the Nth victory in this slot.</summary>
         internal const int WinCount = 22;

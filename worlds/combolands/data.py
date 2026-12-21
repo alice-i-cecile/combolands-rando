@@ -146,10 +146,17 @@ QUEST_TYPES: tuple[str, ...] = (
     "TransformBuildings",
 )
 
-SHOP_CACHE_COUNT = 10
-CACHE_LOCATIONS: tuple[str, ...] = tuple(
-    f"Cache.Shop.{index:02d}" for index in range(1, SHOP_CACHE_COUNT + 1)
+SHOP_CACHE_COUNT = 20
+_LEGACY_SHOP_CACHE_COUNT = 10
+_LEGACY_CACHE_LOCATIONS: tuple[str, ...] = tuple(
+    f"Cache.Shop.{index:02d}" for index in range(1, _LEGACY_SHOP_CACHE_COUNT + 1)
 )
+_ADDED_CACHE_LOCATIONS: tuple[str, ...] = tuple(
+    f"Cache.Shop.{index:02d}" for index in range(_LEGACY_SHOP_CACHE_COUNT + 1, SHOP_CACHE_COUNT + 1)
+)
+CACHE_LOCATIONS: tuple[str, ...] = _LEGACY_CACHE_LOCATIONS + _ADDED_CACHE_LOCATIONS
+"""Shop cache locations. Cache.Shop.01-10 keep their original ids; 11-20 are appended at the end
+of the registry so no existing location id moves (row 152)."""
 
 FACTION_LOCATIONS: tuple[str, ...] = tuple(f"Faction.{guild}" for guild in MAJOR_GUILDS)
 """Win with each major guild. Arcane and Rogues have ``Unlock.<G>`` instead (row 106)."""
@@ -159,12 +166,15 @@ WIN_COUNT_LOCATIONS: tuple[str, ...] = tuple(f"Wins.{count}" for count in range(
 """Retired (DESIGN.md 13, rows 24 and 37 → 90+): the 1st..16th victory. Kept in the id registry so
 later ids stay put; never created in a seed. The client still sends them for older seeds."""
 
-COUNCIL_REWARD_COUNT = 20
-COUNCIL_REWARD_LOCATIONS: tuple[str, ...] = tuple(
-    f"Reward.Council.{index:02d}" for index in range(1, COUNCIL_REWARD_COUNT + 1)
+COUNCIL_REWARD_COUNT = 10
+_ALL_COUNCIL_REWARD_LOCATIONS: tuple[str, ...] = tuple(
+    f"Reward.Council.{index:02d}" for index in range(1, 21)
 )
+COUNCIL_REWARD_LOCATIONS: tuple[str, ...] = _ALL_COUNCIL_REWARD_LOCATIONS[:COUNCIL_REWARD_COUNT]
+RETIRED_COUNCIL_REWARD_LOCATIONS: tuple[str, ...] = _ALL_COUNCIL_REWARD_LOCATIONS[COUNCIL_REWARD_COUNT:]
 """A hard council request that pays an Archipelago item instead of its reward (row 91), drawn at
-random from those left, so all are equally easy and need only the Council (row 138)."""
+random from those left, so all are equally easy and need only the Council (row 138). Rewards 11-20
+are retired (still registered, ids reserved); row 152 rebalances 20 caches to 10 rewards."""
 
 
 CHALLENGE_LOCATIONS: tuple[str, ...] = ("Challenge.BanAll", "Challenge.NineGuilds")
@@ -299,7 +309,7 @@ _REGISTRY_ORDER: tuple[str, ...] = (
     + MILESTONE_LOCATIONS
     + tuple(f"Quest.{quest}" for quest in QUEST_TYPES)
     + FACTION_LOCATIONS
-    + CACHE_LOCATIONS
+    + _LEGACY_CACHE_LOCATIONS
     + SPECIAL_LOCATIONS
     + WIN_COUNT_LOCATIONS
     + ENDLESS_DEPTH_LOCATIONS
@@ -313,17 +323,20 @@ _REGISTRY_ORDER: tuple[str, ...] = (
     ))
     + HOLD_LOCATIONS
     + SCORE_LOCATIONS
-    + COUNCIL_REWARD_LOCATIONS
+    + _ALL_COUNCIL_REWARD_LOCATIONS
     + CHALLENGE_LOCATIONS
     + _FIRST_BUILDING_LOCATIONS
     + ACTIVATION_LOCATIONS
     + MULTIPLIER_LOCATIONS
     + LATER_CHALLENGE_LOCATIONS
     + _ADDED_BUILDING_LOCATIONS
+    + _ADDED_CACHE_LOCATIONS
 )
 """Every location ever registered, in id order.  Append-only: location ids are positional."""
 
-RETIRED_LOCATIONS: frozenset[str] = frozenset(WIN_COUNT_LOCATIONS + RETIRED_BUILDING_LOCATIONS)
+RETIRED_LOCATIONS: frozenset[str] = frozenset(
+    WIN_COUNT_LOCATIONS + RETIRED_BUILDING_LOCATIONS + RETIRED_COUNCIL_REWARD_LOCATIONS
+)
 """Registered (their ids stay reserved) but no longer created in a seed."""
 
 LOCATION_ORDER: tuple[str, ...] = tuple(name for name in _REGISTRY_ORDER if name not in RETIRED_LOCATIONS)
@@ -456,7 +469,7 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
         rules[f"Faction.{guild}"] = RuleSpec(RULE_GUILDS, guilds=(guild,))
 
     # A cache takes a shop card's place; heirloom cards are dealt from the start (row 80).
-    for location in CACHE_LOCATIONS:
+    for location in _LEGACY_CACHE_LOCATIONS:
         rules[location] = RuleSpec(RULE_ALWAYS)
 
     rules[CLEAR_ALL_PAIRS_LOCATION] = RuleSpec(RULE_ALL_PAIRS)
@@ -565,6 +578,8 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
     rules["Challenge.BigStack"] = RuleSpec(RULE_ITEMS, items=(mechanic_item("Blueprints"),))
     rules["Challenge.NoShop"] = RuleSpec(RULE_ALWAYS)
     for location in _ADDED_BUILDING_LOCATIONS:
+        rules[location] = RuleSpec(RULE_ALWAYS)
+    for location in _ADDED_CACHE_LOCATIONS:
         rules[location] = RuleSpec(RULE_ALWAYS)
     return rules
 

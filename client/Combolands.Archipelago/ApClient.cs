@@ -56,6 +56,12 @@ namespace Combolands.Archipelago
         /// <summary>Unlock copies of Progressive Paints; later copies bank Free Paint gifts (row 149). 0: older seed.</summary>
         [JsonProperty("paint_unlock_copies")] public int PaintUnlockCopies { get; set; }
 
+        /// <summary>Active Shop Cache checks (row 152); 0 in old seeds: 10.</summary>
+        [JsonProperty("shop_cache_count")] public int ShopCacheCount { get; set; }
+
+        /// <summary>Active Council Reward checks (row 152); 0 in old seeds: 20.</summary>
+        [JsonProperty("council_reward_count")] public int CouncilRewardCount { get; set; }
+
         /// <summary>Internal -> readable item and location names (row 88); absent before it.</summary>
         [JsonProperty("display_names")] public Dictionary<string, Dictionary<string, string>> DisplayNames { get; set; }
 

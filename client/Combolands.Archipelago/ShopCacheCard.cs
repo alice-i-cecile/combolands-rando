@@ -10,8 +10,8 @@ using UnityEngine.UI;
 namespace Combolands.Archipelago
 {
     /// <summary>
-    /// Shop caches (DESIGN 8 and 13, row 110): ten one-shot locations, bought with in-game gold as an
-    /// ordinary shop card.
+    /// Shop caches (DESIGN 8 and 13, rows 110 and 152): the seed's one-shot locations, bought with
+    /// in-game gold as an ordinary shop card.
     ///
     /// When the shop is stocked there is a chance that a cache takes one of its card slots. The game has
     /// no card type for it and ShopSingle.Init needs real game data, so the last card it dealt is
