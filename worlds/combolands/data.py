@@ -230,9 +230,10 @@ Chests, 50 Flowers, no Nature left on the map, 20 connected quays, 5 Hazards. Ro
 three copies of one heirloom held, and 10 gold from one Furniture payout. Rows 128-130:
 a Hazard at range 8, a blueprint with 20 charges, and a win with nothing bought."""
 
-_ADDED_CHALLENGE_LOCATIONS: tuple[str, ...] = ("Challenge.BrownGold",)
-"""Row 154: appended after every existing location id so older ids stay put. Produce 5 or more Manure in
-one week; filler-only like the other challenges."""
+_ADDED_CHALLENGE_LOCATIONS: tuple[str, ...] = ("Challenge.BrownGold", "Challenge.Nomadic")
+"""Rows 154-155: appended after every existing location id so older ids stay put. Brown Gold: produce
+5 or more Manure in one week; Nomadic: have 5 or more Nomad's Wagons at once. Filler-only like the
+other challenges."""
 
 HARD_EXCLUDED_LOCATIONS: tuple[str, ...] = CHALLENGE_LOCATIONS + LATER_CHALLENGE_LOCATIONS + _ADDED_CHALLENGE_LOCATIONS + (
     "Multiplier.25",
@@ -588,6 +589,8 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
         rules[location] = RuleSpec(RULE_ALWAYS)
     # Brown Gold (row 154): SheepFarm creates Manure; needs Agricultural (whole track if tiers shuffle).
     rules["Challenge.BrownGold"] = needs("Agricultural", "Guild")
+    # Nomadic (row 155): Nomad's Wagon is an Arcane guild building, draftable after a Wizard vote.
+    rules["Challenge.Nomadic"] = earned["Wizard"]
     return rules
 
 
@@ -1052,6 +1055,7 @@ def display_location(name: str) -> str:
             "BigStack": "Hold a Blueprint with 20 Charges",
             "NoShop": "Win Without Buying Anything from the Shop",
             "BrownGold": "Produce 5 Manure in One Week",
+            "Nomadic": "Have 5 Nomad's Wagons at Once",
         }[rest]
     if kind == "Buildings":
         return "Fill the Map" if rest == "Fill" else f"Have {rest} Buildings at Once"

@@ -19,6 +19,7 @@ until the seed is finished.
 - **Cache/reward balance** (Alice, 2026-12-20): Shop Caches are much easier than Council Rewards, so the world now has **20 Shop Caches / 10 Council Rewards** (2:1), total locations unchanged. Cache.Shop.11-20 appended; Reward.Council.11-20 retired; client reads counts from slot_data with old 10/20 defaults.
 - **Long hint tooltip height** (Alice, 2026-12-20): the tooltip measured at its unwrapped width, so long text did not wrap and its height stayed one line. **Fixed (row 153):** width is capped at the window width and height is measured with `CalcHeight` at that width.
 - **New challenge idea: Brown Gold** (Alice, 2026-12-20): produce 5 or more units of Manure in a single week. **Implemented (row 154):** `Challenge.BrownGold`, filler-only, counted from Manure creations per turn.
+- **New challenge idea: Nomadic** (Alice, 2026-12-20): have 5 or more Nomad's Wagons at once. **Implemented (row 155):** `Challenge.Nomadic`, filler-only, counted from map buildings at end of turn and gated on the Wizard/Arcane route.
 
 ## 2026-12-18 — new multiworld (room `58818`, slot `Alice`)
 
