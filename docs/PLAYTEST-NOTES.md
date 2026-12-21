@@ -17,6 +17,7 @@ until the seed is finished.
 - **Single mechanic unlocks were classified as filler** (Alice, 2026-12-20): `Complete Milestones Early` landed on the x100 multiplier check in her run, and she had to hint for it. **Fixed (row 150):** all `MECHANIC_ITEMS` are progression-classified; only extra copies of progressive mechanics are filler, so lone unlocks can no longer land on excluded checks.
 - **Checks tab group layout** (Alice, 2026-12-20): Collections, Secret guilds, Temple and Challenges were split across four groups. **Changed (row 151):** merged into one **Challenges** group at the bottom of the Checks tab, below Shop caches.
 - **Cache/reward balance** (Alice, 2026-12-20): Shop Caches are much easier than Council Rewards, so the world now has **20 Shop Caches / 10 Council Rewards** (2:1), total locations unchanged. Cache.Shop.11-20 appended; Reward.Council.11-20 retired; client reads counts from slot_data with old 10/20 defaults.
+- **Long hint tooltip height** (Alice, 2026-12-20): the tooltip measured at its unwrapped width, so long text did not wrap and its height stayed one line. **Fixed (row 153):** width is capped at the window width and height is measured with `CalcHeight` at that width.
 
 ## 2026-12-18 — new multiworld (room `58818`, slot `Alice`)
 

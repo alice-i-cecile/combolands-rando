@@ -245,12 +245,20 @@ namespace Combolands.Archipelago
         {
             if (string.IsNullOrEmpty(_tooltip)) return;
             var content = new GUIContent(_tooltip);
-            // CalcSize with wordWrap underestimates multi-line height, so width from CalcSize and height
-            // from CalcHeight (as the toasts do).
-            var size = new Vector2(_toastStyle.CalcSize(content).x, 0f);
-            size.y = _toastStyle.CalcHeight(content, size.x);
+            // Cap the tooltip at the window width so long hint lines wrap, then measure the height at
+            // that width (CalcSize alone underestimates wrapped/multi-line height).
+            var maxWidth = Mathf.Max(96f, _window.width - 12f);
+            var desired = _toastStyle.CalcSize(content).x;
+            var lines = _tooltip.Split('\n');
+            for (var i = 0; i < lines.Length; i++)
+            {
+                var line = _toastStyle.CalcSize(new GUIContent(lines[i])).x;
+                if (line > desired) desired = line;
+            }
+            var width = Mathf.Min(desired + 2f, maxWidth);
+            var height = _toastStyle.CalcHeight(content, width);
             var mouse = GUIUtility.ScreenToGUIPoint(_hoverAt);
-            var rect = new Rect(mouse.x + 18f, mouse.y + 10f, size.x, size.y);
+            var rect = new Rect(mouse.x + 18f, mouse.y + 10f, width, height);
             if (rect.xMax > _window.width - 6f) rect.x = Mathf.Max(6f, _window.width - 6f - rect.width);
             if (rect.yMax > _window.height - 6f) rect.y = Mathf.Max(6f, mouse.y - 10f - rect.height);
             GUI.Label(rect, content, _toastStyle);
