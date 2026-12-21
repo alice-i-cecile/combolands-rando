@@ -94,7 +94,36 @@ namespace Combolands.Archipelago
         }
 
         static readonly HashSet<string> Expanded = new HashSet<string>(StringComparer.Ordinal);
-        static Vector2 _scroll;
+        static readonly HashSet<string> SearchExpanded = new HashSet<string>(StringComparer.Ordinal);
+        static string _checksSearch = "";
+        static string _itemsSearch = "";
+        static Vector2 _checksScroll;
+        static Vector2 _itemsScroll;
+
+        static void DrawTrackerSearchBar(ref string checksSearch, ref string itemsSearch)
+        {
+            var tab = _tab;
+            var query = tab == 1 ? _checksSearch : _itemsSearch;
+            GUILayout.BeginHorizontal();
+            GUI.SetNextControlName("TrackerSearch");
+            var next = GUILayout.TextField(query ?? "", _searchStyle, GUILayout.ExpandWidth(true), GUILayout.Height(LineHeight()));
+            GUI.SetNextControlName(null);
+            if (!string.Equals(next, query, StringComparison.Ordinal))
+            {
+                if (tab == 1) _checksSearch = next;
+                else _itemsSearch = next;
+                _checksScroll = Vector2.zero;
+                _itemsScroll = Vector2.zero;
+            }
+            if (GUILayout.Button("clear", _smallButtonStyle, GUILayout.Width(58f * Theme.Scale), GUILayout.Height(LineHeight())))
+            {
+                if (tab == 1) _checksSearch = "";
+                else _itemsSearch = "";
+                _checksScroll = Vector2.zero;
+                _itemsScroll = Vector2.zero;
+            }
+            GUILayout.EndHorizontal();
+        }
 
         // Order and titles of the location groups, by name prefix. A group can collect several
         // prefixes with '|'; Temple, Collections, Secret guilds and Challenges share the bottom
@@ -148,7 +177,6 @@ namespace Combolands.Archipelago
             for (var g = 0; g < LocationGroups.Length; g++)
             {
                 var descriptor = LocationGroups[g][0];
-                var open = Expanded.Contains(LocationGroups[g][1]);
                 var group = new Group { Title = LocationGroups[g][1], Lines = new List<Row>() };
                 var done = new List<Row>();
                 var readings = new HashSet<string>(StringComparer.Ordinal);
@@ -168,8 +196,12 @@ namespace Combolands.Archipelago
                         var finished = LocationLabel(name, prefix, false);
                         done.Add(new Row(Paint(finished, MutedColor, false), key: finished, done: true));
                     }
-                    else group.Lines.Add(new Row(LocationLabel(name, prefix) + (open ? ReadingSuffix(name, prefix, readings) : "") + CheckTags(name, HintedSuffix(name)),
-                                                 key: LocationLabel(name, prefix, false)));
+                    else
+                    {
+                        var open = GroupIsOpen(group, !string.IsNullOrEmpty(_checksSearch));
+                        group.Lines.Add(new Row(LocationLabel(name, prefix) + (open ? ReadingSuffix(name, prefix, readings) : "") + CheckTags(name, HintedSuffix(name)),
+                                                key: LocationLabel(name, prefix, false)));
+                    }
                 }
                 if (Array.IndexOf(AlphabeticalLocationGroups, descriptor) >= 0)
                 {
@@ -181,7 +213,7 @@ namespace Combolands.Archipelago
             }
 
             GUILayout.Label(RunProgress.RunIsLive() ? "In brackets: your progress in this run." : "Start a run to see your progress.", _mutedStyle);
-            DrawGroups(groups, "remaining");
+            DrawGroups(groups, "remaining", _checksSearch, ref _checksSearch, ref _checksScroll);
         }
 
         /// <summary>One ladder's rungs by size, with Fill last: rungs added later have later ids (row 135).</summary>
@@ -520,7 +552,7 @@ namespace Combolands.Archipelago
                 if (group.Total > 0) groups.Add(group);
             }
 
-            DrawGroups(groups, "found");
+            DrawGroups(groups, "found", _itemsSearch, ref _itemsSearch, ref _itemsScroll);
         }
 
         struct ItemKind
@@ -660,25 +692,52 @@ namespace Combolands.Archipelago
         }
 
         /// <summary>One clickable header per group, with its list underneath when expanded.</summary>
-        static void DrawGroups(List<Group> groups, string doneWord)
+        static void DrawGroups(List<Group> groups, string doneWord, string query, ref string search, ref Vector2 scroll)
         {
-            // A GUILayout scroll view only asks for its minimum height, so size it explicitly: tall
-            // enough for everything shown, capped at 60% of the screen, scrolling beyond that.
-            // Measured in game: a group header is ~21px, a list line ~18px.
+            var searching = !string.IsNullOrEmpty(query);
             var height = groups.Count * 21f * Theme.Scale + 4f;
+            if (searching) height += 22f * Theme.Scale;
             for (var i = 0; i < groups.Count; i++)
             {
-                if (!Expanded.Contains(groups[i].Title)) continue;
-                height += Math.Max(1, groups[i].Lines.Count) * 18f * Theme.Scale;
+                if (GroupIsOpen(groups[i], searching)) height += Math.Max(1, FilteredLines(groups[i], search).Count) * 18f * Theme.Scale;
             }
             height = Mathf.Min(height, Screen.height * 0.6f);
-            // IMGUI finds a scrollbar's thumb by style name in the active skin, so the flat thumb is
-            // swapped in for this scroll view only and restored straight after.
+
             var stockThumb = GUI.skin.verticalScrollbarThumb;
             GUI.skin.verticalScrollbarThumb = _scrollbarThumbStyle;
             try
             {
-                DrawGroupList(groups, doneWord, height);
+                scroll = GUILayout.BeginScrollView(scroll, false, false, GUIStyle.none, _scrollbarStyle,
+                    GUIStyle.none, GUILayout.Height(height));
+                if (searching) DrawSearchResults(groups, search);
+
+                for (var i = 0; i < groups.Count; i++)
+                {
+                    var group = groups[i];
+                    var open = GroupIsOpen(group, searching);
+                    var lines = FilteredLines(group, search);
+                    var complete = group.Done >= group.Total;
+                    var count = doneWord == "remaining"
+                        ? (group.Total - group.Done) + " of " + group.Total + " left"
+                        : group.Done + "/" + group.Total;
+                    var header = (open ? "- " : "+ ") + Bold(group.Title) + "   " +
+                                 (complete ? Paint(doneWord == "remaining" ? "all done" : count, GoodColor, true) : count);
+
+                    if (GUILayout.Button(header, _groupStyle))
+                    {
+                        if (searching) ToggleSearchGroup(group.Title);
+                        else ToggleGroup(group.Title);
+                    }
+
+                    if (!open) continue;
+                    if (lines.Count == 0)
+                    {
+                        GUILayout.Label("      " + (searching ? "no matches in this group" : "nothing left"), _mutedStyle);
+                        continue;
+                    }
+                    for (var j = 0; j < lines.Count; j++) DrawRow(lines[j]);
+                }
+                GUILayout.EndScrollView();
             }
             finally
             {
@@ -686,37 +745,52 @@ namespace Combolands.Archipelago
             }
         }
 
-        static void DrawGroupList(List<Group> groups, string doneWord, float height)
+        static void DrawSearchResults(List<Group> groups, string query)
         {
-            _scroll = GUILayout.BeginScrollView(_scroll, false, false, GUIStyle.none, _scrollbarStyle,
-                GUIStyle.none, GUILayout.Height(height));
+            var matches = 0;
+            var hitGroups = 0;
             for (var i = 0; i < groups.Count; i++)
             {
-                var group = groups[i];
-                var open = Expanded.Contains(group.Title);
-                var complete = group.Done >= group.Total;
-
-                var count = doneWord == "remaining"
-                    ? (group.Total - group.Done) + " of " + group.Total + " left"
-                    : group.Done + "/" + group.Total;
-                var header = (open ? "- " : "+ ") + Bold(group.Title) + "   " +
-                             (complete ? Paint(doneWord == "remaining" ? "all done" : count, GoodColor, true) : count);
-
-                if (GUILayout.Button(header, _groupStyle))
-                {
-                    if (open) Expanded.Remove(group.Title);
-                    else Expanded.Add(group.Title);
-                }
-
-                if (!open) continue;
-                if (group.Lines.Count == 0)
-                {
-                    GUILayout.Label("      nothing left", _mutedStyle);
-                    continue;
-                }
-                for (var j = 0; j < group.Lines.Count; j++) DrawRow(group.Lines[j]);
+                var lines = FilteredLines(groups[i], query);
+                matches += lines.Count;
+                if (lines.Count > 0) hitGroups++;
             }
-            GUILayout.EndScrollView();
+            GUILayout.Label("Search: " + matches + " row(s) in " + hitGroups + " group(s)", _mutedStyle);
+        }
+
+
+        static bool GroupIsOpen(Group group, bool searchActive)
+        {
+            return searchActive ? SearchExpanded.Contains(group.Title) : Expanded.Contains(group.Title);
+        }
+
+        static void ToggleGroup(string title)
+        {
+            if (Expanded.Contains(title)) Expanded.Remove(title);
+            else Expanded.Add(title);
+        }
+
+        static void ToggleSearchGroup(string title)
+        {
+            if (SearchExpanded.Contains(title)) SearchExpanded.Remove(title);
+            else SearchExpanded.Add(title);
+        }
+
+        static List<Row> FilteredLines(Group group, string query)
+        {
+            if (string.IsNullOrEmpty(query)) return group.Lines;
+            var filtered = new List<Row>();
+            for (var i = 0; i < group.Lines.Count; i++)
+            {
+                var plain = StripTags(group.Lines[i].Text);
+                if (MatchesQuery(plain, query)) filtered.Add(group.Lines[i]);
+            }
+            return filtered;
+        }
+
+        static bool MatchesQuery(string text, string query)
+        {
+            return text != null && text.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         static string _hintConfirm;

@@ -114,6 +114,7 @@ namespace Combolands.Archipelago
         static GUIStyle _headingStyle;
         static GUIStyle _mutedStyle;
         static GUIStyle _smallTagStyle;
+        static GUIStyle _searchStyle;
         static Texture2D _windowBackground;
 
         static readonly Color GoodColor = Theme.Green;
@@ -392,13 +393,21 @@ namespace Combolands.Archipelago
             _smallTagStyle.margin = new RectOffset(0, 0, 0, 0);
             _smallTagStyle.padding = new RectOffset(0, 0, 0, 0);
 
+            _searchStyle = new GUIStyle(GUI.skin.textField);
+            _searchStyle.normal.textColor = Theme.Text(Theme.Ink);
+            _searchStyle.focused.textColor = Theme.Text(Theme.Ink);
+            _searchStyle.fontSize = 13;
+            _searchStyle.margin = new RectOffset(0, 0, 2, 2);
+            _searchStyle.padding = new RectOffset(6, 6, 3, 3);
+            _searchStyle.border = Theme.Border(2);
+
             if (font != null)
             {
                 // The pixel font only stays crisp at its native size, so every style uses it.
-                foreach (var style in new[] { _toastStyle, _windowStyle, _textStyle, _headingStyle, _floaterStyle, _groupStyle, _smallButtonStyle, _buttonTextStyle, _mutedStyle, _smallTagStyle })
+                foreach (var style in new[] { _toastStyle, _windowStyle, _textStyle, _headingStyle, _floaterStyle, _groupStyle, _smallButtonStyle, _buttonTextStyle, _mutedStyle, _smallTagStyle, _searchStyle })
                 {
                     style.font = font;
-                    if (style != _smallTagStyle) style.fontSize = Theme.FontSize;
+                    if (style != _smallTagStyle && style != _searchStyle) style.fontSize = Theme.FontSize;
                 }
             }
 
@@ -558,10 +567,16 @@ namespace Combolands.Archipelago
             for (var t = 0; t < Tabs.Length; t++)
             {
                 if (t > 0) GUILayout.Space(6f);
-                if (GameButton(Tabs[t], _tab == t, GUILayout.ExpandWidth(true))) _tab = t;
+                if (GameButton(Tabs[t], _tab == t, GUILayout.ExpandWidth(true)))
+                {
+                    _tab = t;
+                    _checksScroll = Vector2.zero;
+                    _itemsScroll = Vector2.zero;
+                }
             }
             GUILayout.EndHorizontal();
             GUILayout.Space(4f);
+            if (_tab == 1 || _tab == 2) DrawTrackerSearchBar(ref _checksSearch, ref _itemsSearch);
             switch (_tab)
             {
                 case 1:

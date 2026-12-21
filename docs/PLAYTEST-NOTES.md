@@ -25,6 +25,7 @@ until the seed is finished.
 - **Legacy compatibility removed during active development** (Alice, 2026-12-20): deleted retired location/item registry history and old-seed fallbacks; left empty `RETIRED_LOCATIONS` / `RETIRED_ITEMS` stubs for after the first numbered release. Existing dev seed requires regeneration.
 - **Summary counts show denominators** (Alice, 2026-12-21): dropped the Max difficulty line; Checks and Items now read done/total using the seed's location catalogue and item pool.
 - **Check hint tags moved to their own smaller line** (Alice, 2026-12-21) in the Checks tab, clearly separated from goal/check text.
+- **Search bar on the Checks and Items tabs** (Alice, 2026-12-21): small case-insensitive filters were added above the group lists. Each tab keeps its own query and scroll; filtering strips colour markup before matching, expands matching groups, hides empty ones, and shows a match summary. The clear button empties the active field. Normal group collapse state is kept separate, so collapsed groups behave correctly outside search and search expansion cannot leak into ordinary browsing.
 
 ## 2026-12-18 — new multiworld (room `58818`, slot `Alice`)
 
