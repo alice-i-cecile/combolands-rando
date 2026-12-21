@@ -180,18 +180,18 @@ are retired (still registered, ids reserved); row 152 rebalances 20 caches to 10
 CHALLENGE_LOCATIONS: tuple[str, ...] = ("Challenge.BanAll", "Challenge.NineGuilds")
 """Ban every building in the run's pool; place buildings from all nine guilds in one run (row 93)."""
 
-BUILDING_THRESHOLDS: tuple[int, ...] = (25, 50, 100, 150, 200)
+BUILDING_THRESHOLDS: tuple[int, ...] = (25, 50, 75, 100, 150)
 BUILDING_LOCATIONS: tuple[str, ...] = tuple(f"Buildings.{count}" for count in BUILDING_THRESHOLDS) + (
     "Buildings.Fill",
 )
-"""Buildings standing on the map at once; ``Fill`` is every buildable tile (rows 94 and 135)."""
+"""Buildings standing on the map at once; ``Fill`` is every buildable tile (rows 94, 135 and 157)."""
 
 _FIRST_BUILDING_LOCATIONS: tuple[str, ...] = tuple(f"Buildings.{count}" for count in (10, 25, 50, 75, 100)) + (
     "Buildings.Fill",
 )
 _ADDED_BUILDING_LOCATIONS: tuple[str, ...] = ("Buildings.150", "Buildings.200")
-RETIRED_BUILDING_LOCATIONS: tuple[str, ...] = ("Buildings.10", "Buildings.75")
-"""Row 135 rescaled the ladder. The registry keeps the first ladder in place and appends the new rungs."""
+RETIRED_BUILDING_LOCATIONS: tuple[str, ...] = ("Buildings.10", "Buildings.200")
+"""Row 157 restores 75 and drops 200; the registry keeps every old id in place."""
 
 ACTIVATION_THRESHOLDS: tuple[int, ...] = (10, 25, 50, 100, 250, 500)
 ACTIVATION_LOCATIONS: tuple[str, ...] = tuple(f"Activations.{count}" for count in ACTIVATION_THRESHOLDS)
@@ -238,7 +238,6 @@ other challenges."""
 HARD_EXCLUDED_LOCATIONS: tuple[str, ...] = CHALLENGE_LOCATIONS + LATER_CHALLENGE_LOCATIONS + _ADDED_CHALLENGE_LOCATIONS + (
     "Multiplier.25",
     "Multiplier.100",
-    "Buildings.200",
     "Buildings.Fill",
     "Activations.250",
     "Activations.500",
@@ -584,7 +583,8 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
     rules["Challenge.BigStack"] = RuleSpec(RULE_ITEMS, items=(mechanic_item("Blueprints"),))
     rules["Challenge.NoShop"] = RuleSpec(RULE_ALWAYS)
     for location in _ADDED_BUILDING_LOCATIONS:
-        rules[location] = RuleSpec(RULE_ALWAYS)
+        if location not in RETIRED_BUILDING_LOCATIONS:
+            rules[location] = RuleSpec(RULE_ALWAYS)
     for location in _ADDED_CACHE_LOCATIONS:
         rules[location] = RuleSpec(RULE_ALWAYS)
     # Brown Gold (row 154): SheepFarm creates Manure; needs Agricultural (whole track if tiers shuffle).

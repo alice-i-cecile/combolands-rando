@@ -21,6 +21,7 @@ until the seed is finished.
 - **New challenge idea: Brown Gold** (Alice, 2026-12-20): produce 5 or more units of Manure in a single week. **Implemented (row 154):** `Challenge.BrownGold`, filler-only, counted from Manure creations per turn.
 - **New challenge idea: Nomadic** (Alice, 2026-12-20): have 5 or more Nomad's Wagons at once. **Implemented (row 155):** `Challenge.Nomadic`, filler-only, counted from map buildings at end of turn and gated on the Wizard/Arcane route.
 - **Hazard challenge range** (Alice, 2026-12-20): drop `Challenge.BigHazard` from range 8 back to **range 7** (row 156); label and target updated together.
+- **Buildings ladder rebalanced** (Alice, 2026-12-20): 200 was too hard and 150 very tough. **Changed (row 157):** **25 / 50 / 75 / 100 / 150 / Fill**, reusing the old `.75` location and retiring `.200`.
 
 ## 2026-12-18 — new multiworld (room `58818`, slot `Alice`)
 
