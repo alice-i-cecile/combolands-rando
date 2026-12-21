@@ -106,7 +106,6 @@ namespace Combolands.Archipelago
             new[] { "Milestone.", "Milestones" },
             new[] { "Quest.", "Council requests" },
             new[] { "Faction.", "Guild wins" },
-            new[] { "Wins.", "Win count" },
             new[] { "Endless.", "Endless" },
             new[] { "Score.", "Run score" },
             new[] { "Hold.", "Stockpiles" },
@@ -292,7 +291,6 @@ namespace Combolands.Archipelago
                     return string.Join(" + ", parts) + (tags && IsRequiredPair(name) ? "   " + Paint("goal", GoalColor, true) : "");
                 }
                 case "Rank.": return "Win at rank " + rest + " or higher";
-                case "Wins.": return "Win " + rest + (rest == "1" ? " run" : " runs");
                 case "Endless.": return "Finish " + rest + (rest == "1" ? " Endless stage" : " Endless stages");
                 case "Temple.": return "Build all four Temple wings";
                 case "Collection.": return rest == "Bookshelf" ? "Fill the Bookshelf" : "Fill the Jewellery Box";
@@ -401,7 +399,7 @@ namespace Combolands.Archipelago
 
             // Title, then a name prefix or the exact members.
             var draft = new[] { "Progressive Rerolls", "Progressive Removes", "Progressive Bans", "Mechanic.Skip" };
-            var consumables = new[] { "Progressive Potions", "Progressive Supplies", Grants.PaintsItem, "Mechanic.BasicPaints", "Mechanic.AdvancedPaints" };
+            var consumables = new[] { "Progressive Potions", "Progressive Supplies", Grants.PaintsItem };
             var shop = new[] { "Mechanic.ShopRefresh" };
             var run = new[] { "Mechanic.Council", "Mechanic.Endless", "Mechanic.ChooseWhenToEndMilestone", "Mechanic.GoldPerWeekEarly" };
             // The first copy of a progressive mechanic is its unlock; every later copy is a gift bundle,
@@ -409,7 +407,7 @@ namespace Combolands.Archipelago
             var bundles = new[] { "Progressive Rerolls", "Progressive Removes", "Progressive Bans", "Progressive Potions", "Progressive Supplies" };
             var gifts = new[]
             {
-                Filler.GoldPurse, Filler.CouncilFavour, Filler.ExtraWeek, Filler.FreeBlueprint, Filler.FreeHeirloom,
+                Filler.GoldPurse, Filler.ExtraWeek, Filler.FreeBlueprint, Filler.FreeHeirloom,
                 Filler.FreePack, Rumours.Item,
                 "Progressive Rerolls", "Progressive Removes", "Progressive Bans", "Progressive Potions", "Progressive Supplies",
                 Grants.CouncilItem, Grants.PaintsItem,
@@ -443,9 +441,8 @@ namespace Combolands.Archipelago
                 if (kind.Prefix == "Guild.")
                 {
                     AddGuildProgress(ref group, pool, received);
-                    // Seeds from row 85 on earn the secret guilds instead of sending them.
-                    if (!pool.ContainsKey("Guild.Arcane")) AddEarnedGuild(ref group, "Arcane", "Unlock.Arcane", "Wizard");
-                    if (!pool.ContainsKey("Guild.Rogues")) AddEarnedGuild(ref group, "Rogues", "Unlock.Rogues", "Spymaster");
+                    AddEarnedGuild(ref group, "Arcane", "Unlock.Arcane", "Wizard");
+                    AddEarnedGuild(ref group, "Rogues", "Unlock.Rogues", "Spymaster");
                 }
                 if (kind.Prefix == "Councillor.")
                 {
@@ -493,7 +490,7 @@ namespace Combolands.Archipelago
                     group.Total += total;
                     group.Done += got;
 
-                    var giftName = councilChain ? Filler.Title(Filler.CouncilFavour)
+                    var giftName = councilChain ? Filler.Title(Grants.CouncilItem)
                                  : paintChain ? Filler.Title(Grants.PaintsItem) : Filler.Title(name);
                     var label = asGift ? giftName : ItemLabel(name, kind.Prefix);
                     if (total > 1) label += "  " + got + "/" + total;
@@ -508,9 +505,6 @@ namespace Combolands.Archipelago
                     var text = got >= total ? Paint(label, ItemColor, true) : Paint(label, got > 0 ? Theme.Ink : MutedColor, false);
                     // A hint reveals every copy, so hints and the button live on the unlock's line only.
                     var key = asGift ? giftName : ItemLabel(name, kind.Prefix);
-                    // Paints sort together, basic before advanced, rather than by their first letter.
-                    if (name == "Mechanic.BasicPaints") key = "Paints 1";
-                    else if (name == "Mechanic.AdvancedPaints") key = "Paints 2";
                     group.Lines.Add(asGift ? new Row(text, key: key) : new Row(text, name, got < total, key));
                 }
                 SortRows(group.Lines, sortFrom);

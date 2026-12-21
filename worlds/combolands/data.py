@@ -69,16 +69,15 @@ NEUTRAL_ITEM = f"Progressive {NEUTRAL}"
 
 
 def guild_item_name(guild: str) -> str:
-    """The item whose first copy unlocks a guild (Arcane and Rogues are single items)."""
-    return f"Guild.{guild}" if guild in MINOR_GUILDS else f"Progressive {guild}"
+    """The item whose copies unlock a major guild; secret guilds are earned, never items."""
+    return f"Progressive {guild}"
 
 
 def guild_copies(guild: str, seeded: bool) -> int:
     """How many copies of ``guild_item_name(guild)`` one seed ships.
 
     The secret guilds ship none: Arcane and Rogues are earned in play, by the first Wizard / Spymaster
-    vote (``Unlock.<G>``), as in vanilla (DESIGN.md 13, row 85). Their ``Guild.<G>`` names stay
-    registered so ids are stable."""
+    vote (``Unlock.<G>``), as in vanilla (DESIGN.md 13, row 85)."""
     if guild in MINOR_GUILDS:
         return 0
     return len(GUILD_STEPS) - (1 if seeded else 0)
@@ -89,7 +88,7 @@ def copies_for_step(guild: str, step: str, seeded: bool) -> int:
     return GUILD_STEPS.index(step) + 1 - (1 if seeded else 0)
 
 
-GUILD_ITEM_NAMES: tuple[str, ...] = tuple(guild_item_name(guild) for guild in GUILDS)
+GUILD_ITEM_NAMES: tuple[str, ...] = tuple(guild_item_name(guild) for guild in MAJOR_GUILDS)
 
 
 def pair_location_name(guild_a: str, guild_b: str) -> str:
@@ -147,34 +146,19 @@ QUEST_TYPES: tuple[str, ...] = (
 )
 
 SHOP_CACHE_COUNT = 20
-_LEGACY_SHOP_CACHE_COUNT = 10
-_LEGACY_CACHE_LOCATIONS: tuple[str, ...] = tuple(
-    f"Cache.Shop.{index:02d}" for index in range(1, _LEGACY_SHOP_CACHE_COUNT + 1)
+CACHE_LOCATIONS: tuple[str, ...] = tuple(
+    f"Cache.Shop.{index:02d}" for index in range(1, SHOP_CACHE_COUNT + 1)
 )
-_ADDED_CACHE_LOCATIONS: tuple[str, ...] = tuple(
-    f"Cache.Shop.{index:02d}" for index in range(_LEGACY_SHOP_CACHE_COUNT + 1, SHOP_CACHE_COUNT + 1)
-)
-CACHE_LOCATIONS: tuple[str, ...] = _LEGACY_CACHE_LOCATIONS + _ADDED_CACHE_LOCATIONS
-"""Shop cache locations. Cache.Shop.01-10 keep their original ids; 11-20 are appended at the end
-of the registry so no existing location id moves (row 152)."""
 
 FACTION_LOCATIONS: tuple[str, ...] = tuple(f"Faction.{guild}" for guild in MAJOR_GUILDS)
 """Win with each major guild. Arcane and Rogues have ``Unlock.<G>`` instead (row 106)."""
 
-WIN_COUNT = 16
-WIN_COUNT_LOCATIONS: tuple[str, ...] = tuple(f"Wins.{count}" for count in range(1, WIN_COUNT + 1))
-"""Retired (DESIGN.md 13, rows 24 and 37 → 90+): the 1st..16th victory. Kept in the id registry so
-later ids stay put; never created in a seed. The client still sends them for older seeds."""
-
 COUNCIL_REWARD_COUNT = 10
-_ALL_COUNCIL_REWARD_LOCATIONS: tuple[str, ...] = tuple(
-    f"Reward.Council.{index:02d}" for index in range(1, 21)
+COUNCIL_REWARD_LOCATIONS: tuple[str, ...] = tuple(
+    f"Reward.Council.{index:02d}" for index in range(1, COUNCIL_REWARD_COUNT + 1)
 )
-COUNCIL_REWARD_LOCATIONS: tuple[str, ...] = _ALL_COUNCIL_REWARD_LOCATIONS[:COUNCIL_REWARD_COUNT]
-RETIRED_COUNCIL_REWARD_LOCATIONS: tuple[str, ...] = _ALL_COUNCIL_REWARD_LOCATIONS[COUNCIL_REWARD_COUNT:]
 """A hard council request that pays an Archipelago item instead of its reward (row 91), drawn at
-random from those left, so all are equally easy and need only the Council (row 138). Rewards 11-20
-are retired (still registered, ids reserved); row 152 rebalances 20 caches to 10 rewards."""
+random from those left, so all are equally easy and need only the Council (row 138)."""
 
 
 CHALLENGE_LOCATIONS: tuple[str, ...] = ("Challenge.BanAll", "Challenge.NineGuilds")
@@ -184,14 +168,7 @@ BUILDING_THRESHOLDS: tuple[int, ...] = (25, 50, 75, 100, 150)
 BUILDING_LOCATIONS: tuple[str, ...] = tuple(f"Buildings.{count}" for count in BUILDING_THRESHOLDS) + (
     "Buildings.Fill",
 )
-"""Buildings standing on the map at once; ``Fill`` is every buildable tile (rows 94, 135 and 157)."""
-
-_FIRST_BUILDING_LOCATIONS: tuple[str, ...] = tuple(f"Buildings.{count}" for count in (10, 25, 50, 75, 100)) + (
-    "Buildings.Fill",
-)
-_ADDED_BUILDING_LOCATIONS: tuple[str, ...] = ("Buildings.150", "Buildings.200")
-RETIRED_BUILDING_LOCATIONS: tuple[str, ...] = ("Buildings.10", "Buildings.200")
-"""Row 157 restores 75 and drops 200; the registry keeps every old id in place."""
+"""Buildings standing on the map at once; ``Fill`` is every buildable tile (row 157)."""
 
 ACTIVATION_THRESHOLDS: tuple[int, ...] = (10, 25, 50, 100, 250, 500)
 ACTIVATION_LOCATIONS: tuple[str, ...] = tuple(f"Activations.{count}" for count in ACTIVATION_THRESHOLDS)
@@ -222,6 +199,8 @@ LATER_CHALLENGE_LOCATIONS: tuple[str, ...] = (
     "Challenge.BigHazard",
     "Challenge.BigStack",
     "Challenge.NoShop",
+    "Challenge.BrownGold",
+    "Challenge.Nomadic",
 )
 """Reach x10 Enchantment; end a turn at -10,000 points or lower (row 95). Then rows 112-118: finish a
 milestone with no week used, 20 Effigy Pyres, 25 Slums, 20 connected rails, 3 Magic Portals, 8 of one
@@ -230,12 +209,7 @@ Chests, 50 Flowers, no Nature left on the map, 20 connected quays, 5 Hazards. Ro
 three copies of one heirloom held, and 10 gold from one Furniture payout. Rows 128-130:
 a Hazard at range 7, a blueprint with 20 charges, and a win with nothing bought."""
 
-_ADDED_CHALLENGE_LOCATIONS: tuple[str, ...] = ("Challenge.BrownGold", "Challenge.Nomadic")
-"""Rows 154-155: appended after every existing location id so older ids stay put. Brown Gold: produce
-5 or more Manure in one week; Nomadic: have 5 or more Nomad's Wagons at once. Filler-only like the
-other challenges."""
-
-HARD_EXCLUDED_LOCATIONS: tuple[str, ...] = CHALLENGE_LOCATIONS + LATER_CHALLENGE_LOCATIONS + _ADDED_CHALLENGE_LOCATIONS + (
+HARD_EXCLUDED_LOCATIONS: tuple[str, ...] = CHALLENGE_LOCATIONS + LATER_CHALLENGE_LOCATIONS + (
     "Multiplier.25",
     "Multiplier.100",
     "Buildings.Fill",
@@ -313,9 +287,8 @@ _REGISTRY_ORDER: tuple[str, ...] = (
     + MILESTONE_LOCATIONS
     + tuple(f"Quest.{quest}" for quest in QUEST_TYPES)
     + FACTION_LOCATIONS
-    + _LEGACY_CACHE_LOCATIONS
+    + CACHE_LOCATIONS
     + SPECIAL_LOCATIONS
-    + WIN_COUNT_LOCATIONS
     + ENDLESS_DEPTH_LOCATIONS
     + (TEMPLE_LOCATION,)
     + COLLECTION_LOCATIONS
@@ -327,22 +300,22 @@ _REGISTRY_ORDER: tuple[str, ...] = (
     ))
     + HOLD_LOCATIONS
     + SCORE_LOCATIONS
-    + _ALL_COUNCIL_REWARD_LOCATIONS
+    + COUNCIL_REWARD_LOCATIONS
     + CHALLENGE_LOCATIONS
-    + _FIRST_BUILDING_LOCATIONS
+    + BUILDING_LOCATIONS
     + ACTIVATION_LOCATIONS
     + MULTIPLIER_LOCATIONS
     + LATER_CHALLENGE_LOCATIONS
-    + _ADDED_BUILDING_LOCATIONS
-    + _ADDED_CACHE_LOCATIONS
-    + _ADDED_CHALLENGE_LOCATIONS
 )
-"""Every location ever registered, in id order.  Append-only: location ids are positional."""
+"""Every current location, in canonical id order."""
 
-RETIRED_LOCATIONS: frozenset[str] = frozenset(
-    WIN_COUNT_LOCATIONS + RETIRED_BUILDING_LOCATIONS + RETIRED_COUNCIL_REWARD_LOCATIONS
-)
-"""Registered (their ids stay reserved) but no longer created in a seed."""
+# Retirement stubs. Until the first numbered release, retired entries are simply removed from the
+# active tables above. Once released, move retired location names here (and keep them in
+# build_location_registry) so their ids remain reserved; likewise put retired item names in
+# RETIRED_ITEMS below instead of deleting them.
+RETIRED_LOCATIONS: tuple[str, ...] = ()
+RETIRED_ITEMS: tuple[str, ...] = ()
+"""Empty during active development; append retired names here after a numbered release."""
 
 LOCATION_ORDER: tuple[str, ...] = tuple(name for name in _REGISTRY_ORDER if name not in RETIRED_LOCATIONS)
 """Every location a seed has, in canonical order."""
@@ -474,7 +447,7 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
         rules[f"Faction.{guild}"] = RuleSpec(RULE_GUILDS, guilds=(guild,))
 
     # A cache takes a shop card's place; heirloom cards are dealt from the start (row 80).
-    for location in _LEGACY_CACHE_LOCATIONS:
+    for location in CACHE_LOCATIONS:
         rules[location] = RuleSpec(RULE_ALWAYS)
 
     rules[CLEAR_ALL_PAIRS_LOCATION] = RuleSpec(RULE_ALL_PAIRS)
@@ -542,10 +515,9 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
         items=tuple(dict.fromkeys((mechanic_item("Blueprints"), *earned["Wizard"].items, *earned["Spymaster"].items))),
     )
 
-    # Map and combo rungs (row 94): reachable from the start; the top two are filler-only.
+    # Map and combo rungs (row 94): reachable from the start.
     for location in BUILDING_LOCATIONS + ACTIVATION_LOCATIONS:
-        if location not in _ADDED_BUILDING_LOCATIONS:
-            rules[location] = RuleSpec(RULE_ALWAYS)
+        rules[location] = RuleSpec(RULE_ALWAYS)
 
     # Row 95: multipliers are flexible to raise, so every rung is open from the start (the top two are
     # filler-only); Enchantment is Arcane's, so x10 needs the Wizard route; -10,000 needs nothing.
@@ -582,11 +554,6 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
     rules["Challenge.BigHazard"] = RuleSpec(RULE_RANK_ITEMS, rank_items=3)
     rules["Challenge.BigStack"] = RuleSpec(RULE_ITEMS, items=(mechanic_item("Blueprints"),))
     rules["Challenge.NoShop"] = RuleSpec(RULE_ALWAYS)
-    for location in _ADDED_BUILDING_LOCATIONS:
-        if location not in RETIRED_BUILDING_LOCATIONS:
-            rules[location] = RuleSpec(RULE_ALWAYS)
-    for location in _ADDED_CACHE_LOCATIONS:
-        rules[location] = RuleSpec(RULE_ALWAYS)
     # Brown Gold (row 154): SheepFarm creates Manure; needs Agricultural (whole track if tiers shuffle).
     rules["Challenge.BrownGold"] = needs("Agricultural", "Guild")
     # Nomadic (row 155): Nomad's Wagon is an Arcane guild building, draftable after a Wizard vote.
@@ -693,8 +660,6 @@ MECHANIC_NAMES: tuple[str, ...] = (
     # made the shop useless and EarnGold uncompletable (rehearsal, 2026-12-11).
     "GoldPerWeekEarly",
     "Skip",
-    "BasicPaints",
-    "AdvancedPaints",
     "ShopRefresh",
 )
 MECHANIC_ITEMS: tuple[str, ...] = tuple(mechanic_item(name) for name in MECHANIC_NAMES)
@@ -703,13 +668,6 @@ PAINTS_ITEM = "Progressive Paints"
 """One progressive chain replaces BasicPaints and AdvancedPaints (row 149): copy 1 unlocks Basic
 Paints, copy 2 unlocks Advanced Paints, and every copy after 2 banks a Free Paint gift."""
 PAINT_UNLOCK_COPIES = 2
-LEGACY_PAINT_MECHANICS: tuple[str, ...] = ("BasicPaints", "AdvancedPaints")
-"""The two old paint items stay registered (and old seeds keep working), but new pools ship the
-Progressive Paints chain instead."""
-SHIPPED_MECHANIC_NAMES: tuple[str, ...] = tuple(
-    name for name in MECHANIC_NAMES if name not in LEGACY_PAINT_MECHANICS
-)
-SHIPPED_MECHANIC_ITEMS: tuple[str, ...] = tuple(mechanic_item(name) for name in SHIPPED_MECHANIC_NAMES)
 
 SLOT_ITEMS: tuple[str, ...] = ("Slot.Heirloom",) * 5 + ("Slot.Consumable",) * 2
 """Shipped in every seed. Runs start with 1 heirloom and 1 consumable slot; finding all of these
@@ -731,7 +689,7 @@ REWIND_ITEMS: tuple[str, ...] = (REWIND_ITEM,) * 2
 (DESIGN.md 13, row 65). A rewind is the extra week the game grants when a stage runs out short."""
 
 FIXED_ITEMS: tuple[str, ...] = (
-    SHIPPED_MECHANIC_ITEMS
+    MECHANIC_ITEMS
     + (PAINTS_ITEM,) * PAINT_UNLOCK_COPIES
     + SLOT_ITEMS
     + SHOP_SLOT_ITEMS
@@ -778,11 +736,6 @@ RUMOUR_ITEM = "Rumour"
 FILLER_ITEM = "Gold Purse"
 """+10 gold; also what core gets if it needs a spare item (DESIGN.md 13, row 39)."""
 
-COUNCIL_VOTE_FILLER = "Council Favour"
-"""Legacy filler token and item name (displayed "Council Vote"). New seeds roll this weight as extra
-``Progressive Council`` copies, whose excess past ``COUNCIL_COPIES`` banks a Council Vote (row 148);
-the literal item stays registered so old seeds and their sidecars keep working."""
-
 FILLER_WEIGHTS = MappingProxyType(
     {
         FILLER_ITEM: 3,
@@ -791,7 +744,7 @@ FILLER_WEIGHTS = MappingProxyType(
         PROGRESSIVE_MECHANICS["Dismisses"]: 2,
         PROGRESSIVE_MECHANICS["Potions"]: 3,
         PROGRESSIVE_MECHANICS["BuildingSupplies"]: 3,
-        COUNCIL_VOTE_FILLER: 3,
+        COUNCIL_ITEM: 3,
         "Extra Week": 1,
         RUMOUR_ITEM: 2,
         # Row 92: granted through the game's own quest-reward paths.
@@ -817,7 +770,7 @@ ITEM_NAME_GROUPS: Mapping[str, frozenset[str]] = MappingProxyType(
         "Councillors": frozenset({COUNCIL_ITEM}),
         "Council": frozenset({COUNCIL_ITEM}),
         "Mechanics": frozenset(MECHANIC_ITEMS) | frozenset({PAINTS_ITEM}),
-        "Paints": frozenset({PAINTS_ITEM, "Mechanic.BasicPaints", "Mechanic.AdvancedPaints"}),
+        "Paints": frozenset({PAINTS_ITEM}),
         "Slots": frozenset(SLOT_ITEMS),
         "Shop Slots": frozenset(SHOP_SLOT_ITEMS),
         "Packs": frozenset({BLUEPRINTS_ITEM, HEIRLOOM_PACK_ITEM, COUNCIL_ITEM}),
@@ -833,14 +786,13 @@ ITEM_NAME_GROUPS: Mapping[str, frozenset[str]] = MappingProxyType(
 def filler_items(count: int, rng: Random | None = None, rumours: bool = True) -> tuple[str, ...]:
     """``count`` weighted filler items, or plain Gold Purses without an ``rng``.
 
-    The Council Favour weight becomes extra ``Progressive Council`` copies, which the client banks as
-    Council Votes once the unlock chain is complete (row 148).
+    Extra ``Progressive Council`` copies bank Council Votes once the unlock chain is complete (row
+    148); extra ``Progressive Paints`` copies bank Free Paints after both unlock steps (row 149).
     """
     if rng is None:
         return (FILLER_ITEM,) * count
     weights = {name: weight for name, weight in FILLER_WEIGHTS.items() if rumours or name != RUMOUR_ITEM}
-    rolled = rng.choices(tuple(weights), tuple(weights.values()), k=count)
-    return tuple(COUNCIL_ITEM if name == COUNCIL_VOTE_FILLER else name for name in rolled)
+    return tuple(rng.choices(tuple(weights), tuple(weights.values()), k=count))
 
 
 def item_pool(
@@ -871,7 +823,7 @@ def free_mechanics(pool: Sequence[str]) -> tuple[str, ...]:
     the client must treat these as available from the start (DESIGN.md 19.9, rule 9).
     """
     in_pool = frozenset(pool)
-    return tuple(name for name in SHIPPED_MECHANIC_NAMES if mechanic_item(name) not in in_pool)
+    return tuple(name for name in MECHANIC_NAMES if mechanic_item(name) not in in_pool)
 
 
 def build_item_registry() -> dict[str, int]:
@@ -893,6 +845,7 @@ def build_item_registry() -> dict[str, int]:
         + HEIRLOOM_PACK_ITEMS
         + REWIND_ITEMS
         + tuple(FILLER_WEIGHTS)
+        + RETIRED_ITEMS
     )
     return {name: index for index, name in enumerate(dict.fromkeys(names), start=1)}
 
@@ -927,7 +880,6 @@ _ITEM_DISPLAY = {
     "Progressive Bans": "Progressive Dismisses",
     "Progressive Rewind": "Progressive Extra Weeks",
     "Progressive Heirloom Pack": "Progressive Heirloom Chest",
-    "Council Favour": "Council Vote",
     "Progressive Supplies": "Progressive Building Upgrades",
 }
 
@@ -1074,5 +1026,5 @@ def display_names() -> dict[str, dict[str, str]]:
 
 
 def build_location_registry() -> dict[str, int]:
-    """Location name to id.  Ids are positional, so append to ``LOCATION_ORDER`` only."""
-    return {name: index for index, name in enumerate(_REGISTRY_ORDER, start=1)}
+    """Location name to id. Retired names stay registered but are not created in seeds."""
+    return {name: index for index, name in enumerate(_REGISTRY_ORDER + RETIRED_LOCATIONS, start=1)}

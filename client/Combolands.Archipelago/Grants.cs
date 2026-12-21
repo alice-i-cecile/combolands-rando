@@ -1213,8 +1213,7 @@ namespace Combolands.Archipelago
             // heirlooms hold the Bookshelf, the Jewellery Box, the Uncommon Tome and most gems
             // (DESIGN 13, row 48), so they must come with it from the start, as in vanilla.
             if (string.Equals(guild, "Neutral", StringComparison.Ordinal)) return true;
-            // The secret guilds are earned by their first vote's check (row 85); older seeds still send
-            // Guild.Arcane / Guild.Rogues as items, which keep working.
+            // The secret guilds are earned by their first vote's check (row 85).
             if (string.Equals(guild, "Arcane", StringComparison.Ordinal) && ApState.IsDone("Unlock.Arcane")) return true;
             if (string.Equals(guild, "Rogues", StringComparison.Ordinal) && ApState.IsDone("Unlock.Rogues")) return true;
             return _seededGuilds.Contains(guild) || _guilds.Contains(guild);
@@ -1303,7 +1302,7 @@ namespace Combolands.Archipelago
             if (string.Equals(item, CouncilItem, StringComparison.Ordinal))
             {
                 var chain = CouncilChainLength;
-                if (chain > 0 && _councilCopies > chain) return Filler.Describe(Filler.CouncilFavour);
+                if (chain > 0 && _councilCopies > chain) return Filler.Describe(Grants.CouncilItem);
                 var members = CouncilMembers();
                 if (_councilCopies == 1) return "Council unlocked: " + string.Join(", ", members.ToArray());
                 var steps = ApState.Data.CouncilPackSteps;
@@ -1327,7 +1326,6 @@ namespace Combolands.Archipelago
             if (TryPrefix(item, CouncillorPrefix, out value)) return "Councillor: " + value;
             if (TryPrefix(item, MechanicPrefix, out value))
             {
-                // The seed's readable name ("Advanced Paints"), or the bare one spaced for older seeds.
                 var shown = Names.DisplayItem(item);
                 return (shown != item ? shown : Ui.Spaced(value)) + " unlocked";
             }

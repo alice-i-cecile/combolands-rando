@@ -132,10 +132,9 @@ def check_locations(data: ModuleType) -> str:
     require(len(set(data.PAIR_LOCATIONS)) == 21, "duplicate pair")
 
     ids = data.build_location_registry()
-    require(set(ids) == set(locations) | data.RETIRED_LOCATIONS, "location registry does not match the location list")
-    require(not set(locations) & data.RETIRED_LOCATIONS, "a retired location is still created")
+    require(set(ids) == set(locations) | set(data.RETIRED_LOCATIONS), "location registry does not match the location list")
+    require(not set(locations) & set(data.RETIRED_LOCATIONS), "a retired location is still created")
     require(len(set(ids.values())) == len(ids), "duplicate location id")
-    require(all(not name.startswith("Wins.") for name in locations), "win-count checks are retired (row 90+)")
 
     return (
         f"{TOTAL_LOCATIONS} locations, {len(set(ids.values()))} unique ids ({len(data.RETIRED_LOCATIONS)} retired) "
@@ -317,22 +316,14 @@ def check_item_pools(data: ModuleType) -> str:
                 council >= data.COUNCIL_COPIES,
                 f"{context}: {council} Progressive Council copies; need the {data.COUNCIL_COPIES}-copy unlock chain",
             )
-            require(
-                "Council Favour" not in pool,
-                f"{context}: literal Council Favour items are retired in favour of extra Progressive Council copies (row 148)",
-            )
             paints = sum(name == data.PAINTS_ITEM for name in pool)
             require(
                 paints >= data.PAINT_UNLOCK_COPIES,
                 f"{context}: {paints} Progressive Paints copies; need the {data.PAINT_UNLOCK_COPIES}-copy unlock chain",
             )
-            require(
-                "Mechanic.BasicPaints" not in pool and "Mechanic.AdvancedPaints" not in pool,
-                f"{context}: literal paint mechanics are retired in favour of Progressive Paints (row 149)",
-            )
 
             # Every seed ships every mechanic (DESIGN.md 13, row 23), so none is ever free.
-            missing_mechanics = sorted(set(data.SHIPPED_MECHANIC_ITEMS) - set(pool))
+            missing_mechanics = sorted(set(data.MECHANIC_ITEMS) - set(pool))
             require(not missing_mechanics, f"{context}: mechanics missing from the pool {missing_mechanics}")
             require(not data.free_mechanics(pool), f"{context}: free mechanics should be empty")
 

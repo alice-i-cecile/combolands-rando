@@ -322,7 +322,6 @@ namespace Combolands.Archipelago
                 Grants.Rebuild();
                 GameApi.RefreshDraftPool();
 
-                Hooks.ReconcileWinMilestones();
                 WinHistory.OnConnected();
                 GuildLevels.SyncAll();
 

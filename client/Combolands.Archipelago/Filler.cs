@@ -19,7 +19,6 @@ namespace Combolands.Archipelago
     internal static class Filler
     {
         internal const string GoldPurse = "Gold Purse";
-        internal const string CouncilFavour = "Council Favour";
         internal const string ExtraWeek = "Extra Week";
         internal const string FreeBlueprint = "Free Blueprint";
         internal const string FreeHeirloom = "Free Heirloom";
@@ -38,7 +37,7 @@ namespace Combolands.Archipelago
         static readonly string[] Kinds =
         {
             GoldPurse, "Progressive Rerolls", "Progressive Removes", "Progressive Bans",
-            "Progressive Potions", "Progressive Supplies", CouncilFavour, ExtraWeek,
+            "Progressive Potions", "Progressive Supplies", Grants.CouncilItem, ExtraWeek,
             FreeBlueprint, FreeHeirloom, FreePack, Grants.PaintsItem
         };
 
@@ -72,13 +71,11 @@ namespace Combolands.Archipelago
         /// <summary>Copies that are gifts rather than the unlock.</summary>
         static int Gifts(string item)
         {
-            if (string.Equals(item, CouncilFavour, StringComparison.Ordinal))
+            if (string.Equals(item, Grants.CouncilItem, StringComparison.Ordinal))
             {
-                // Row 148: new seeds bank Council Votes as Progressive Council copies past the unlock
-                // chain; the literal Council Favour item remains for older seeds.
+                // Row 148: Council Votes are Progressive Council copies past the unlock chain.
                 var chain = Grants.CouncilChainLength;
-                var excess = chain > 0 ? Math.Max(0, RawCount(Grants.CouncilItem) - chain) : 0;
-                return RawCount(item) + excess;
+                return chain > 0 ? Math.Max(0, RawCount(item) - chain) : 0;
             }
             if (string.Equals(item, Grants.PaintsItem, StringComparison.Ordinal))
             {
@@ -132,7 +129,7 @@ namespace Combolands.Archipelago
                 case "Progressive Bans": return "+2 dismisses";
                 case "Progressive Potions": return "a random potion";
                 case "Progressive Supplies": return "a random building upgrade";
-                case CouncilFavour: return "a random councillor's vote";
+                case Grants.CouncilItem: return "a random councillor's vote";
                 case ExtraWeek: return "+1 week this stage";
                 case FreeBlueprint: return "a random blueprint";
                 case FreeHeirloom: return "a random heirloom";
@@ -151,7 +148,7 @@ namespace Combolands.Archipelago
                 case "Progressive Bans": return "Dismiss Bundle";
                 case "Progressive Potions": return "Potion";
                 case "Progressive Supplies": return "Building Upgrade";
-                case CouncilFavour: return "Council Vote";
+                case Grants.CouncilItem: return "Council Vote";
                 case Grants.PaintsItem: return "Free Paint";
                 default: return kind;
             }
@@ -179,7 +176,7 @@ namespace Combolands.Archipelago
             // The next stage resets its week count after the shop closes, so a week claimed there is lost.
             if (kind == ExtraWeek) return screen == Symbols.SelectingBuilding ? null : "kept until you are choosing a building";
             if (screen != Symbols.SelectingBuilding && screen != Symbols.Shopping) return "kept until you are choosing a building or in the shop";
-            if (kind == CouncilFavour && !Grants.MechanicGranted("Council")) return "kept until the Council is unlocked";
+            if (kind == Grants.CouncilItem && !Grants.MechanicGranted("Council")) return "kept until the Council is unlocked";
             if (kind == FreeBlueprint && !Grants.MechanicGranted("Blueprints")) return "kept until Blueprints are unlocked";
             if (kind == FreePack && !PackAvailable()) return "kept until a kind of pack is unlocked";
             if (TakesConsumableSlot(kind) && !HasFreeSlot()) return "kept until you have a free consumable slot";
@@ -195,7 +192,7 @@ namespace Combolands.Archipelago
         static bool TakesConsumableSlot(string kind)
         {
             return kind == "Progressive Potions" || kind == "Progressive Supplies" || kind == FreeBlueprint ||
-                   kind == CouncilFavour || kind == Grants.PaintsItem;
+                   kind == Grants.CouncilItem || kind == Grants.PaintsItem;
         }
 
         /// <summary>
@@ -273,7 +270,7 @@ namespace Combolands.Archipelago
                 case "Progressive Bans": return GameApi.InvokeByName(scorer, Symbols.ChangeDismisses, 2);
                 case "Progressive Potions": return GiveConsumable(Symbols.GetSpellSingle);
                 case "Progressive Supplies": return GiveConsumable(Symbols.GetBuildingSupplySingle);
-                case CouncilFavour: return GiveFavour();
+                case Grants.CouncilItem: return GiveFavour();
                 case FreeBlueprint: return GiveConsumable(Symbols.GetBlueprintSingle);
                 case FreeHeirloom: return GiveHeirloom();
                 case FreePack: return GivePack();

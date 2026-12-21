@@ -19,8 +19,8 @@ namespace Combolands.Archipelago
         internal const int RankCount = 10;
         internal const int TopRank = 10;
 
-        const int DefaultShopCacheCount = 10;
-        const int DefaultCouncilRewardCount = 20;
+        const int DefaultShopCacheCount = 20;
+        const int DefaultCouncilRewardCount = 10;
         internal static int ShopCacheCount
         {
             get
@@ -36,14 +36,6 @@ namespace Combolands.Archipelago
                 var sent = ApState.Data.CouncilRewardCount;
                 return sent > 0 ? sent : DefaultCouncilRewardCount;
             }
-        }
-
-        /// <summary>The win ladder is <c>Wins.1</c> .. <c>Wins.22</c>: the Nth victory in this slot.</summary>
-        internal const int WinCount = 22;
-
-        internal static string Wins(int count)
-        {
-            return "Wins." + count;
         }
 
         internal static string Pair(string guildA, string guildB)
@@ -271,16 +263,9 @@ namespace Combolands.Archipelago
             Emit(Ids.Milestone("CapitalCity"));
         }
 
-        /// <summary>On connect: credit a win recorded before Capital City was tied to it.</summary>
-        internal static void ReconcileWinMilestones()
-        {
-            if (ApState.IsChecked(Ids.Wins(1))) CreditCapitalCity();
-        }
-
         internal static void RecordVictory(string guildA, string guildB, int rank)
         {
             CreditCapitalCity();
-            RecordWinCount();
 
             // Arcane and Rogues have their own unlock checks and no win check (row 106).
             if (Grants.IsMajorGuild(guildA)) Emit(Ids.Faction(guildA));
@@ -310,22 +295,6 @@ namespace Combolands.Archipelago
             {
                 Emit(Ids.ClearAllPairs);
                 if (ApState.IsChecked(Ids.Rank(Ids.TopRank))) Emit(Ids.ClearAllPairsRank10);
-            }
-        }
-
-        /// <summary>
-        /// The win ladder counts victories, so it is derived from itself: the next unchecked rung is
-        /// this win's number. Checks persist before they are sent, so the count survives restarts and
-        /// cannot be double-counted by a reconnect. (DESIGN 13, row 24.)
-        /// </summary>
-        static void RecordWinCount()
-        {
-            for (var count = 1; count <= Ids.WinCount; count++)
-            {
-                var location = Ids.Wins(count);
-                if (ApState.IsChecked(location)) continue;
-                Emit(location);
-                return;
             }
         }
 
