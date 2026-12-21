@@ -228,7 +228,7 @@ milestone with no week used, 20 Effigy Pyres, 25 Slums, 20 connected rails, 3 Ma
 building beside a Plaza, 25 tiles inside walls and 36 inside palisades. Then rows 120-124: 20 Treasure
 Chests, 50 Flowers, no Nature left on the map, 20 connected quays, 5 Hazards. Rows 125-126:
 three copies of one heirloom held, and 10 gold from one Furniture payout. Rows 128-130:
-a Hazard at range 8, a blueprint with 20 charges, and a win with nothing bought."""
+a Hazard at range 7, a blueprint with 20 charges, and a win with nothing bought."""
 
 _ADDED_CHALLENGE_LOCATIONS: tuple[str, ...] = ("Challenge.BrownGold", "Challenge.Nomadic")
 """Rows 154-155: appended after every existing location id so older ids stay put. Brown Gold: produce
@@ -1051,7 +1051,7 @@ def display_location(name: str) -> str:
             "Hazards": "Have 5 Hazards at Once",
             "ThreeAlike": "Hold 3 of the Same Heirloom at Once",
             "Furniture": "Gain 10 Gold at Once from Furniture",
-            "BigHazard": "Get a Hazard to Range 8 (They Stop Growing at 7)",
+            "BigHazard": "Get a Hazard to Range 7",
             "BigStack": "Hold a Blueprint with 20 Charges",
             "NoShop": "Win Without Buying Anything from the Shop",
             "BrownGold": "Produce 5 Manure in One Week",
