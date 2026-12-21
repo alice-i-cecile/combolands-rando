@@ -159,7 +159,7 @@ Changes take effect on the next launch.
 | `ShopGate.cs` | pack gate (mechanics + progressive blueprint/heirloom tiers), shop size from shop-slot items, empty-bag safety net |
 | `Slots.cs` | heirloom and consumable slots start at 1 and grow with Slot items |
 | `TierShuffle.cs` | the deterministic deal behind `shuffle_building_tiers` |
-| `PaintGate.cs` | one Paint unlock: paints stripped from the supply pool while locked; Red/Green also need Removes/Rerolls |
+| `PaintGate.cs` | Progressive Paints gating: paints stripped from the supply pool while locked; Red/Green also need Removes/Rerolls |
 | `ExtraChecks.cs` | Endless depth, Temple, collections, gold hoards, Arcane/Rogues, councillor top tiers |
 | `Filler.cs` | filler items and the bank: gifts wait until claimed, counted so none is lost or doubled |
 | `QuestGate.cs` | council requests only offer types whose mechanic is held |

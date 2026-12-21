@@ -32,6 +32,10 @@ namespace Combolands.Archipelago
         internal const string CouncilItem = "Progressive Council";
         const int CouncilOpening = 3;
         static int _councilCopies;
+        /// <summary>Row 149: Basic Paints, then Advanced Paints, then banked Free Paint gifts.</summary>
+        internal const string PaintsItem = "Progressive Paints";
+        const int DefaultPaintUnlockCopies = 2;
+        static int _paintCopies;
         internal const string MechanicPrefix = "Mechanic.";
         /// <summary>Row 109: Blueprints, then Common, Uncommon, Rare and Masterwork packs.</summary>
         internal const string Blueprints = "Progressive Blueprints";
@@ -167,7 +171,7 @@ namespace Combolands.Archipelago
         {
             return item.StartsWith(ProgressivePrefix, StringComparison.Ordinal) &&
                    item != RankUp && item != Blueprints && item != HeirloomPack &&
-                   item != "Progressive Rewind" && item != CouncilItem &&
+                   item != "Progressive Rewind" && item != CouncilItem && item != PaintsItem &&
                    !Filler.IsFiller(item);
         }
 
@@ -189,6 +193,7 @@ namespace Combolands.Archipelago
             _councillors.Clear();
             _mechanics.Clear();
             _councilCopies = 0;
+            _paintCopies = 0;
             _blueprintPackTier = 0;
             _blueprintCopies = 0;
             _heirloomPackTier = 0;
@@ -272,6 +277,16 @@ namespace Combolands.Archipelago
             var steps = ApState.Data.CouncilPackSteps;
             if (steps != null) for (var i = 0; i < steps.Count; i++) if (steps[i] <= copies) packs++;
             return packs;
+        }
+
+        /// <summary>Row 149: copy 1 unlocks Basic Paints and copy 2 Advanced Paints; extras bank Free Paint.</summary>
+        internal static int PaintUnlockCopies
+        {
+            get
+            {
+                var sent = ApState.Data.PaintUnlockCopies;
+                return sent > 0 ? sent : DefaultPaintUnlockCopies;
+            }
         }
 
         /// <summary>
@@ -445,6 +460,13 @@ namespace Combolands.Archipelago
             if (string.Equals(item, CouncilItem, StringComparison.Ordinal))
             {
                 _councilCopies++;
+                return;
+            }
+            if (string.Equals(item, PaintsItem, StringComparison.Ordinal))
+            {
+                _paintCopies++;
+                if (_paintCopies >= 1) _mechanics.Add("BasicPaints");
+                if (_paintCopies >= PaintUnlockCopies) _mechanics.Add("AdvancedPaints");
                 return;
             }
 
@@ -1290,6 +1312,12 @@ namespace Combolands.Archipelago
                     return (_councillorPackTier >= 2 ? "Large" : "Small") + " Voting Ballots unlocked";
                 }
                 return members.Count > 0 ? "Councillor joined: " + members[members.Count - 1] : "Progressive Council";
+            }
+            if (string.Equals(item, PaintsItem, StringComparison.Ordinal))
+            {
+                if (_paintCopies == 1) return "Basic Paints unlocked";
+                if (_paintCopies == 2 && PaintUnlockCopies >= 2) return "Advanced Paints unlocked";
+                return Filler.Describe(PaintsItem);
             }
 
             string value;

@@ -39,7 +39,7 @@ namespace Combolands.Archipelago
         {
             GoldPurse, "Progressive Rerolls", "Progressive Removes", "Progressive Bans",
             "Progressive Potions", "Progressive Supplies", CouncilFavour, ExtraWeek,
-            FreeBlueprint, FreeHeirloom, FreePack
+            FreeBlueprint, FreeHeirloom, FreePack, Grants.PaintsItem
         };
 
 
@@ -79,6 +79,13 @@ namespace Combolands.Archipelago
                 var chain = Grants.CouncilChainLength;
                 var excess = chain > 0 ? Math.Max(0, RawCount(Grants.CouncilItem) - chain) : 0;
                 return RawCount(item) + excess;
+            }
+            if (string.Equals(item, Grants.PaintsItem, StringComparison.Ordinal))
+            {
+                // Row 149: the first two copies unlock Basic then Advanced Paints; later copies bank
+                // Free Paint gifts.
+                var chain = Grants.PaintUnlockCopies;
+                return Math.Max(0, RawCount(item) - chain);
             }
             return Math.Max(0, RawCount(item) - (Unlocks.ContainsKey(item) ? 1 : 0));
         }
@@ -129,6 +136,7 @@ namespace Combolands.Archipelago
                 case ExtraWeek: return "+1 week this stage";
                 case FreeBlueprint: return "a random blueprint";
                 case FreeHeirloom: return "a random heirloom";
+                case Grants.PaintsItem: return "a random paint";
                 // Free Pack has no second line: the title says it (Alice, 2026-12-12).
                 default: return "";
             }
@@ -144,6 +152,7 @@ namespace Combolands.Archipelago
                 case "Progressive Potions": return "Potion";
                 case "Progressive Supplies": return "Building Upgrade";
                 case CouncilFavour: return "Council Vote";
+                case Grants.PaintsItem: return "Free Paint";
                 default: return kind;
             }
         }
@@ -175,12 +184,18 @@ namespace Combolands.Archipelago
             if (kind == FreePack && !PackAvailable()) return "kept until a kind of pack is unlocked";
             if (TakesConsumableSlot(kind) && !HasFreeSlot()) return "kept until you have a free consumable slot";
             if (kind == FreeHeirloom && !HasFreeHeirloomSlot()) return "kept until you have a free heirloom slot";
+            if (kind == Grants.PaintsItem &&
+                (!Grants.MechanicGranted("BasicPaints") || !Grants.MechanicGranted("BuildingSupplies")))
+            {
+                return "kept until Basic Paints and Building Supplies are unlocked";
+            }
             return null;
         }
 
         static bool TakesConsumableSlot(string kind)
         {
-            return kind == "Progressive Potions" || kind == "Progressive Supplies" || kind == FreeBlueprint || kind == CouncilFavour;
+            return kind == "Progressive Potions" || kind == "Progressive Supplies" || kind == FreeBlueprint ||
+                   kind == CouncilFavour || kind == Grants.PaintsItem;
         }
 
         /// <summary>
@@ -262,6 +277,7 @@ namespace Combolands.Archipelago
                 case FreeBlueprint: return GiveConsumable(Symbols.GetBlueprintSingle);
                 case FreeHeirloom: return GiveHeirloom();
                 case FreePack: return GivePack();
+                case Grants.PaintsItem: return GivePaint();
                 case ExtraWeek:
                     if (!GameApi.InvokeByName(GameApi.FindSingleton(Symbols.GameController), Symbols.AddExtraWeek)) return false;
                     // Refresh "N weeks remaining", as the game does after a rewind.
@@ -345,6 +361,31 @@ namespace Combolands.Archipelago
             if (roll == null) return false;
             var tagType = roll.ReturnType;
             var tag = roll.Invoke(pool, new object[] { Array.CreateInstance(tagType, 0) });
+            if (tag == null || Convert.ToInt32(tag) == 0) return false;
+
+            return GameApi.InvokeByName(panel, Symbols.AddConsumable, tag, 0);
+        }
+
+        /// <summary>Roll any paint currently valid for this run (payoff locks still apply) into a consumable slot.</summary>
+        static bool GivePaint()
+        {
+            var panel = GameApi.FindSingleton(Symbols.ConsumablesPanel);
+            var pool = GameApi.FindSingleton(Symbols.ConsumablesPool);
+            if (panel == null || pool == null) return false;
+
+            var hasSpace = panel.GetType().GetMethod("HasSpace", new[] { typeof(bool) });
+            if (hasSpace == null || !(bool)hasSpace.Invoke(panel, new object[] { false })) return false;
+
+            // Refresh first so PaintGate's payoff strip and the unlocked mechanics are current.
+            GameApi.InvokeByName(pool, Symbols.RefreshPool);
+            var roll = GameApi.FindMethod(pool.GetType(), Symbols.GetPaintRoll, 2);
+            if (roll == null) return false;
+            var tagType = roll.ReturnType.GetElementType();
+            if (tagType == null) return false;
+            var ignore = Array.CreateInstance(tagType, 0);
+            var rolled = roll.Invoke(pool, new object[] { 1, ignore }) as Array;
+            if (rolled == null || rolled.Length == 0) return false;
+            var tag = rolled.GetValue(0);
             if (tag == null || Convert.ToInt32(tag) == 0) return false;
 
             return GameApi.InvokeByName(panel, Symbols.AddConsumable, tag, 0);

@@ -7,10 +7,12 @@ using HarmonyLib;
 namespace Combolands.Archipelago
 {
     /// <summary>
-    /// Paints are two unlocks (DESIGN 13, row 53). Advanced Paints (Rainbow and Ghost) are vanilla
-    /// mechanics, so the mechanic gate covers them. Vanilla has no switch for the rest: they are
-    /// building supplies in ConsumablesPool, which rebuilds its sets in RefreshPool before every roll,
-    /// and a postfix strips them from those sets while Basic Paints is locked.
+    /// Paints come from the Progressive Paints chain (DESIGN 13, rows 53 and 149): copy 1 unlocks
+    /// Basic Paints, copy 2 Advanced Paints (Rainbow and Ghost), and later copies bank Free Paint
+    /// gifts. Advanced Paints are vanilla mechanics, so the mechanic gate covers them. Vanilla has no
+    /// switch for the rest: they are building supplies in ConsumablesPool, which rebuilds its sets in
+    /// RefreshPool before every roll, and a postfix strips them from those sets while Basic Paints is
+    /// locked.
     ///
     /// GetPaintRoll is the exception: Painter's Stall and the Artist's votes ask for a paint
     /// explicitly and index the result, so an empty roll would crash. Those deliberate paint makers

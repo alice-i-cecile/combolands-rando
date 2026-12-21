@@ -73,6 +73,9 @@ class CombolandsWorld(World):
         # The chain's first copy is the Council itself, and 31 checks wait on it, so ask the fill
         # for an early spot (DESIGN.md 13, rows 54, 86).
         self.multiworld.early_items[self.player][data.COUNCIL_ITEM] = 1
+        # Paints are hard to unlock when both pieces land late; seed one Progressive Paints copy
+        # early so Basic Paints opens first (row 149).
+        self.multiworld.early_items[self.player][data.PAINTS_ITEM] = 1
 
         if self.options.goal.value == Goal.option_pairs:
             pair_count = self.options.pairs_required.value
@@ -109,6 +112,8 @@ class CombolandsWorld(World):
             "council_pack_steps": list(data.COUNCIL_PACK_STEPS),
             # Unlock-chain length: later Progressive Council copies bank Council Votes (row 148).
             "council_chain_copies": data.COUNCIL_COPIES,
+            # Unlock-chain length: later Progressive Paints copies bank Free Paint gifts (row 149).
+            "paint_unlock_copies": data.PAINT_UNLOCK_COPIES,
             "required_pairs": list(self.required_pairs),
             "goal": self.options.goal.current_key,
             "rank_ups_required": data.RANK_UP_COUNT,

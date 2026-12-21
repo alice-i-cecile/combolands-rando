@@ -382,7 +382,7 @@ namespace Combolands.Archipelago
 
             // Title, then a name prefix or the exact members.
             var draft = new[] { "Progressive Rerolls", "Progressive Removes", "Progressive Bans", "Mechanic.Skip" };
-            var consumables = new[] { "Progressive Potions", "Progressive Supplies", "Mechanic.BasicPaints", "Mechanic.AdvancedPaints" };
+            var consumables = new[] { "Progressive Potions", "Progressive Supplies", Grants.PaintsItem, "Mechanic.BasicPaints", "Mechanic.AdvancedPaints" };
             var shop = new[] { "Mechanic.ShopRefresh" };
             var run = new[] { "Mechanic.Council", "Mechanic.Endless", "Mechanic.ChooseWhenToEndMilestone", "Mechanic.GoldPerWeekEarly" };
             // The first copy of a progressive mechanic is its unlock; every later copy is a gift bundle,
@@ -393,7 +393,7 @@ namespace Combolands.Archipelago
                 Filler.GoldPurse, Filler.CouncilFavour, Filler.ExtraWeek, Filler.FreeBlueprint, Filler.FreeHeirloom,
                 Filler.FreePack, Rumours.Item,
                 "Progressive Rerolls", "Progressive Removes", "Progressive Bans", "Progressive Potions", "Progressive Supplies",
-                Grants.CouncilItem,
+                Grants.CouncilItem, Grants.PaintsItem,
             };
             var kinds = new[]
             {
@@ -449,11 +449,14 @@ namespace Combolands.Archipelago
                     received.TryGetValue(name, out got);
                     var bundle = Array.IndexOf(bundles, name) >= 0;
                     var councilChain = string.Equals(name, Grants.CouncilItem, StringComparison.Ordinal);
-                    var asGift = (bundle || councilChain) && kind.Title == "Gifts";
+                    var paintChain = string.Equals(name, Grants.PaintsItem, StringComparison.Ordinal);
+                    var asGift = (bundle || councilChain || paintChain) && kind.Title == "Gifts";
                     if (asGift)
                     {
-                        // Copies after the unlock: gift bundles after one, Council Votes after the whole chain.
-                        var unlockCopies = councilChain ? Math.Max(1, Grants.CouncilChainLength) : 1;
+                        // Copies after the unlock: gift bundles after one, Council Votes after the whole chain,
+                        // Free Paints after the two paint unlock copies.
+                        var unlockCopies = councilChain ? Math.Max(1, Grants.CouncilChainLength)
+                                         : paintChain ? Math.Max(1, Grants.PaintUnlockCopies) : 1;
                         total -= unlockCopies;
                         got = Math.Max(0, got - unlockCopies);
                         if (total <= 0) continue;
@@ -462,13 +465,23 @@ namespace Combolands.Archipelago
                     {
                         total = 1;
                     }
+                    else if (paintChain)
+                    {
+                        total = Math.Max(1, Math.Min(total, Grants.PaintUnlockCopies));
+                        got = Math.Min(got, total);
+                    }
                     got = Math.Min(got, total);
                     group.Total += total;
                     group.Done += got;
 
-                    var giftName = councilChain ? Filler.Title(Filler.CouncilFavour) : Filler.Title(name);
+                    var giftName = councilChain ? Filler.Title(Filler.CouncilFavour)
+                                 : paintChain ? Filler.Title(Grants.PaintsItem) : Filler.Title(name);
                     var label = asGift ? giftName : ItemLabel(name, kind.Prefix);
                     if (total > 1) label += "  " + got + "/" + total;
+                    if (paintChain && !asGift && got < total)
+                    {
+                        label += "   next: " + (got == 0 ? "Basic Paints" : "Advanced Paints");
+                    }
                     if (name == Grants.Blueprints && got < total)
                     {
                         label += "   next: " + (got == 0 ? "Blueprints" : Grants.BlueprintPackName(got));
@@ -614,6 +627,7 @@ namespace Combolands.Archipelago
             if (name == prefix) return name;
             if (name == "Mechanic.ChooseWhenToEndMilestone") return "Complete Milestones Early";
             if (name == "Mechanic.GoldPerWeekEarly") return "Gold for Weeks Early";
+            if (name == Grants.PaintsItem) return "Paints";
             if (name == "ShopSlot.Individual") return "Shop Card Slot";
             if (name == "ShopSlot.Pack") return "Shop Pack Slot";
             if (name.StartsWith(Grants.MechanicPrefix, StringComparison.Ordinal)) return Spaced(name.Substring(Grants.MechanicPrefix.Length));

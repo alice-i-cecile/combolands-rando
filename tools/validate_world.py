@@ -321,9 +321,18 @@ def check_item_pools(data: ModuleType) -> str:
                 "Council Favour" not in pool,
                 f"{context}: literal Council Favour items are retired in favour of extra Progressive Council copies (row 148)",
             )
+            paints = sum(name == data.PAINTS_ITEM for name in pool)
+            require(
+                paints >= data.PAINT_UNLOCK_COPIES,
+                f"{context}: {paints} Progressive Paints copies; need the {data.PAINT_UNLOCK_COPIES}-copy unlock chain",
+            )
+            require(
+                "Mechanic.BasicPaints" not in pool and "Mechanic.AdvancedPaints" not in pool,
+                f"{context}: literal paint mechanics are retired in favour of Progressive Paints (row 149)",
+            )
 
             # Every seed ships every mechanic (DESIGN.md 13, row 23), so none is ever free.
-            missing_mechanics = sorted(set(data.MECHANIC_ITEMS) - set(pool))
+            missing_mechanics = sorted(set(data.SHIPPED_MECHANIC_ITEMS) - set(pool))
             require(not missing_mechanics, f"{context}: mechanics missing from the pool {missing_mechanics}")
             require(not data.free_mechanics(pool), f"{context}: free mechanics should be empty")
 

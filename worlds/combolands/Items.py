@@ -24,6 +24,7 @@ _PROGRESSION_ITEMS = frozenset(
     (
         data.RANK_UP_ITEM,
         data.COUNCIL_ITEM,
+        data.PAINTS_ITEM,
         *data.GUILD_ITEM_NAMES,
         *data.LOGIC_REQUIRED_MECHANICS,
         # Anything any access rule can depend on, or the fill would not count it.
@@ -61,6 +62,7 @@ def create_all_items(world: CombolandsWorld) -> None:
     bundles = frozenset(data.PROGRESSIVE_MECHANICS.values()) | {data.BLUEPRINTS_ITEM}
     seen: set[str] = set()
     council_copies = 0
+    paint_copies = 0
     for name in item_names:
         item = create_item(world, name)
         # Only the copy that unlocks the mechanic matters to logic; later ones are filler bundles or blueprint packs.
@@ -70,6 +72,11 @@ def create_all_items(world: CombolandsWorld) -> None:
         if name == data.COUNCIL_ITEM:
             council_copies += 1
             if council_copies > data.COUNCIL_COPIES:
+                item.classification = ItemClassification.filler
+        # The first PAINT_UNLOCK_COPIES copies unlock Basic then Advanced Paints; later copies bank Free Paint.
+        if name == data.PAINTS_ITEM:
+            paint_copies += 1
+            if paint_copies > data.PAINT_UNLOCK_COPIES:
                 item.classification = ItemClassification.filler
         seen.add(name)
         world.multiworld.itempool.append(item)

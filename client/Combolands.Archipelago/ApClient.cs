@@ -53,6 +53,9 @@ namespace Combolands.Archipelago
         /// <summary>Unlock copies of Progressive Council; later copies bank Council Votes (row 148). 0: older seed.</summary>
         [JsonProperty("council_chain_copies")] public int CouncilChainCopies { get; set; }
 
+        /// <summary>Unlock copies of Progressive Paints; later copies bank Free Paint gifts (row 149). 0: older seed.</summary>
+        [JsonProperty("paint_unlock_copies")] public int PaintUnlockCopies { get; set; }
+
         /// <summary>Internal -> readable item and location names (row 88); absent before it.</summary>
         [JsonProperty("display_names")] public Dictionary<string, Dictionary<string, string>> DisplayNames { get; set; }
 

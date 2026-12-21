@@ -649,7 +649,7 @@ def council_copies(order: Sequence[str]) -> dict[str, int]:
 MECHANIC_NAMES: tuple[str, ...] = (
     # Every seed ships all of these (DESIGN.md 13, row 23). Absent: Shop (structural, always available), Gold (the run economy, always
     # available) and Consumables (derived from Blueprints/BuildingSupplies/Potions, as in
-    # vanilla). Rerolls, Removes, ShopRefresh and BasicPaints are not game mechanics: the client
+    # vanilla). Rerolls, Removes, ShopRefresh and paints are not game mechanics: the client
     # enforces them. AdvancedPaints is vanilla's RainbowPaint and GhostPaint together
     # (DESIGN.md 13, row 53).
     "Potions",
@@ -674,6 +674,18 @@ MECHANIC_NAMES: tuple[str, ...] = (
 )
 MECHANIC_ITEMS: tuple[str, ...] = tuple(mechanic_item(name) for name in MECHANIC_NAMES)
 
+PAINTS_ITEM = "Progressive Paints"
+"""One progressive chain replaces BasicPaints and AdvancedPaints (row 149): copy 1 unlocks Basic
+Paints, copy 2 unlocks Advanced Paints, and every copy after 2 banks a Free Paint gift."""
+PAINT_UNLOCK_COPIES = 2
+LEGACY_PAINT_MECHANICS: tuple[str, ...] = ("BasicPaints", "AdvancedPaints")
+"""The two old paint items stay registered (and old seeds keep working), but new pools ship the
+Progressive Paints chain instead."""
+SHIPPED_MECHANIC_NAMES: tuple[str, ...] = tuple(
+    name for name in MECHANIC_NAMES if name not in LEGACY_PAINT_MECHANICS
+)
+SHIPPED_MECHANIC_ITEMS: tuple[str, ...] = tuple(mechanic_item(name) for name in SHIPPED_MECHANIC_NAMES)
+
 SLOT_ITEMS: tuple[str, ...] = ("Slot.Heirloom",) * 5 + ("Slot.Consumable",) * 2
 """Shipped in every seed. Runs start with 1 heirloom and 1 consumable slot; finding all of these
 restores vanilla's 6 and 3 (DESIGN.md 13, row 26)."""
@@ -694,7 +706,8 @@ REWIND_ITEMS: tuple[str, ...] = (REWIND_ITEM,) * 2
 (DESIGN.md 13, row 65). A rewind is the extra week the game grants when a stage runs out short."""
 
 FIXED_ITEMS: tuple[str, ...] = (
-    MECHANIC_ITEMS
+    SHIPPED_MECHANIC_ITEMS
+    + (PAINTS_ITEM,) * PAINT_UNLOCK_COPIES
     + SLOT_ITEMS
     + SHOP_SLOT_ITEMS
     + BLUEPRINT_PACK_ITEMS
@@ -747,24 +760,28 @@ the literal item stays registered so old seeds and their sidecars keep working."
 
 FILLER_WEIGHTS = MappingProxyType(
     {
-        FILLER_ITEM: 4,
+        FILLER_ITEM: 3,
         PROGRESSIVE_MECHANICS["Rerolls"]: 3,
         PROGRESSIVE_MECHANICS["Removes"]: 3,
         PROGRESSIVE_MECHANICS["Dismisses"]: 2,
         PROGRESSIVE_MECHANICS["Potions"]: 3,
         PROGRESSIVE_MECHANICS["BuildingSupplies"]: 3,
-        COUNCIL_VOTE_FILLER: 4,
+        COUNCIL_VOTE_FILLER: 3,
         "Extra Week": 1,
         RUMOUR_ITEM: 2,
         # Row 92: granted through the game's own quest-reward paths.
         "Free Blueprint": 3,
-        "Free Heirloom": 2,
-        "Free Pack": 3,
+        "Free Heirloom": 1,
+        "Free Pack": 2,
+        # Row 149: extra Progressive Paints copies bank Free Paint gifts; weight moved from the
+        # four gift kinds above (Gold Purse, Council Vote, Heirloom, Pack), total unchanged.
+        PAINTS_ITEM: 4,
     }
 )
 """What pads the pool up to the location count, and how often. The Council Vote weight rolls extra
 Progressive Council copies past the unlock chain, so all ordinary councillors must arrive first (row
-148). Extra Week adds one to the current stage (row 62)."""
+148). Progressive Paints copies past the two unlock steps bank Free Paint gifts (row 149). Extra
+Week adds one to the current stage (row 62)."""
 
 
 ITEM_NAME_GROUPS: Mapping[str, frozenset[str]] = MappingProxyType(
@@ -774,8 +791,8 @@ ITEM_NAME_GROUPS: Mapping[str, frozenset[str]] = MappingProxyType(
         "Guilds": frozenset(tuple(guild_item_name(guild) for guild in MAJOR_GUILDS) + (NEUTRAL_ITEM,)),
         "Councillors": frozenset({COUNCIL_ITEM}),
         "Council": frozenset({COUNCIL_ITEM}),
-        "Mechanics": frozenset(MECHANIC_ITEMS),
-        "Paints": frozenset({mechanic_item("BasicPaints"), mechanic_item("AdvancedPaints")}),
+        "Mechanics": frozenset(MECHANIC_ITEMS) | frozenset({PAINTS_ITEM}),
+        "Paints": frozenset({PAINTS_ITEM, "Mechanic.BasicPaints", "Mechanic.AdvancedPaints"}),
         "Slots": frozenset(SLOT_ITEMS),
         "Shop Slots": frozenset(SHOP_SLOT_ITEMS),
         "Packs": frozenset({BLUEPRINTS_ITEM, HEIRLOOM_PACK_ITEM, COUNCIL_ITEM}),
@@ -829,7 +846,7 @@ def free_mechanics(pool: Sequence[str]) -> tuple[str, ...]:
     the client must treat these as available from the start (DESIGN.md 19.9, rule 9).
     """
     in_pool = frozenset(pool)
-    return tuple(name for name in MECHANIC_NAMES if mechanic_item(name) not in in_pool)
+    return tuple(name for name in SHIPPED_MECHANIC_NAMES if mechanic_item(name) not in in_pool)
 
 
 def build_item_registry() -> dict[str, int]:
