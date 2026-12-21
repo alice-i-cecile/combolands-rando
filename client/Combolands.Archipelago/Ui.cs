@@ -610,10 +610,8 @@ namespace Combolands.Archipelago
             GUILayout.Label(GoalLine(), _textStyle);
 
             GUILayout.Label("PROGRESS", _headingStyle);
-            var maxRank = Math.Min(Grants.RankUps, 10);
-            GUILayout.Label("Max difficulty  " + Bold((Progression.ProgressionRank)maxRank + " (" + maxRank + "/10)"), _textStyle);
-            GUILayout.Label("Checks " + Bold(ApState.CheckedCount.ToString()) +
-                            "     Items " + Bold(ApState.ReceivedCount.ToString()), _textStyle);
+            GUILayout.Label(CountProgress("Checks", ApState.CheckedCount, ApState.TotalLocations) +
+                            "     " + CountProgress("Items", ApState.ReceivedCount, ApState.TotalItems), _textStyle);
 
             if (RecentChecks.Count > 0)
             {
@@ -696,6 +694,11 @@ namespace Combolands.Archipelago
         {
             var value = done + "/" + total;
             return label + "  " + (total > 0 && done >= total ? Paint(value, GoodColor, true) : Bold(value));
+        }
+
+        static string CountProgress(string label, int done, int total)
+        {
+            return total > 0 ? Progress(label, done, total) : label + "  " + Bold(done.ToString());
         }
 
         static string Bold(string text)

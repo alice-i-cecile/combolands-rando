@@ -158,6 +158,24 @@ namespace Combolands.Archipelago
             get { return _data.Received.Count; }
         }
 
+        /// <summary>Every check location in this seed (from the server's catalogue).</summary>
+        internal static int TotalLocations
+        {
+            get { return _data.AllLocations == null ? 0 : _data.AllLocations.Count; }
+        }
+
+        /// <summary>Every item this slot can receive (sum of slot_data's item_pool).</summary>
+        internal static int TotalItems
+        {
+            get
+            {
+                if (_data.ItemPool == null || _data.ItemPool.Count == 0) return 0;
+                var total = 0;
+                foreach (var count in _data.ItemPool.Values) total += count;
+                return total;
+            }
+        }
+
         /// <summary>
         /// Position in the current server item stream. Reset on every login; items already applied
         /// from a previous connection are skipped, so reconnecting never double-grants
