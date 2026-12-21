@@ -123,6 +123,7 @@ namespace Combolands.Archipelago
                 MapChecks.Install(_harmony);
                 HeirloomChallenges.Install(_harmony);
                 ShopChallenges.Install(_harmony);
+                ProductionChallenges.Install(_harmony);
                 RunProgress.Install(_harmony);
                 CouncilRewards.Install(_harmony);
                 CheckBadges.Install(_harmony);

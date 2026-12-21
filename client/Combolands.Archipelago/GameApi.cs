@@ -230,6 +230,7 @@ namespace Combolands.Archipelago
         internal const string ExecuteNextTrigger = "ExecuteNextTrigger";                  // TriggerQueue (TriggerData) -> float
         internal const string ScoringTriggerCounter = "_scoringTriggerCounter";           // TriggerQueue, int, reset per Run
         internal const string TriggersCompleted = "TriggersCompleted";                    // GameController (bool)
+        internal const string EndTurn = "EndTurn";                                         // GameController (List<Building>)
         internal const string TriggerController = "TriggerController";                    // GameState
         internal const string AddOnBuiltTrigger = "AddOnBuiltTrigger";                    // TriggerController (Building, GamePiece, bool)
         internal const string GetBlueprintSingle = "GetBlueprintSingle";                  // ConsumablesPool (GameTag[])
@@ -332,6 +333,7 @@ namespace Combolands.Archipelago
         internal const string WeeksSoFar = "WeeksSoFar";                                  // GameController, int: turns used this milestone
         internal const string Categories = "Categories";                                  // GamePiece, HashSet<GamePieceCategory>
         internal const string BuildingController = "BuildingController";                  // Entities
+        internal const string BuildBuildingAt = "BuildBuildingAt";                         // BuildingController (Building, int, int, bool, GamePiece)
         internal const string InsideWallsCount = "InsideWallsCount";                      // BuildingController, int
         internal const string InsidePalisades = "_insidePalisades";                       // BuildingController, HashSet<Tile>
         internal const string BuildingExtensions = "BuildingExtensions";                  // static

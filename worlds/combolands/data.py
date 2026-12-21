@@ -230,7 +230,11 @@ Chests, 50 Flowers, no Nature left on the map, 20 connected quays, 5 Hazards. Ro
 three copies of one heirloom held, and 10 gold from one Furniture payout. Rows 128-130:
 a Hazard at range 8, a blueprint with 20 charges, and a win with nothing bought."""
 
-HARD_EXCLUDED_LOCATIONS: tuple[str, ...] = CHALLENGE_LOCATIONS + LATER_CHALLENGE_LOCATIONS + (
+_ADDED_CHALLENGE_LOCATIONS: tuple[str, ...] = ("Challenge.BrownGold",)
+"""Row 154: appended after every existing location id so older ids stay put. Produce 5 or more Manure in
+one week; filler-only like the other challenges."""
+
+HARD_EXCLUDED_LOCATIONS: tuple[str, ...] = CHALLENGE_LOCATIONS + LATER_CHALLENGE_LOCATIONS + _ADDED_CHALLENGE_LOCATIONS + (
     "Multiplier.25",
     "Multiplier.100",
     "Buildings.200",
@@ -331,6 +335,7 @@ _REGISTRY_ORDER: tuple[str, ...] = (
     + LATER_CHALLENGE_LOCATIONS
     + _ADDED_BUILDING_LOCATIONS
     + _ADDED_CACHE_LOCATIONS
+    + _ADDED_CHALLENGE_LOCATIONS
 )
 """Every location ever registered, in id order.  Append-only: location ids are positional."""
 
@@ -581,6 +586,8 @@ def build_location_rules(shuffled_tiers: bool = False) -> dict[str, RuleSpec]:
         rules[location] = RuleSpec(RULE_ALWAYS)
     for location in _ADDED_CACHE_LOCATIONS:
         rules[location] = RuleSpec(RULE_ALWAYS)
+    # Brown Gold (row 154): SheepFarm creates Manure; needs Agricultural (whole track if tiers shuffle).
+    rules["Challenge.BrownGold"] = needs("Agricultural", "Guild")
     return rules
 
 
@@ -1044,6 +1051,7 @@ def display_location(name: str) -> str:
             "BigHazard": "Get a Hazard to Range 8 (They Stop Growing at 7)",
             "BigStack": "Hold a Blueprint with 20 Charges",
             "NoShop": "Win Without Buying Anything from the Shop",
+            "BrownGold": "Produce 5 Manure in One Week",
         }[rest]
     if kind == "Buildings":
         return "Fill the Map" if rest == "Fill" else f"Have {rest} Buildings at Once"

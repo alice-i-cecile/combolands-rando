@@ -335,6 +335,7 @@ namespace Combolands.Archipelago
                         case "BigStack": return "Hold a blueprint with 20 charges";
                         case "NoShop": return "Win without buying anything from the shop";
                         case "Furniture": return "Gain 10 gold at once from Furniture";
+                        case "BrownGold": return "Produce 5 manure in one week";
                         default: return Spaced(rest);
                     }
                 case "Unlock.": return rest == "Arcane" ? "Summon the Arcane (first Wizard vote)" : "Summon the Rogues (first Spymaster vote)";
