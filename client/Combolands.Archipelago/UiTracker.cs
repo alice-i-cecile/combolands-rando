@@ -46,7 +46,21 @@ namespace Combolands.Archipelago
 
         // Groups whose locations arrive in an arbitrary order; the rest (milestones by city size, win
         // counts, ranks, depths, amounts) already come in a meaningful order from the world.
-        static readonly string[] AlphabeticalLocationGroups = { "Quest.", "Faction.", "Council." };
+        static readonly string[] AlphabeticalLocationGroups = { "Quest.", "Council." };
+
+        // The game's guild order (achievements/guild UI), not alphabetical: Agricultural, Frontier,
+        // Martial, Commercial, Marine, Industrial, Civic, then the non-selectable tracks.
+        static readonly string[] GuildOrder =
+        {
+            "Agricultural", "Frontier", "Martial", "Commercial", "Marine", "Industrial", "Civic",
+            "Neutral", "Arcane", "Rogues",
+        };
+
+        static int GuildRank(string guild)
+        {
+            var index = Array.IndexOf(GuildOrder, guild);
+            return index >= 0 ? index : GuildOrder.Length;
+        }
 
         /// <summary>Sort rows [start, end) by Key, comparing digit runs as numbers ("2" before "10").</summary>
         static void SortRows(List<Row> rows, int start)
@@ -124,7 +138,9 @@ namespace Combolands.Archipelago
                 var group = new Group { Title = LocationGroups[g][1], Lines = new List<Row>() };
                 var done = new List<Row>();
                 var readings = new HashSet<string>(StringComparer.Ordinal);
-                var ordered = prefix == "Buildings." ? InRungOrder(all, prefix) : all;
+                var ordered = prefix == "Buildings." ? InRungOrder(all, prefix)
+                    : prefix == "Pair." || prefix == "Faction." ? InGuildOrder(all, prefix)
+                    : all;
                 for (var i = 0; i < ordered.Count; i++)
                 {
                     var name = ordered[i];
@@ -166,6 +182,35 @@ namespace Combolands.Archipelago
         {
             int size;
             return int.TryParse(name.Substring(prefix.Length), out size) ? size : int.MaxValue;
+        }
+
+        /// <summary>Pairs and guild wins in the game's guild order rather than alphabetical.</summary>
+        static List<string> InGuildOrder(List<string> all, string prefix)
+        {
+            var names = all.FindAll(name => name.StartsWith(prefix, StringComparison.Ordinal));
+            names.Sort((a, b) =>
+            {
+                var byGuild = GuildKey(a, prefix).CompareTo(GuildKey(b, prefix));
+                return byGuild != 0 ? byGuild : string.CompareOrdinal(a, b);
+            });
+            return names;
+        }
+
+        static int GuildKey(string name, string prefix)
+        {
+            var rest = name.Substring(prefix.Length);
+            if (prefix == "Faction.") return GuildRank(rest);
+            var parts = rest.Split('.');
+            if (parts.Length != 2) return int.MaxValue;
+            var first = GuildRank(parts[0]);
+            var second = GuildRank(parts[1]);
+            if (first > second)
+            {
+                var swap = first;
+                first = second;
+                second = swap;
+            }
+            return first * 100 + second;
         }
 
         // Groups that count one thing towards several checks: the number goes on the next unfinished rung.
@@ -218,7 +263,17 @@ namespace Combolands.Archipelago
             var rest = name.Substring(prefix.Length);
             switch (prefix)
             {
-                case "Pair.": return rest.Replace(".", " + ") + (tags && IsRequiredPair(name) ? "   " + Paint("goal", GoalColor, true) : "");
+                case "Pair.":
+                {
+                    var parts = rest.Split('.');
+                    if (parts.Length == 2 && GuildRank(parts[1]) < GuildRank(parts[0]))
+                    {
+                        var swap = parts[0];
+                        parts[0] = parts[1];
+                        parts[1] = swap;
+                    }
+                    return string.Join(" + ", parts) + (tags && IsRequiredPair(name) ? "   " + Paint("goal", GoalColor, true) : "");
+                }
                 case "Rank.": return "Win at rank " + rest + " or higher";
                 case "Wins.": return "Win " + rest + (rest == "1" ? " run" : " runs");
                 case "Endless.": return "Finish " + rest + (rest == "1" ? " Endless stage" : " Endless stages");
@@ -461,7 +516,11 @@ namespace Combolands.Archipelago
                 if (!Grants.IsGuildItem(name)) continue;
                 guilds.Add(name.Substring(Grants.ProgressivePrefix.Length));
             }
-            guilds.Sort(StringComparer.Ordinal);
+            guilds.Sort((a, b) =>
+            {
+                var byGuild = GuildRank(a).CompareTo(GuildRank(b));
+                return byGuild != 0 ? byGuild : string.CompareOrdinal(a, b);
+            });
 
             for (var i = 0; i < guilds.Count; i++)
             {

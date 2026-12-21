@@ -12,6 +12,7 @@ until the seed is finished.
 - **Multi-line hint tooltips lacked vertical space** (Alice). `DrawTooltip` sized its box with `GUIStyle.CalcSize` while `wordWrap` was on, which under-measures height for newline-separated locations. Width still comes from `CalcSize`, height now from `CalcHeight`.
 - **Shop and economy grouping on the Items tab** (Alice). "Mechanics: shop and economy" mixed two unrelated items. **Fixed (2026-12-20):** Gold for Weeks Early moves to "Mechanics: run"; Shop Refresh joins the shop-slot items in a renamed **"Shop"** group (rows Shop Refresh, Shop Card Slot, Shop Pack Slot).
 - **Banked Council Votes should come after all ordinary councillors** (Alice, 2026-12-20). The independent `Council Favour` filler could arrive early and be spent on the first three councillors. **Done (row 148):** extra `Progressive Council` copies past the 13-copy unlock chain are banked Council Votes, keeping the same filler weight; the old literal item still works for existing seeds.
+- **Guild order in the Checks/Items tabs was alphabetical** (Alice, 2026-12-20). Guild wins, pair rows (and the guild names inside pair labels), and the Items tab's Guilds group now use the in-game order: Agricultural, Frontier, Martial, Commercial, Marine, Industrial, Civic, then Neutral, Arcane, Rogues.
 
 ## 2026-12-18 — new multiworld (room `58818`, slot `Alice`)
 
