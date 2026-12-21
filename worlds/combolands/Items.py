@@ -27,12 +27,17 @@ _PROGRESSION_ITEMS = frozenset(
         data.PAINTS_ITEM,
         *data.GUILD_ITEM_NAMES,
         *data.LOGIC_REQUIRED_MECHANICS,
+        # Every mechanic unlock is progression, even when no access rule names it (row 150); only
+        # extra copies of progressive mechanics are overridden to filler in create_all_items.
+        *data.MECHANIC_ITEMS,
         # Anything any access rule can depend on, or the fill would not count it.
         *(item for spec in data.build_location_rules().values() for item in data.rule_items(spec)),
     )
 )
-"""Items the goal needs.  Content unlocks are filler by design: nothing in the goal
-depends on them, which is what makes the shop caches safe to exclude (DESIGN.md 8)."""
+"""Items the goal needs and every mechanic unlock. Content unlocks are filler by design: nothing in
+the goal depends on them, which is what makes the shop caches safe to exclude (DESIGN.md 8).
+Mechanic unlocks are never filler: a lone Mechanic.* item must not land on an excluded check
+(row 150)."""
 
 
 class CombolandsItem(Item):

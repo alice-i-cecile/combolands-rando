@@ -14,6 +14,7 @@ until the seed is finished.
 - **Banked Council Votes should come after all ordinary councillors** (Alice, 2026-12-20). The independent `Council Favour` filler could arrive early and be spent on the first three councillors. **Done (row 148):** extra `Progressive Council` copies past the 13-copy unlock chain are banked Council Votes, keeping the same filler weight; the old literal item still works for existing seeds.
 - **Guild order in the Checks/Items tabs was alphabetical** (Alice, 2026-12-20). Guild wins, pair rows (and the guild names inside pair labels), and the Items tab's Guilds group now use the in-game order: Agricultural, Frontier, Martial, Commercial, Marine, Industrial, Civic, then Neutral, Arcane, Rogues.
 - **Paints are hard to unlock** (Alice, 2026-12-20). **Done (row 149):** Basic/Advanced become one `Progressive Paints` chain (copy 1 Basic, copy 2 Advanced, extras bank **Free Paint** gifts for any valid paint), one copy is an early item, and filler weight moved from Gold Purse, Council Vote and Free Pack onto 3 paint weight (Heirloom stays 2). Client keeps legacy paint items working.
+- **Single mechanic unlocks were classified as filler** (Alice, 2026-12-20): `Complete Milestones Early` landed on the x100 multiplier check in her run, and she had to hint for it. **Fixed (row 150):** all `MECHANIC_ITEMS` are progression-classified; only extra copies of progressive mechanics are filler, so lone unlocks can no longer land on excluded checks.
 
 ## 2026-12-18 — new multiworld (room `58818`, slot `Alice`)
 
