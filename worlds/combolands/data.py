@@ -771,11 +771,11 @@ FILLER_WEIGHTS = MappingProxyType(
         RUMOUR_ITEM: 2,
         # Row 92: granted through the game's own quest-reward paths.
         "Free Blueprint": 3,
-        "Free Heirloom": 1,
+        "Free Heirloom": 2,
         "Free Pack": 2,
-        # Row 149: extra Progressive Paints copies bank Free Paint gifts; weight moved from the
-        # four gift kinds above (Gold Purse, Council Vote, Heirloom, Pack), total unchanged.
-        PAINTS_ITEM: 4,
+        # Row 149: extra Progressive Paints copies bank Free Paint gifts; weight moved from
+        # Gold Purse, Council Vote and Free Pack, total unchanged.
+        PAINTS_ITEM: 3,
     }
 )
 """What pads the pool up to the location count, and how often. The Council Vote weight rolls extra
