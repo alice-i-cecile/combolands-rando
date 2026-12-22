@@ -764,6 +764,7 @@ skill gates (orthogonal ladders).
 | 163 | Checks tab raw ids removed | **Check rows no longer append their internal location id** (Alice, 2026-12-21). The dedicated-line tag helper was given the raw location name instead of the rendered label, so every open Checks-tab row showed `...Challenge.BanAll` after its label. It now receives the rendered label, adding only the separate `goal` / `wanted:` tag line. | Alice |
 | 164 | Search bar visual polish | **The Checks/Items search field matches the game's framed UI** (Alice, 2026-12-21): a light inset parchment field with a wood rim that turns green on focus, a muted per-tab placeholder ("Search checks..." / "Search items..."), a taller shared field/button height, a gap between field and button, and breathing room above and below the bar. The Clear search button dims while the field is empty. | Alice |
 | 165 | No Clear search button | **Remove the Clear search button entirely** (Alice, 2026-12-21). Backspace is enough; the search field now spans the full width of the tracker with the same parchment inset, focus rim and placeholder. | Alice |
+| 166 | No Checks-tab helper line | **Remove the helper line below the Checks search bar** (Alice, 2026-12-21): "Start a run to see your progress." / "In brackets: your progress in this run." The rows themselves already show the readings. | Alice |
 
 **No design questions remain.** The design is complete. What stands between this and code is one
 unverified technical task: extracting `GuildUnlockConfig` (§18.1).
