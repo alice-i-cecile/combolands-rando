@@ -1010,7 +1010,7 @@ def display_location(name: str) -> str:
     if kind == "Buildings":
         return "Fill the Map" if rest == "Fill" else f"Have {rest} Buildings at Once"
     if kind == "Activations":
-        return f"{rest} Triggers in One Week"
+        return f"{rest} Trigger" + ("" if rest == "1" else "s") + " in One Week"
     if kind == "Multiplier":
         return f"A Building at x{rest} Multiplier"
     return name

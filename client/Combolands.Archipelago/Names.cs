@@ -54,6 +54,9 @@ namespace Combolands.Archipelago
             text = text.Replace("Progressive Rewind", "Progressive Extra Weeks")
                        .Replace("Progressive Heirloom Pack", "Progressive Heirloom Chest")
                        .Replace("Progressive Supplies", "Progressive Building Upgrades");
+
+            // Location ids such as Activations.500 are internal. The Checks tab normally converts a
+            // complete catalogue id through its prefix formatter before drawing it.
             return System.Text.RegularExpressions.Regex.Replace(text, @"\b(Marine|Farmer|Sensei|Bans)\b", delegate(System.Text.RegularExpressions.Match match)
             {
                 switch (match.Value)

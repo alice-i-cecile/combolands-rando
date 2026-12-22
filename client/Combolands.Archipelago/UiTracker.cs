@@ -104,9 +104,10 @@ namespace Combolands.Archipelago
         {
             var tab = _tab;
             var query = tab == 1 ? _checksSearch : _itemsSearch;
+            var fieldHeight = LineHeight();
             GUILayout.BeginHorizontal();
             GUI.SetNextControlName("TrackerSearch");
-            var next = GUILayout.TextField(query ?? "", _searchStyle, GUILayout.ExpandWidth(true), GUILayout.Height(LineHeight()));
+            var next = GUILayout.TextField(query ?? "", _searchStyle, GUILayout.ExpandWidth(true), GUILayout.Height(fieldHeight));
             GUI.SetNextControlName(null);
             if (!string.Equals(next, query, StringComparison.Ordinal))
             {
@@ -115,7 +116,7 @@ namespace Combolands.Archipelago
                 _checksScroll = Vector2.zero;
                 _itemsScroll = Vector2.zero;
             }
-            if (GUILayout.Button("clear", _smallButtonStyle, GUILayout.Width(58f * Theme.Scale), GUILayout.Height(LineHeight())))
+            if (GameButton("Clear search", false, GUILayout.Width(108f * Theme.Scale), GUILayout.Height(fieldHeight)))
             {
                 if (tab == 1) _checksSearch = "";
                 else _itemsSearch = "";
@@ -305,7 +306,10 @@ namespace Combolands.Archipelago
             for (var g = 0; g < LocationGroups.Length; g++)
             {
                 var prefix = MatchPrefix(LocationGroups[g][0], name);
-                if (prefix != null) return LocationLabel(name, prefix, false);
+                if (prefix != null)
+                {
+                    return LocationLabel(name, prefix, false);
+                }
             }
             return name;
         }
@@ -347,7 +351,7 @@ namespace Combolands.Archipelago
                 case "Faction.": return "Win with " + rest;
                 case "Reward.": return "Council reward " + rest.Substring(rest.LastIndexOf('.') + 1).TrimStart('0');
                 case "Buildings.": return rest == "Fill" ? "Fill the map (every buildable tile)" : "Have " + rest + " buildings at once";
-                case "Activations.": return rest + " triggers in one week";
+                case "Activations.": return rest + " trigger" + (rest == "1" ? "" : "s") + " in one week";
                 case "Multiplier.": return "A building at x" + rest + " multiplier";
                 case "Challenge.":
                     switch (rest)

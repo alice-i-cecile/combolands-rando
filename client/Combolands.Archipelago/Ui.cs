@@ -396,9 +396,12 @@ namespace Combolands.Archipelago
             _searchStyle = new GUIStyle(GUI.skin.textField);
             _searchStyle.normal.textColor = Theme.Text(Theme.Ink);
             _searchStyle.focused.textColor = Theme.Text(Theme.Ink);
-            _searchStyle.fontSize = 13;
-            _searchStyle.margin = new RectOffset(0, 0, 2, 2);
-            _searchStyle.padding = new RectOffset(6, 6, 3, 3);
+            _searchStyle.fontSize = Theme.FontSize;
+            _searchStyle.fontStyle = FontStyle.Bold;
+            _searchStyle.alignment = TextAnchor.MiddleLeft;
+            _searchStyle.clipping = TextClipping.Clip;
+            _searchStyle.margin = new RectOffset(0, 0, 0, 0);
+            _searchStyle.padding = new RectOffset(8, 8, 2, 2 + Theme.ShadowArt * Theme.Unit);
             _searchStyle.border = Theme.Border(2);
 
             if (font != null)
@@ -407,7 +410,7 @@ namespace Combolands.Archipelago
                 foreach (var style in new[] { _toastStyle, _windowStyle, _textStyle, _headingStyle, _floaterStyle, _groupStyle, _smallButtonStyle, _buttonTextStyle, _mutedStyle, _smallTagStyle, _searchStyle })
                 {
                     style.font = font;
-                    if (style != _smallTagStyle && style != _searchStyle) style.fontSize = Theme.FontSize;
+                    if (style != _smallTagStyle) style.fontSize = Theme.FontSize;
                 }
             }
 
