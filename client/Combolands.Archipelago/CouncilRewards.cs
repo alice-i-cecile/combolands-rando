@@ -54,13 +54,18 @@ namespace Combolands.Archipelago
             return unclaimed.Count == 0 ? 0 : unclaimed[UnityEngine.Random.Range(0, unclaimed.Count)];
         }
 
-        /// <summary>The reward number a marked reward carries: 0 in a run saved before row 138, -1 if not marked.</summary>
+        /// <summary>
+        /// The reward number a marked reward carries: 0 in a run saved before row 138, -1 if not marked.
+        /// Do not bound this by the seed's current count: a saved request can carry a reward index from
+        /// before a seed change (an old seed has 20 rewards, a new one 10), and rejecting it would make
+        /// the marker leak into the vanilla description and payout as negative gold.
+        /// </summary>
         static int MarkedIndex(object reward)
         {
             int amount;
             if (reward == null || !GameApi.TryInt(GameApi.Member(reward, Symbols.RewardAmount), out amount)) return -1;
             var index = Marker - amount;
-            return index >= 0 && index <= Count ? index : -1;
+            return index >= 1 && index <= 99 ? index : -1;
         }
 
         static bool IsMarked(object reward)

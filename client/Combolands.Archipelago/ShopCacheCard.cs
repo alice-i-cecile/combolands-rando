@@ -74,7 +74,7 @@ namespace Combolands.Archipelago
             for (var i = 1; i <= Ids.ShopCacheCount; i++)
             {
                 var location = Ids.ShopCache(i);
-                if (!ApState.IsDone(location)) unclaimed.Add(location);
+                if (ApState.InSeed(location) && !ApState.IsDone(location)) unclaimed.Add(location);
             }
             return unclaimed.Count == 0 ? null : unclaimed[UnityEngine.Random.Range(0, unclaimed.Count)];
         }

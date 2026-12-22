@@ -19,8 +19,10 @@ namespace Combolands.Archipelago
         internal const int RankCount = 10;
         internal const int TopRank = 10;
 
-        const int DefaultShopCacheCount = 20;
-        const int DefaultCouncilRewardCount = 10;
+        // Old seeds predate row 152 and carry no counts: they had 10 shop caches and 20 council
+        // rewards. New seeds always send both values in slot_data.
+        const int DefaultShopCacheCount = 10;
+        const int DefaultCouncilRewardCount = 20;
         internal static int ShopCacheCount
         {
             get
