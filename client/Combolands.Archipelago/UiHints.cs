@@ -8,8 +8,8 @@ namespace Combolands.Archipelago
     /// <summary>
     /// The AP window's Hints tab (DESIGN 13, row 75): where our items are, and which of our checks
     /// other players are waiting on, pinned items first; found hints collapse at the bottom. Clicking
-    /// the pin at the left of one of our hint lines pins (priority) or unpins (unmarked) it; the
-    /// server only lets the receiver change a hint's status.
+    /// the pin at the left of one of our hint lines pins or unpins it; the server maps that to its
+    /// Priority / Unspecified status and only lets the receiver change it.
     /// </summary>
     internal static partial class Ui
     {
@@ -143,7 +143,7 @@ namespace Combolands.Archipelago
                 GUI.DrawTexture(new Rect(rect.x + (rect.width - side) / 2f, rect.y + (rect.height - side) / 2f, side, side), Theme.HintIcon);
                 GUI.color = colour;
             }
-            if (canPin) HoverText(pinned ? "Unpin this hint" : "Pin this hint (priority)");
+            if (canPin) HoverText(pinned ? "Unpin this hint" : "Pin this hint");
             return clicked;
         }
 

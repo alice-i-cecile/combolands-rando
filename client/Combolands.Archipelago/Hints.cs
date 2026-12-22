@@ -122,17 +122,5 @@ namespace Combolands.Archipelago
             }
         }
 
-        internal static string StatusLabel(HintStatus status)
-        {
-            switch (status)
-            {
-                case HintStatus.Priority: return "priority";
-                case HintStatus.NoPriority: return "no priority";
-                case HintStatus.Avoid: return "avoid";
-                case HintStatus.Unspecified: return "unmarked";
-                case HintStatus.Found: return "found";
-                default: return "unmarked";
-            }
-        }
     }
 }
