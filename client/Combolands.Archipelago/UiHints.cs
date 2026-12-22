@@ -7,15 +7,14 @@ namespace Combolands.Archipelago
 {
     /// <summary>
     /// The AP window's Hints tab (DESIGN 13, row 75): where our items are, and which of our checks
-    /// other players are waiting on, priority first; found hints collapse at the bottom. Our own items'
-    /// hints can be re-marked from unmarked to priority / no priority / avoid (the server only lets the receiver do it).
+    /// other players are waiting on, pinned items first; found hints collapse at the bottom. Clicking
+    /// the pin at the left of one of our hint lines pins (priority) or unpins (unmarked) it; the
+    /// server only lets the receiver change a hint's status.
     /// </summary>
     internal static partial class Ui
     {
         static Vector2 _hintScroll;
         static bool _showFoundHints;
-
-        static readonly HintStatus[] StatusCycle = { HintStatus.Priority, HintStatus.NoPriority, HintStatus.Avoid };
 
         internal static string HintPointsLine()
         {
@@ -103,30 +102,49 @@ namespace Combolands.Archipelago
             }
         }
 
-        /// <summary>One item's name once, then a pinned line per hinted copy with its own status button.</summary>
+        /// <summary>One item's name once, then one line per hinted copy with a clickable pin on the left.</summary>
         static void DrawMyItem(List<HintView> copies)
         {
             GUILayout.Label("      " + Paint(copies[0].Item, ItemColor, true), _textStyle);
             foreach (var hint in copies)
             {
+                var pinned = hint.Status == HintStatus.Priority;
                 GUILayout.BeginHorizontal();
                 GUILayout.Space(30f * Theme.Scale);
-                DrawIcon();
-                GUILayout.Space(5f);
-                GUILayout.Label(Hints.Where(hint), _mutedStyle, GUILayout.ExpandWidth(true));
-                if (Plugin.Client != null && ApRuntime.Connected &&
-                    GameButton(Hints.StatusLabel(hint.Status), false, GUILayout.Width(100f * Theme.Scale), GUILayout.Height(LineHeight())))
+                if (PinButton(hint, pinned))
                 {
-                    var next = StatusCycle[0];
-                    for (var i = 0; i < StatusCycle.Length; i++)
-                    {
-                        if (StatusCycle[i] == hint.Status) next = StatusCycle[(i + 1) % StatusCycle.Length];
-                    }
+                    var next = pinned ? HintStatus.Unspecified : HintStatus.Priority;
+                    hint.Status = next; // immediate feedback; the server's hint update confirms it
                     Plugin.Client.SetHintStatus(hint.FindingPlayer, hint.LocationId, next);
                 }
+                GUILayout.Space(5f);
+                GUILayout.Label(Hints.Where(hint), pinned ? _textStyle : _mutedStyle, GUILayout.ExpandWidth(true));
                 GUILayout.EndHorizontal();
             }
             GUILayout.Space(8f);
+        }
+
+        /// <summary>
+        /// The clickable hint pin at the left of one of our hint lines. Bright gold when pinned, faded
+        /// when unpinned; hovering says which click will do.
+        /// </summary>
+        static bool PinButton(HintView hint, bool pinned)
+        {
+            var size = 16f * Theme.Scale;
+            var rect = GUILayoutUtility.GetRect(size, LineHeight(), GUILayout.Width(size), GUILayout.Height(LineHeight()));
+            var canPin = Plugin.Client != null && ApRuntime.Connected;
+            var clicked = canPin && GUI.Button(rect, GUIContent.none, GUIStyle.none);
+            if (Event.current.type == EventType.Repaint)
+            {
+                var pixel = Mathf.Max(1f, Mathf.Floor(Mathf.Min(rect.width, rect.height) / 8f));
+                var side = pixel * 8f;
+                var colour = GUI.color;
+                GUI.color = pinned ? Color.white : new Color(1f, 1f, 1f, rect.Contains(Event.current.mousePosition) ? 0.72f : 0.38f);
+                GUI.DrawTexture(new Rect(rect.x + (rect.width - side) / 2f, rect.y + (rect.height - side) / 2f, side, side), Theme.HintIcon);
+                GUI.color = colour;
+            }
+            if (canPin) HoverText(pinned ? "Unpin this hint" : "Pin this hint (priority)");
+            return clicked;
         }
 
         /// <summary>The hint pin, at a pixel-art multiple, centred on a text line.</summary>
