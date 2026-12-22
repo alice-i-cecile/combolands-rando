@@ -104,10 +104,8 @@ namespace Combolands.Archipelago
         {
             var tab = _tab;
             var query = tab == 1 ? _checksSearch : _itemsSearch;
-            var fieldHeight = SearchHeight();
-            GUILayout.BeginHorizontal();
             GUI.SetNextControlName("TrackerSearch");
-            var next = GUILayout.TextField(query ?? "", _searchStyle, GUILayout.ExpandWidth(true), GUILayout.Height(fieldHeight));
+            var next = GUILayout.TextField(query ?? "", _searchStyle, GUILayout.ExpandWidth(true), GUILayout.Height(SearchHeight()));
             var fieldRect = GUILayoutUtility.GetLastRect();
             GUI.SetNextControlName(null);
             if (!string.Equals(next, query, StringComparison.Ordinal))
@@ -122,20 +120,9 @@ namespace Combolands.Archipelago
             {
                 GUI.Label(fieldRect, tab == 1 ? "Search checks..." : "Search items...", _searchPlaceholderStyle);
             }
-            GUILayout.Space(6f * Theme.Scale);
-            GUI.enabled = !string.IsNullOrEmpty(query);
-            if (GameButton("Clear search", false, GUILayout.Width(112f * Theme.Scale), GUILayout.Height(fieldHeight)))
-            {
-                if (tab == 1) _checksSearch = "";
-                else _itemsSearch = "";
-                _checksScroll = Vector2.zero;
-                _itemsScroll = Vector2.zero;
-            }
-            GUI.enabled = true;
-            GUILayout.EndHorizontal();
         }
 
-        /// <summary>One step taller than a text line: the search field and Clear button share it.</summary>
+        /// <summary>One step taller than a text line: the search field gets a little elbow room.</summary>
         static float SearchHeight()
         {
             return LineHeight() + 4f * Theme.Scale;
