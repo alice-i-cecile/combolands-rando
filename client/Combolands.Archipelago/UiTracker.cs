@@ -200,7 +200,8 @@ namespace Combolands.Archipelago
                     else
                     {
                         var open = GroupIsOpen(group, !string.IsNullOrEmpty(_checksSearch));
-                        group.Lines.Add(new Row(LocationLabel(name, prefix) + (open ? ReadingSuffix(name, prefix, readings) : "") + CheckTags(name, HintedSuffix(name)),
+                        var label = LocationLabel(name, prefix) + (open ? ReadingSuffix(name, prefix, readings) : "");
+                        group.Lines.Add(new Row(CheckTags(label, HintedSuffix(name)),
                                                 key: LocationLabel(name, prefix, false)));
                     }
                 }
