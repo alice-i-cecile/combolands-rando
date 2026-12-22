@@ -115,7 +115,10 @@ namespace Combolands.Archipelago
         static GUIStyle _mutedStyle;
         static GUIStyle _smallTagStyle;
         static GUIStyle _searchStyle;
+        static GUIStyle _searchPlaceholderStyle;
         static Texture2D _windowBackground;
+        static Texture2D _searchBackground;
+        static Texture2D _searchFocusBackground;
 
         static readonly Color GoodColor = Theme.Green;
         static readonly Color WarnColor = Theme.Red;
@@ -393,21 +396,41 @@ namespace Combolands.Archipelago
             _smallTagStyle.margin = new RectOffset(0, 0, 0, 0);
             _smallTagStyle.padding = new RectOffset(0, 0, 0, 0);
 
+            // The search field is an inset box: light parchment face with a wood rim, and a green rim
+            // while focused, matching the game's buttons and selected tabs.
+            var searchFill = Color.Lerp(Theme.Parchment, Color.white, 0.38f);
+            _searchBackground = Theme.Framed(searchFill, Theme.Wood, 2);
+            _searchFocusBackground = Theme.Framed(searchFill, Theme.Green, 2);
             _searchStyle = new GUIStyle(GUI.skin.textField);
-            _searchStyle.normal.textColor = Theme.Text(Theme.Ink);
-            _searchStyle.focused.textColor = Theme.Text(Theme.Ink);
+            foreach (var state in new[] { _searchStyle.normal, _searchStyle.hover, _searchStyle.active, _searchStyle.focused })
+            {
+                state.background = _searchBackground;
+                state.textColor = Theme.Text(Theme.Ink);
+            }
+            _searchStyle.focused.background = _searchFocusBackground;
+            _searchStyle.active.background = _searchFocusBackground;
             _searchStyle.fontSize = Theme.FontSize;
             _searchStyle.fontStyle = FontStyle.Bold;
             _searchStyle.alignment = TextAnchor.MiddleLeft;
             _searchStyle.clipping = TextClipping.Clip;
+            _searchStyle.wordWrap = false;
             _searchStyle.margin = new RectOffset(0, 0, 0, 0);
-            _searchStyle.padding = new RectOffset(8, 8, 2, 2 + Theme.ShadowArt * Theme.Unit);
+            _searchStyle.padding = new RectOffset(12, 12, 4, 4);
             _searchStyle.border = Theme.Border(2);
+
+            _searchPlaceholderStyle = new GUIStyle(_textStyle);
+            _searchPlaceholderStyle.normal.textColor = Theme.Text(MutedColor);
+            _searchPlaceholderStyle.fontStyle = FontStyle.Normal;
+            _searchPlaceholderStyle.alignment = TextAnchor.MiddleLeft;
+            _searchPlaceholderStyle.clipping = TextClipping.Clip;
+            _searchPlaceholderStyle.wordWrap = false;
+            _searchPlaceholderStyle.margin = new RectOffset(0, 0, 0, 0);
+            _searchPlaceholderStyle.padding = new RectOffset(12, 12, 4, 4);
 
             if (font != null)
             {
                 // The pixel font only stays crisp at its native size, so every style uses it.
-                foreach (var style in new[] { _toastStyle, _windowStyle, _textStyle, _headingStyle, _floaterStyle, _groupStyle, _smallButtonStyle, _buttonTextStyle, _mutedStyle, _smallTagStyle, _searchStyle })
+                foreach (var style in new[] { _toastStyle, _windowStyle, _textStyle, _headingStyle, _floaterStyle, _groupStyle, _smallButtonStyle, _buttonTextStyle, _mutedStyle, _smallTagStyle, _searchStyle, _searchPlaceholderStyle })
                 {
                     style.font = font;
                     if (style != _smallTagStyle) style.fontSize = Theme.FontSize;
@@ -578,8 +601,12 @@ namespace Combolands.Archipelago
                 }
             }
             GUILayout.EndHorizontal();
-            GUILayout.Space(4f);
-            if (_tab == 1 || _tab == 2) DrawTrackerSearchBar(ref _checksSearch, ref _itemsSearch);
+            GUILayout.Space(6f);
+            if (_tab == 1 || _tab == 2)
+            {
+                DrawTrackerSearchBar(ref _checksSearch, ref _itemsSearch);
+                GUILayout.Space(4f);
+            }
             switch (_tab)
             {
                 case 1:
