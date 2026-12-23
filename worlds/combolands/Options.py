@@ -33,7 +33,7 @@ class PairsRequired(Choice):
     option_5 = 5
     option_10 = 10
     option_21 = 21
-    default = option_21
+    default = option_5
 
 
 class ShuffleBuildingTiers(Toggle):
