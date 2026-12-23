@@ -12,7 +12,7 @@ in your pool and how hard the game gets.
 
 **Victory (two selectable goals):**
 - `goal: rank10` — reach rank 10 and win a run at it. Short seed; length set by item placement.
-- `goal: pairs` — win with `pairs_required` distinct faction pairs (default 21, slider 5/10/21).
+- `goal: pairs` — win with `pairs_required` distinct faction pairs (default 5, slider 5/10/21).
 
 **Death:** a failed or abandoned run.
 
@@ -144,10 +144,9 @@ win there. Both ladders are progression in both modes, so neither goes dead. The
 pays: you climb ranks *across* your pair runs and tick difficulty checks as you go, so the rank-10
 requirement adds roughly zero runs.
 
-**Honest recommendation:** default `pairs_required` to 21 for the flagship campaign and let people
-pick 5 or 10. The full seed is **~15 hours at the observed 70% win rate** — a long AP seed, in line with
-the biggest roguelike worlds, but
-it should be a deliberate choice rather than an accident.
+**Default: `pairs_required` 5** (Alice, 2026-12-22; it was 21). The goal still includes the rank 10 win.
+The full 21-pair seed is **~15 hours at the observed 70% win rate**, in line with the biggest roguelike
+worlds, so it is a deliberate choice.
 
 Note the pleasant side effect of orthogonality: because pair checks are rank-agnostic, an optimal
 player does most pairs early and cheaply, and the difficulty ladder fills in as `Rank Up` items
@@ -583,7 +582,7 @@ is exactly what the rule set above encodes.
 
 | # | Risk | Severity | Mitigation |
 |---|---|---|---|
-| 1 | **Run budget** — ~15 h for a full seed at the observed 70% win rate | High, accepted | `pairs_required` slider; default 21 but the 5/10 presets exist for a reason |
+| 1 | **Run budget** — ~15 h for a full seed at the observed 70% win rate | High, accepted | `pairs_required` slider; default 5 (Alice, 2026-12-22), with 10 and 21 for longer campaigns |
 | 2 | **Rank items arriving late** leaves the player replaying easy pairs — safe but flat | Medium | Progression balancing; ranks are 9 items in an 83-item pool so they can be weighted early |
 | 3 | **Shop cache injection** could disturb normal pack rolls | Medium, unverified | §18; fall back to a dedicated pack that always holds a cache |
 | 4 | **Build hash drift** after a game patch silently breaks ID mapping | Medium | `game_build` in `slot_data`; client refuses to run on mismatch rather than corrupt progress |
@@ -784,7 +783,7 @@ Nothing open.
 | Option | Values | Default | Notes |
 |---|---|---|---|
 | `goal` | `rank10`, `pairs` | `pairs` | Both compound (§4): `pairs` needs the pairs *and* a rank-10 win |
-| `pairs_required` | 5, 10, 21 | 21 | How many faction pairs the `pairs` goal needs; all 21 pair locations always exist and the surplus are optional (§11.7) |
+| `pairs_required` | 5, 10, 21 | 5 | How many faction pairs the `pairs` goal needs; all 21 pair locations always exist and the surplus are optional (§11.7) |
 | `shuffle_building_tiers` | `true`, `false` | `false` | Redeal each faction's buildings among its own tiers, starters included; the four Temple wings always travel together (row 66) |
 | `council_rumours` | `off`, `sparse`, `normal`, `generous` | `normal` | Rate at which council requests reveal an in-game hint; `off` also removes the Rumour gift (row 96) |
 

@@ -124,7 +124,7 @@ name: YourName
 game: Combolands
 Combolands:
   goal: pairs          # rank10 | pairs
-  pairs_required: "10" # 5 | 10 | 21 — only used when goal is pairs
+  pairs_required: "5"  # 5 | 10 | 21 — only used when goal is pairs
   shuffle_building_tiers: false # true: redeal each faction's buildings, starters included, among its tiers
   council_rumours: normal # off | sparse | normal | generous — how often council requests reveal a hint
 ```
