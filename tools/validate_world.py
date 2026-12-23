@@ -322,6 +322,12 @@ def check_item_pools(data: ModuleType) -> str:
                 f"{context}: {paints} Progressive Paints copies; need the {data.PAINT_UNLOCK_COPIES}-copy unlock chain",
             )
 
+            rewinds = sum(name == data.REWIND_ITEM for name in pool)
+            require(
+                rewinds >= data.REWIND_UNLOCK_COPIES,
+                f"{context}: {rewinds} Progressive Rewind copies; need the {data.REWIND_UNLOCK_COPIES} starting weeks",
+            )
+
             # Every seed ships every mechanic (DESIGN.md 13, row 23), so none is ever free.
             missing_mechanics = sorted(set(data.MECHANIC_ITEMS) - set(pool))
             require(not missing_mechanics, f"{context}: mechanics missing from the pool {missing_mechanics}")

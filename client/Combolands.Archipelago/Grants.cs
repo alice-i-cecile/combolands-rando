@@ -171,7 +171,7 @@ namespace Combolands.Archipelago
         {
             return item.StartsWith(ProgressivePrefix, StringComparison.Ordinal) &&
                    item != RankUp && item != Blueprints && item != HeirloomPack &&
-                   item != "Progressive Rewind" && item != CouncilItem && item != PaintsItem &&
+                   item != Slots.RewindItem && item != CouncilItem && item != PaintsItem &&
                    !Filler.IsFiller(item);
         }
 
@@ -1326,8 +1326,16 @@ namespace Combolands.Archipelago
                 var shown = Names.DisplayItem(item);
                 return (shown != item ? shown : Ui.Spaced(value)) + " unlocked";
             }
+            if (item == Slots.RewindItem)
+            {
+                var copies = 0;
+                var received = ApState.Data.Received;
+                for (var i = 0; i < received.Count; i++) if (received[i] == item) copies++;
+                return copies > Slots.RewindUnlockCopies
+                    ? Filler.Describe(item)
+                    : "Progressive Extra Weeks: +1 extra week per run";
+            }
             if (Filler.IsFiller(item)) return Filler.Describe(item);
-            if (item == "Progressive Rewind") return "Progressive Extra Weeks: +1 extra week per run";
             if (IsGuildItem(item))
             {
                 var guild = item.Substring(ProgressivePrefix.Length);

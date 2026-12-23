@@ -68,6 +68,7 @@ def create_all_items(world: CombolandsWorld) -> None:
     seen: set[str] = set()
     council_copies = 0
     paint_copies = 0
+    rewind_copies = 0
     for name in item_names:
         item = create_item(world, name)
         # Only the copy that unlocks the mechanic matters to logic; later ones are filler bundles or blueprint packs.
@@ -83,6 +84,10 @@ def create_all_items(world: CombolandsWorld) -> None:
             paint_copies += 1
             if paint_copies > data.PAINT_UNLOCK_COPIES:
                 item.classification = ItemClassification.filler
+        # The first REWIND_UNLOCK_COPIES copies are starting weeks, worth a rumour; later copies bank Extra Weeks.
+        if name == data.REWIND_ITEM:
+            rewind_copies += 1
+            item.starting_week = rewind_copies <= data.REWIND_UNLOCK_COPIES
         seen.add(name)
         world.multiworld.itempool.append(item)
 

@@ -454,7 +454,7 @@ namespace Combolands.Archipelago
                 Filler.GoldPurse, Filler.ExtraWeek, Filler.FreeBlueprint, Filler.FreeHeirloom,
                 Filler.FreePack, Rumours.Item,
                 "Progressive Rerolls", "Progressive Removes", "Progressive Bans", "Progressive Potions", "Progressive Supplies",
-                Grants.CouncilItem, Grants.PaintsItem,
+                Grants.CouncilItem, Grants.PaintsItem, Slots.RewindItem,
             };
             var kinds = new[]
             {
@@ -467,7 +467,7 @@ namespace Combolands.Archipelago
                 Kind("Shop", "ShopSlot.", shop),
                 Kind("Blueprints", Grants.Blueprints, null),
                 Kind("Heirloom Chests", "Progressive Heirloom Pack", null),
-                Kind("Extra Weeks", "Progressive Rewind", null),
+                Kind("Extra Weeks", Slots.RewindItem, null),
                 Kind("Councillors", "Councillor.", null),
                 Kind("Gifts", "", gifts),
             };
@@ -510,13 +510,15 @@ namespace Combolands.Archipelago
                     var bundle = Array.IndexOf(bundles, name) >= 0;
                     var councilChain = string.Equals(name, Grants.CouncilItem, StringComparison.Ordinal);
                     var paintChain = string.Equals(name, Grants.PaintsItem, StringComparison.Ordinal);
-                    var asGift = (bundle || councilChain || paintChain) && kind.Title == "Gifts";
+                    var weekChain = string.Equals(name, Slots.RewindItem, StringComparison.Ordinal);
+                    var asGift = (bundle || councilChain || paintChain || weekChain) && kind.Title == "Gifts";
                     if (asGift)
                     {
                         // Copies after the unlock: gift bundles after one, Council Votes after the whole chain,
                         // Free Paints after the two paint unlock copies.
                         var unlockCopies = councilChain ? Math.Max(1, Grants.CouncilChainLength)
-                                         : paintChain ? Math.Max(1, Grants.PaintUnlockCopies) : 1;
+                                         : paintChain ? Math.Max(1, Grants.PaintUnlockCopies)
+                                         : weekChain ? Slots.RewindUnlockCopies : 1;
                         total -= unlockCopies;
                         got = Math.Max(0, got - unlockCopies);
                         if (total <= 0) continue;
@@ -529,6 +531,10 @@ namespace Combolands.Archipelago
                     {
                         total = Math.Max(1, Math.Min(total, Grants.PaintUnlockCopies));
                         got = Math.Min(got, total);
+                    }
+                    else if (weekChain)
+                    {
+                        total = Math.Min(total, Slots.RewindUnlockCopies);
                     }
                     got = Math.Min(got, total);
                     group.Total += total;
