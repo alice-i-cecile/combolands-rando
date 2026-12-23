@@ -648,14 +648,14 @@ namespace Combolands.Archipelago
             return line + "Highest win  " + (rankDone ? Paint(HighestWin(), GoodColor, true) : Bold(HighestWin()));
         }
 
-        /// <summary>"Chancellor (8/10)": how close this seed is to the rank 10 win the goal needs.</summary>
+        /// <summary>The name of the highest rank this seed has won at.</summary>
         static string HighestWin()
         {
             var rank = Ids.TopRank;
             while (rank > 0 && !ApState.IsChecked(Ids.Rank(rank))) rank--;
             // Explorer has no check of its own; any pair won says that much.
             if (rank == 0 && !Ids.AllPairs().Exists(ApState.IsChecked)) return "none yet";
-            return (Progression.ProgressionRank)rank + " (" + rank + "/10)";
+            return ((Progression.ProgressionRank)rank).ToString();
         }
 
         static void DrawSummaryTab()
