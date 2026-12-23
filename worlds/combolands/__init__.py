@@ -114,6 +114,8 @@ class CombolandsWorld(World):
             "council_chain_copies": data.COUNCIL_COPIES,
             # Unlock-chain length: later Progressive Paints copies bank Free Paint gifts (row 149).
             "paint_unlock_copies": data.PAINT_UNLOCK_COPIES,
+            # Later Progressive Rewind copies bank Extra Week gifts (row 169).
+            "rewind_unlock_copies": data.REWIND_UNLOCK_COPIES,
             "required_pairs": list(self.required_pairs),
             "goal": self.options.goal.current_key,
             "rank_ups_required": data.RANK_UP_COUNT,
@@ -153,7 +155,12 @@ class CombolandsWorld(World):
             and location.item.code is not None
             and location.address is not None
             # A progressive mechanic's first copy is its unlock (progression); later copies are gifts.
-            and (location.item.advancement or location.item.name not in gifts)
+            # Starting weeks are filler but still real items (row 169).
+            and (
+                location.item.advancement
+                or getattr(location.item, "starting_week", False)
+                or location.item.name not in gifts
+            )
         ]
         sphere_of: dict[Any, int] = {}
         for index, sphere in enumerate(self.multiworld.get_spheres()):

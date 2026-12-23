@@ -43,9 +43,9 @@ namespace Combolands.Archipelago
             }
         }
 
-        const string RewindItem = "Progressive Rewind";
+        internal const string RewindItem = "Progressive Rewind";
         const int VanillaRewinds = 3;
-        const int RewindItemsShipped = 2;
+        internal const int RewindUnlockCopies = 2;
 
         /// <summary>Rewinds a new run starts with: 1, plus one per Progressive Rewind (DESIGN 13, row 65).</summary>
         static int StartingRewinds()
@@ -53,7 +53,7 @@ namespace Combolands.Archipelago
             var found = 0;
             var received = ApState.Data.Received;
             for (var i = 0; i < received.Count; i++) if (received[i] == RewindItem) found++;
-            return VanillaRewinds - RewindItemsShipped + Math.Min(found, RewindItemsShipped);
+            return VanillaRewinds - RewindUnlockCopies + Math.Min(found, RewindUnlockCopies);
         }
 
         /// <summary>
@@ -98,6 +98,11 @@ namespace Combolands.Archipelago
             {
                 if (string.Equals(item, RewindItem, StringComparison.Ordinal))
                 {
+                    // Copies past the starting weeks go to the bank instead (Filler, row 169).
+                    var copies = 0;
+                    var received = ApState.Data.Received;
+                    for (var i = 0; i < received.Count; i++) if (received[i] == RewindItem) copies++;
+                    if (copies > RewindUnlockCopies) return;
                     // Mid-run: the extra rewind applies to this run too.
                     var scorer = GameApi.FindSingleton(Symbols.ScoreController);
                     if (scorer != null && GameApi.FindSingleton(Symbols.MilestoneManager) != null)

@@ -38,7 +38,7 @@ namespace Combolands.Archipelago
         {
             GoldPurse, "Progressive Rerolls", "Progressive Removes", "Progressive Bans",
             "Progressive Potions", "Progressive Supplies", Grants.CouncilItem, ExtraWeek,
-            FreeBlueprint, FreeHeirloom, FreePack, Grants.PaintsItem
+            FreeBlueprint, FreeHeirloom, FreePack, Grants.PaintsItem, Slots.RewindItem
         };
 
 
@@ -83,6 +83,11 @@ namespace Combolands.Archipelago
                 // Free Paint gifts.
                 var chain = Grants.PaintUnlockCopies;
                 return Math.Max(0, RawCount(item) - chain);
+            }
+            // Row 169: the first two copies are starting weeks; later copies bank Extra Weeks.
+            if (string.Equals(item, Slots.RewindItem, StringComparison.Ordinal))
+            {
+                return Math.Max(0, RawCount(item) - Slots.RewindUnlockCopies);
             }
             return Math.Max(0, RawCount(item) - (Unlocks.ContainsKey(item) ? 1 : 0));
         }
@@ -130,7 +135,8 @@ namespace Combolands.Archipelago
                 case "Progressive Potions": return "a random potion";
                 case "Progressive Supplies": return "a random building upgrade";
                 case Grants.CouncilItem: return "a random councillor's vote";
-                case ExtraWeek: return "+1 week this stage";
+                case ExtraWeek:
+                case Slots.RewindItem: return "+1 week this stage";
                 case FreeBlueprint: return "a random blueprint";
                 case FreeHeirloom: return "a random heirloom";
                 case Grants.PaintsItem: return "a random paint";
@@ -150,6 +156,7 @@ namespace Combolands.Archipelago
                 case "Progressive Supplies": return "Building Upgrade";
                 case Grants.CouncilItem: return "Council Vote";
                 case Grants.PaintsItem: return "Free Paint";
+                case Slots.RewindItem: return ExtraWeek;
                 default: return kind;
             }
         }
@@ -174,7 +181,7 @@ namespace Combolands.Archipelago
             var state = GameApi.Member(GameApi.FindSingleton(Symbols.InteractionController), Symbols.CurrentInteractionState);
             var screen = state == null ? null : state.GetType().Name;
             // The next stage resets its week count after the shop closes, so a week claimed there is lost.
-            if (kind == ExtraWeek) return screen == Symbols.SelectingBuilding ? null : "kept until you are choosing a building";
+            if (kind == ExtraWeek || kind == Slots.RewindItem) return screen == Symbols.SelectingBuilding ? null : "kept until you are choosing a building";
             if (screen != Symbols.SelectingBuilding && screen != Symbols.Shopping) return "kept until you are choosing a building or in the shop";
             if (kind == Grants.CouncilItem && !Grants.MechanicGranted("Council")) return "kept until the Council is unlocked";
             if (kind == FreeBlueprint && !Grants.MechanicGranted("Blueprints")) return "kept until Blueprints are unlocked";
@@ -276,6 +283,7 @@ namespace Combolands.Archipelago
                 case FreePack: return GivePack();
                 case Grants.PaintsItem: return GivePaint();
                 case ExtraWeek:
+                case Slots.RewindItem:
                     if (!GameApi.InvokeByName(GameApi.FindSingleton(Symbols.GameController), Symbols.AddExtraWeek)) return false;
                     // Refresh "N weeks remaining", as the game does after a rewind.
                     GameApi.InvokeByName(GameApi.FindSingleton(Symbols.ScorePanel), Symbols.UpdateGoalText, false);

@@ -684,9 +684,11 @@ HEIRLOOM_PACK_ITEMS: tuple[str, ...] = (HEIRLOOM_PACK_ITEM,) * 2
 """Small, then Big heirloom packs (DESIGN.md 13, row 43); Heirlooms itself is on from the start (row 80)."""
 
 REWIND_ITEM = "Progressive Rewind"
-REWIND_ITEMS: tuple[str, ...] = (REWIND_ITEM,) * 2
+REWIND_UNLOCK_COPIES = 2
+REWIND_ITEMS: tuple[str, ...] = (REWIND_ITEM,) * REWIND_UNLOCK_COPIES
 """Runs start with 1 rewind (vanilla 3); each of these adds one, so finding both restores vanilla
-(DESIGN.md 13, row 65). A rewind is the extra week the game grants when a stage runs out short."""
+(DESIGN.md 13, row 65). A rewind is the extra week the game grants when a stage runs out short.
+Every copy after those two banks a one-off Extra Week gift (row 169)."""
 
 FIXED_ITEMS: tuple[str, ...] = (
     MECHANIC_ITEMS
@@ -745,7 +747,8 @@ FILLER_WEIGHTS = MappingProxyType(
         PROGRESSIVE_MECHANICS["Potions"]: 3,
         PROGRESSIVE_MECHANICS["BuildingSupplies"]: 3,
         COUNCIL_ITEM: 3,
-        "Extra Week": 1,
+        # Row 169: extra Progressive Rewind copies bank Extra Week gifts.
+        REWIND_ITEM: 1,
         RUMOUR_ITEM: 2,
         # Row 92: granted through the game's own quest-reward paths.
         "Free Blueprint": 3,
@@ -758,8 +761,8 @@ FILLER_WEIGHTS = MappingProxyType(
 )
 """What pads the pool up to the location count, and how often. The Council Vote weight rolls extra
 Progressive Council copies past the unlock chain, so all ordinary councillors must arrive first (row
-148). Progressive Paints copies past the two unlock steps bank Free Paint gifts (row 149). Extra
-Week adds one to the current stage (row 62)."""
+148). Progressive Paints copies past the two unlock steps bank Free Paint gifts (row 149). Progressive
+Rewind copies past the two starting weeks bank an Extra Week gift (row 169)."""
 
 
 ITEM_NAME_GROUPS: Mapping[str, frozenset[str]] = MappingProxyType(
@@ -787,7 +790,8 @@ def filler_items(count: int, rng: Random | None = None, rumours: bool = True) ->
     """``count`` weighted filler items, or plain Gold Purses without an ``rng``.
 
     Extra ``Progressive Council`` copies bank Council Votes once the unlock chain is complete (row
-    148); extra ``Progressive Paints`` copies bank Free Paints after both unlock steps (row 149).
+    148); extra ``Progressive Paints`` copies bank Free Paints after both unlock steps (row 149); extra
+    ``Progressive Rewind`` copies bank Extra Weeks after both starting weeks (row 169).
     """
     if rng is None:
         return (FILLER_ITEM,) * count
