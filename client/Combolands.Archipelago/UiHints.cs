@@ -18,11 +18,10 @@ namespace Combolands.Archipelago
 
         internal static string HintPointsLine()
         {
-            if (!ApRuntime.Connected) return "Hint points: offline";
+            if (!ApRuntime.Connected) return "Next hint: offline";
             var cost = Hints.Cost;
             var points = Hints.Points;
-            return "Hint points: " + Bold(points.ToString()) + "   a hint costs " + cost +
-                   (cost > 0 && points >= cost ? "   " + Paint("you can hint", GoodColor, true) : "");
+            return "Next hint: " + Bold(cost.ToString()) + " points | Current: " + Bold(points.ToString()) + " points";
         }
 
         static void DrawHintsTab()
