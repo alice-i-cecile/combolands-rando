@@ -32,6 +32,8 @@ namespace Combolands.Archipelago
         internal const string CouncilItem = "Progressive Council";
         const int CouncilOpening = 3;
         static int _councilCopies;
+        /// <summary>Councillors received as their own items; they sit only once the Council is held.</summary>
+        static readonly List<string> _itemCouncillors = new List<string>();
         /// <summary>Row 149: Basic Paints, then Advanced Paints, then banked Free Paint gifts.</summary>
         internal const string PaintsItem = "Progressive Paints";
         const int DefaultPaintUnlockCopies = 2;
@@ -191,6 +193,7 @@ namespace Combolands.Archipelago
             _guilds.Clear();
             _seededGuilds.Clear();
             _councillors.Clear();
+            _itemCouncillors.Clear();
             _mechanics.Clear();
             _councilCopies = 0;
             _paintCopies = 0;
@@ -258,10 +261,11 @@ namespace Combolands.Archipelago
         }
 
         /// <summary>
-        /// Rows 86, 109 and 148: the first Progressive Council unlocks the Council and the first three
+        /// Rows 86, 148 and 170: the first Progressive Council unlocks the Council and the first three
         /// councillors of the seed's order; the copies in council_pack_steps unlock Small, then Big favour
-        /// packs; each other copy up to <see cref="CouncilChainLength"/> adds the next councillor; later
-        /// copies bank a Council Vote gift instead.
+        /// packs; copies past <see cref="CouncilChainLength"/> bank a Council Vote gift. The other
+        /// councillors are their own items. Seeds from before row 170 send a longer chain, whose other
+        /// copies each add the next councillor.
         /// </summary>
         static void ExpandCouncil()
         {
@@ -304,7 +308,7 @@ namespace Combolands.Archipelago
             }
         }
 
-        /// <summary>The councillors held through the chain, in the order they joined.</summary>
+        /// <summary>Everyone sitting on the Council: the chain's councillors, then those sent as items.</summary>
         internal static List<string> CouncilMembers()
         {
             var result = new List<string>();
@@ -312,6 +316,10 @@ namespace Combolands.Archipelago
             if (_councilCopies <= 0 || order == null) return result;
             var count = Math.Min(order.Count, CouncilOpening + _councilCopies - 1 - CouncilPacksWithin(_councilCopies));
             for (var i = 0; i < count; i++) result.Add(order[i]);
+            for (var i = 0; i < _itemCouncillors.Count; i++)
+            {
+                if (!result.Contains(_itemCouncillors[i])) result.Add(_itemCouncillors[i]);
+            }
             return result;
         }
 
@@ -485,7 +493,7 @@ namespace Combolands.Archipelago
             }
             if (TryPrefix(item, CouncillorPrefix, out value))
             {
-                _councillors.Add(value);
+                _itemCouncillors.Add(value);
                 return;
             }
             if (TryPrefix(item, MechanicPrefix, out value))
@@ -1320,7 +1328,12 @@ namespace Combolands.Archipelago
             if (TryPrefix(item, GuildPrefix, out value)) return "Guild unlocked: " + value;
             if (TryPrefix(item, HeirloomsPrefix, out value)) return "Heirlooms unlocked: " + DescribeTier(value);
             if (TryPrefix(item, BuildingsPrefix, out value)) return "Buildings unlocked: " + DescribeTier(value);
-            if (TryPrefix(item, CouncillorPrefix, out value)) return "Councillor: " + value;
+            if (TryPrefix(item, CouncillorPrefix, out value))
+            {
+                return _councilCopies > 0
+                    ? "Councillor joined: " + value
+                    : "Councillor " + value + " will join when the Council unlocks";
+            }
             if (TryPrefix(item, MechanicPrefix, out value))
             {
                 var shown = Names.DisplayItem(item);

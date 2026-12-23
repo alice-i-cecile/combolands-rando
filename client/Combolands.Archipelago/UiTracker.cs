@@ -552,6 +552,10 @@ namespace Combolands.Archipelago
                     {
                         label += "   next: " + (got == 0 ? "Blueprints" : Grants.BlueprintPackName(got));
                     }
+                    if (got > 0 && kind.Title == "Councillors" && !Grants.MechanicGranted("Council"))
+                    {
+                        label += "   waiting for the Council";
+                    }
                     var text = got >= total ? Paint(label, ItemColor, true) : Paint(label, got > 0 ? Theme.Ink : MutedColor, false);
                     // A hint reveals every copy, so hints and the button live on the unlock's line only.
                     var key = asGift ? giftName : ItemLabel(name, kind.Prefix);
@@ -654,6 +658,8 @@ namespace Combolands.Archipelago
             }
             foreach (var member in Grants.CouncilMembers())
             {
+                // Councillors with their own item have their own row (row 170).
+                if (pool.ContainsKey(Grants.CouncillorPrefix + member)) continue;
                 group.Lines.Add(new Row("   " + Paint(Names.Shown(Spaced(member)), ItemColor, true)));
             }
         }

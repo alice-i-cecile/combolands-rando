@@ -242,24 +242,20 @@ def check_rules(data: ModuleType) -> str:
 
 
 def check_item_counts(data: ModuleType) -> str:
-    content = len(data.content_item_names())
-    # The Council chain: one copy for the Council and its first three, one per further councillor, one per
-    # favour pack size (rows 86 and 109).
-    expected_content = 1 + len(data.COUNCILLOR_NAMES) - data.COUNCIL_OPENING + len(data.COUNCIL_PACK_STEPS)
-    require(content == expected_content, f"content items: {content}, expected {expected_content}")
     order = data.council_order(random.Random(7))
     require(sorted(order) == sorted(data.COUNCILLOR_NAMES), "council_order must list every itemised councillor once")
+    opening = order[: data.COUNCIL_OPENING]
+    content = len(data.content_item_names(opening))
+    # The Council chain (one copy for the Council and its opening, one per favour pack size) plus one
+    # item per other councillor (row 170).
+    expected_content = 1 + len(data.COUNCIL_PACK_STEPS) + len(data.COUNCILLOR_NAMES) - data.COUNCIL_OPENING
+    require(content == expected_content, f"content items: {content}, expected {expected_content}")
     needed = data.council_copies(order)
     require(needed[data.MECHANIC_COUNCIL] == 1, "the Council comes with the first Progressive Council")
-    require(max(needed.values()) == data.COUNCIL_COPIES, "the last councillor needs every Progressive Council copy")
     require(
-        sorted(needed[data.councillor_item_name(name)] for name in order[: data.COUNCIL_OPENING]) == [1] * data.COUNCIL_OPENING,
-        "the first three councillors come with the Council",
+        set(needed) == {data.MECHANIC_COUNCIL, *map(data.councillor_item_name, opening)} and set(needed.values()) == {1},
+        "only the opening councillors come with the Council",
     )
-    copies = [needed[data.councillor_item_name(name)] for name in order]
-    require(not set(copies) & set(data.COUNCIL_PACK_STEPS), "a favour pack copy must not also bring a councillor")
-    big_pack = data.COUNCIL_PACK_STEPS[-1]
-    require(sum(copy < big_pack for copy in copies) == 6, "Big favour packs come right after the sixth councillor")
     filler = TOTAL_ITEMS - data.FIXED_ITEM_COUNT - content
     require(filler >= 0, f"fixed {data.FIXED_ITEM_COUNT} + content {content} exceed the location count {TOTAL_ITEMS}")
     council = tuple(name.split(".", 1)[1] for name in data.LOCATION_ORDER if name.startswith(data.COUNCIL_TIER_PREFIX))
@@ -307,10 +303,10 @@ def check_item_pools(data: ModuleType) -> str:
             missing = set(pool) - set(registry)
             require(not missing, f"{context}: unregistered item names {sorted(missing)}")
 
-            require(
-                not set(data.COUNCILLOR_ITEMS) & set(pool) and data.MECHANIC_COUNCIL not in pool,
-                f"{context}: councillors and the Council come only through the Progressive Council (row 86)",
-            )
+            found = sorted(name for name in pool if name in data.COUNCILLOR_ITEMS)
+            others = sorted(data.councillor_item_name(name) for name in data.COUNCILLOR_NAMES if name not in councillors)
+            require(found == others, f"{context}: one item per councillor outside the opening (row 170)")
+            require(data.MECHANIC_COUNCIL not in pool, f"{context}: the Council comes through Progressive Council")
             council = sum(name == data.COUNCIL_ITEM for name in pool)
             require(
                 council >= data.COUNCIL_COPIES,

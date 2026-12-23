@@ -606,21 +606,20 @@ def councillor_item_name(name: str) -> str:
 
 
 COUNCIL_ITEM = "Progressive Council"
-"""One chain for the whole Council (DESIGN.md 13, rows 86 and 109): the first copy unlocks the Council
-with its first ``COUNCIL_OPENING`` councillors (requests draw three); the copies in
-``COUNCIL_PACK_STEPS`` unlock Small, then Big favour packs; every other copy adds the next councillor in
-the seed's ``council_order``. Rules still name ``Mechanic.Council`` and ``Councillor.<X>``; ``Rules.py``
-turns them into copy counts with ``council_copies``."""
+"""The Council itself (DESIGN.md 13, rows 86 and 170): the first copy unlocks it with the first
+``COUNCIL_OPENING`` councillors of the seed's ``council_order`` (requests draw three); the copies in
+``COUNCIL_PACK_STEPS`` unlock Small, then Big favour packs. Every other councillor is its own
+``Councillor.<X>`` item, so it can be hinted; one found before the Council waits for it."""
 
 COUNCIL_OPENING = 3
 
-COUNCIL_PACK_STEPS: tuple[int, ...] = (2, 6)
-"""Which copies are favour packs. Big comes right after the sixth councillor, since the game only rolls
-one with more than five. Sent in ``slot_data`` so the client cannot disagree."""
+COUNCIL_PACK_STEPS: tuple[int, ...] = (2, 3)
+"""Which copies are favour packs. The game only rolls Big with more than five councillors, so it may
+sit unused for a while. Sent in ``slot_data`` so the client cannot disagree."""
 
-COUNCIL_COPIES = 1 + len(COUNCILLOR_NAMES) - COUNCIL_OPENING + len(COUNCIL_PACK_STEPS)
-"""Copies in the unlock chain: the Council and its first three, one per remaining councillor, one per pack
-size. Every copy after this is a banked Council Vote gift (DESIGN.md 13, row 148)."""
+COUNCIL_COPIES = 1 + len(COUNCIL_PACK_STEPS)
+"""Copies in the unlock chain: the Council and its first three, then one per pack size. Every copy
+after this is a banked Council Vote gift (DESIGN.md 13, row 148)."""
 
 
 def council_order(rng: Random) -> tuple[str, ...]:
@@ -629,11 +628,11 @@ def council_order(rng: Random) -> tuple[str, ...]:
 
 
 def council_copies(order: Sequence[str]) -> dict[str, int]:
-    """Rule item name → copies of ``COUNCIL_ITEM`` needed, for one seed's ``order``."""
-    joining = [copy for copy in range(2, COUNCIL_COPIES + 1) if copy not in COUNCIL_PACK_STEPS]
+    """Rule item name → copies of ``COUNCIL_ITEM`` needed, for one seed's ``order``. Only the Council
+    and its opening councillors come from the chain; the rest are ordinary items."""
     needed = {MECHANIC_COUNCIL: 1}
-    for index, name in enumerate(order):
-        needed[councillor_item_name(name)] = 1 if index < COUNCIL_OPENING else joining[index - COUNCIL_OPENING]
+    for name in order[:COUNCIL_OPENING]:
+        needed[councillor_item_name(name)] = 1
     return needed
 
 
@@ -710,13 +709,13 @@ FIXED_ITEM_COUNT = RANK_UP_COPIES + GUILD_POOL_COUNT + len(FIXED_ITEMS)
 """Every Progressive Difficulty, every guild-item copy, and ``FIXED_ITEMS``."""
 
 
-def content_item_names(seeded_councillors: Sequence[str] = ()) -> tuple[str, ...]:
-    """The Council chain: the Council and every councillor, as ``COUNCIL_COPIES`` copies of one
-    progressive item (row 86). Buildings and heirlooms come through the guild items. Extra copies
-    past the chain are filler Council Votes, rolled by ``filler_items`` (row 148).
-
-    ``seeded_councillors`` is kept for older callers and ignored: no councillor starts unlocked."""
-    return (COUNCIL_ITEM,) * COUNCIL_COPIES
+def content_item_names(opening: Sequence[str]) -> tuple[str, ...]:
+    """The Council chain, then one item per councillor who does not come with the Council (row 170).
+    Buildings and heirlooms come through the guild items. Extra ``Progressive Council`` copies past
+    the chain are filler Council Votes, rolled by ``filler_items`` (row 148)."""
+    return (COUNCIL_ITEM,) * COUNCIL_COPIES + tuple(
+        councillor_item_name(name) for name in COUNCILLOR_NAMES if name not in opening
+    )
 
 
 def guild_item_pool(seeded_guilds: Sequence[str]) -> tuple[str, ...]:
@@ -770,8 +769,8 @@ ITEM_NAME_GROUPS: Mapping[str, frozenset[str]] = MappingProxyType(
         **{guild: frozenset({guild_item_name(guild)}) for guild in MAJOR_GUILDS},
         NEUTRAL: frozenset({NEUTRAL_ITEM}),
         "Guilds": frozenset(tuple(guild_item_name(guild) for guild in MAJOR_GUILDS) + (NEUTRAL_ITEM,)),
-        "Councillors": frozenset({COUNCIL_ITEM}),
-        "Council": frozenset({COUNCIL_ITEM}),
+        "Councillors": frozenset(COUNCILLOR_ITEMS),
+        "Council": frozenset((COUNCIL_ITEM, *COUNCILLOR_ITEMS)),
         "Mechanics": frozenset(MECHANIC_ITEMS) | frozenset({PAINTS_ITEM}),
         "Paints": frozenset({PAINTS_ITEM}),
         "Slots": frozenset(SLOT_ITEMS),
@@ -801,7 +800,7 @@ def filler_items(count: int, rng: Random | None = None, rumours: bool = True) ->
 
 def item_pool(
     seeded_guilds: Sequence[str],
-    seeded_councillors: Sequence[str] = (),
+    opening: Sequence[str],
     rng: Random | None = None,
     rumours: bool = True,
 ) -> tuple[str, ...]:
@@ -810,7 +809,7 @@ def item_pool(
         (RANK_UP_ITEM,) * RANK_UP_COPIES
         + guild_item_pool(seeded_guilds)
         + FIXED_ITEMS
-        + content_item_names(seeded_councillors)
+        + content_item_names(opening)
     )
     padding = len(LOCATION_ORDER) - len(real)
     assert padding >= 0, f"{len(real)} items for {len(LOCATION_ORDER)} locations: add locations"
