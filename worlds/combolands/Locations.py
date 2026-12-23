@@ -41,12 +41,15 @@ def create_all_locations(world: CombolandsWorld) -> None:
         {data.display_location(name): LOCATION_NAME_TO_ID[data.display_location(name)] for name in data.LOCATION_ORDER},
         CombolandsLocation,
     )
+    # Councillors count as the Council for pacing (rows 139 and 170).
+    council = frozenset(data.display_item(name) for name in (data.COUNCIL_ITEM, *data.COUNCILLOR_ITEMS))
+    rank_up = data.display_item(data.RANK_UP_ITEM)
     for location in run.locations:
         internal = INTERNAL_LOCATION[location.name]
         if internal in _EXCLUDED_LOCATIONS:
             location.progress_type = LocationProgressType.EXCLUDED
         # Pacing (row 136): logic knows what is possible, not how long it takes.
         if internal in data.SLOW_LOCATIONS:
-            add_item_rule(location, lambda item: item.name not in (data.COUNCIL_ITEM, data.RANK_UP_ITEM))
+            add_item_rule(location, lambda item: item.name not in council and item.name != rank_up)
         elif internal in data.NOT_EARLY_LOCATIONS:
-            add_item_rule(location, lambda item: item.name != data.COUNCIL_ITEM)
+            add_item_rule(location, lambda item: item.name not in council)

@@ -63,7 +63,7 @@ class CombolandsWorld(World):
         self.seeded_councillors = ()
         self.council_order = data.council_order(self.random)
         self.pool_names = data.item_pool(
-            self.seeded_guilds, self.seeded_councillors, self.random, rumours=self.options.council_rumours.value > 0
+            self.seeded_guilds, self.council_order[: data.COUNCIL_OPENING], self.random, rumours=self.options.council_rumours.value > 0
         )
 
         self.building_tier_seed = (
